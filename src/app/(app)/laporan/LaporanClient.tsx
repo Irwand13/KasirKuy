@@ -278,6 +278,7 @@ export default function LaporanClient({
     <div>
       <PageHeader
         title="Laporan Harian"
+        ikon="laporan"
         description={
           tanggal
             ? `Transaksi selesai pada ${formatTanggal(`${tanggal}T00:00:00+07:00`)} (WIB)`

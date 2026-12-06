@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import CustomerBadge from "@/components/CustomerBadge";
 import KeranjangKosong from "@/components/KeranjangKosong";
+import Ikon from "@/components/Ikon";
 import KonfirmasiDialog from "@/components/KonfirmasiDialog";
 import PrintModeToggle, { usePrintMode } from "@/components/PrintModeToggle";
 import Spinner from "@/components/Spinner";
@@ -146,6 +147,10 @@ export default function KasirClient({
   const [highlight, setHighlight] = useState(0);
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const [searching, setSearching] = useState(false);
+
+  // Panel daftar semua produk per kategori (jelajah tanpa mengetik).
+  const [panelKatalog, setPanelKatalog] = useState(false);
+  const [katalogQuery, setKatalogQuery] = useState("");
 
   // Modal bayar
   const [method, setMethod] = useState<PaymentMethod>("tunai");
@@ -375,15 +380,22 @@ export default function KasirClient({
     if (sel >= 0) rowRefs.current[sel]?.scrollIntoView({ block: "nearest" });
   }, [sel, items.length]);
 
-  function addProduct(product: KatalogProduk) {
+  function addProduct(
+    product: KatalogProduk,
+    opsi?: { dariPanel?: boolean },
+  ) {
     const existingIndex = items.findIndex(
       (item) =>
         item.productId === product.id && item.priceSold === product.price,
     );
-    if (existingIndex >= 0) {
-      setItems(
-        items.map((item, i) =>
-          i === existingIndex
+    setItems((sebelumnya) => {
+      const idx = sebelumnya.findIndex(
+        (item) =>
+          item.productId === product.id && item.priceSold === product.price,
+      );
+      if (idx >= 0) {
+        return sebelumnya.map((item, i) =>
+          i === idx
             ? {
                 ...item,
                 qty: item.qty + 1,
@@ -391,12 +403,10 @@ export default function KasirClient({
                 stockGood: product.stock_good,
               }
             : item,
-        ),
-      );
-      setSelected(existingIndex);
-    } else {
-      setItems([
-        ...items,
+        );
+      }
+      return [
+        ...sebelumnya,
         {
           productId: product.id,
           name: product.name,
@@ -406,14 +416,56 @@ export default function KasirClient({
           discount: 0,
           stockGood: product.stock_good,
         },
-      ]);
-      setSelected(items.length);
-    }
+      ];
+    });
+    setSelected(existingIndex >= 0 ? existingIndex : items.length);
+    if (opsi?.dariPanel) return; // panel tetap terbuka untuk pilih banyak
     setQuery("");
     setResults([]);
     setDropdownOpen(false);
     focusSearch();
   }
+
+  // Daftar panel: semua produk katalog dikelompokkan per kategori
+  // (abjad Indonesia, Tanpa kategori paling bawah), tersaring kata
+  // pencarian di dalam panel bila diisi.
+  const grupKatalog = useMemo(() => {
+    const q = katalogQuery.trim().toLowerCase();
+    const cocok = (katalog?.products ?? []).filter(
+      (prod) =>
+        !q ||
+        prod.name.toLowerCase().includes(q) ||
+        (prod.merk ?? "").toLowerCase().includes(q) ||
+        (prod.category ?? "").toLowerCase().includes(q),
+    );
+    const grup = new Map<string, KatalogProduk[]>();
+    for (const prod of cocok) {
+      const kunci = prod.category ?? "Tanpa kategori";
+      const isi = grup.get(kunci);
+      if (isi) isi.push(prod);
+      else grup.set(kunci, [prod]);
+    }
+    return [...grup.entries()]
+      .sort(([a], [b]) => {
+        if (a === "Tanpa kategori") return 1;
+        if (b === "Tanpa kategori") return -1;
+        return a.localeCompare(b, "id", { sensitivity: "base" });
+      })
+      .map(([kategori, produk]) => ({
+        kategori,
+        produk: [...produk].sort((a, b) =>
+          a.name.localeCompare(b.name, "id", { sensitivity: "base" }),
+        ),
+      }));
+  }, [katalog, katalogQuery]);
+
+  const qtyDiKeranjang = useMemo(() => {
+    const peta = new Map<string, number>();
+    for (const item of items) {
+      peta.set(item.productId, (peta.get(item.productId) ?? 0) + item.qty);
+    }
+    return peta;
+  }, [items]);
 
   function updateItem(index: number, patch: Partial<CartItem>) {
     setItems(items.map((item, i) => (i === index ? { ...item, ...patch } : item)));
@@ -790,6 +842,12 @@ export default function KasirClient({
   // perilaku form standar di dalam modal (Esc menutup, Enter membayar).
   const handlerRef = useRef<(e: KeyboardEvent) => void>(() => {});
   const handleModalKey = (e: KeyboardEvent) => {
+    if (panelKatalog && e.key === "Escape") {
+      e.preventDefault();
+      setPanelKatalog(false);
+      focusSearchSoon();
+      return;
+    }
     if (modal === "none") return;
     const target = e.target as HTMLElement | null;
     if (konfirmasiBayar || konfirmasiHapusPending) return;
@@ -877,7 +935,7 @@ export default function KasirClient({
             className="aksi-teks mobile-hidden"
             onClick={focusSearch}
           >
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m21 21-4.3-4.3" /></svg>
+            <Ikon nama="cari" ukuran={17} />
             Cari
           </button>
           <button
@@ -887,7 +945,7 @@ export default function KasirClient({
             title={isReseller ? undefined : "Diskon khusus reseller"}
             onClick={() => focusRowInput(discountRefs.current)}
           >
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M19 5 5 19" /><circle cx="6.5" cy="6.5" r="2.5" /><circle cx="17.5" cy="17.5" r="2.5" /></svg>
+            <Ikon nama="diskon" ukuran={17} />
             Diskon
           </button>
           <button
@@ -902,13 +960,13 @@ export default function KasirClient({
               </>
             ) : (
               <>
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>
+                <Ikon nama="pending" ukuran={17} />
                 Pending
               </>
             )}
           </button>
           <button type="button" className="aksi-teks" onClick={openCustomer}>
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4" /><path d="M4 21c0-4 3.6-6 8-6s8 2 8 6" /></svg>
+            <Ikon nama="orang" ukuran={17} />
             Pelanggan
           </button>
         </div>
@@ -942,21 +1000,11 @@ export default function KasirClient({
             disabled={menyegarkan}
             onClick={() => void segarkan(true)}
           >
-            <svg
-              width="18"
-              height="18"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              aria-hidden="true"
+            <Ikon
+              nama="segarkan"
+              ukuran={18}
               className={menyegarkan ? "animate-spin" : undefined}
-            >
-              <path d="M21 12a9 9 0 1 1-2.64-6.36" />
-              <path d="M21 3v6h-6" />
-            </svg>
+            />
           </button>
         </p>
         {/* Mode cetak diatur sekali lalu dilupakan: menyingkir ke
@@ -964,9 +1012,9 @@ export default function KasirClient({
             menonjol yang berebut perhatian dengan Bayar. */}
         <details className="relative ml-auto">
           <summary className="aksi-teks cursor-pointer list-none text-ink-soft [&::-webkit-details-marker]:hidden">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 9V3h12v6" /><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" /><rect x="6" y="14" width="12" height="7" /></svg>
+            <Ikon nama="cetak" ukuran={16} />
             Cetak: {printer.mode === "usb" ? "USB langsung" : "Browser"}
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+            <Ikon nama="panah-bawah" ukuran={14} />
           </summary>
           <div className="sheet absolute top-full right-0 z-30 mt-1 w-72 max-w-[calc(100vw-2rem)] p-3">
             <PrintModeToggle
@@ -1023,24 +1071,56 @@ export default function KasirClient({
           {/* Di HP pencarian lengket di bawah kop supaya menambah
               barang tidak perlu scroll ke atas. */}
           <div className="relative max-md:sticky max-md:top-12 max-md:z-30 max-md:-mx-3 max-md:border-b max-md:border-line max-md:bg-panel max-md:px-3 max-md:pt-1 max-md:pb-2.5">
-            <label htmlFor="cari-produk" className="mb-1 block text-sm font-semibold">
+            <label
+              htmlFor="cari-produk"
+              className="mb-1.5 flex items-center gap-2 text-[0.95rem] font-extrabold"
+            >
+              <span
+                aria-hidden="true"
+                className="flex h-7 w-7 items-center justify-center rounded-full bg-pine text-white"
+              >
+                <Ikon nama="kasir" ukuran={16} />
+              </span>
               Cari produk
             </label>
-            <input
-              ref={searchRef}
-              id="cari-produk"
-              className="input"
-              style={{ fontSize: "1rem", padding: "0.6rem 0.75rem" }}
-              placeholder="Ketik nama produk..."
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              onKeyDown={onSearchKeyDown}
-              onFocus={() => {
-                if (results.length > 0) setDropdownOpen(true);
-              }}
-              onBlur={() => setTimeout(() => setDropdownOpen(false), 120)}
-              autoComplete="off"
-            />
+            <div className="flex gap-2">
+              <div className="relative min-w-0 flex-1">
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-ink-soft"
+                >
+                  <Ikon nama="cari" ukuran={18} />
+                </span>
+                <input
+                  ref={searchRef}
+                  id="cari-produk"
+                  className="input"
+                  style={{ fontSize: "1rem", padding: "0.6rem 0.75rem 0.6rem 2.5rem" }}
+                  placeholder="Ketik nama produk..."
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  onKeyDown={onSearchKeyDown}
+                  onFocus={() => {
+                    if (results.length > 0) setDropdownOpen(true);
+                  }}
+                  onBlur={() => setTimeout(() => setDropdownOpen(false), 120)}
+                  autoComplete="off"
+                />
+              </div>
+              <button
+                type="button"
+                className="btn btn-primary flex-none"
+                title="Lihat semua produk per kategori"
+                onClick={() => {
+                  setKatalogQuery("");
+                  setPanelKatalog(true);
+                  if (!katalog) void segarkan();
+                }}
+              >
+                <Ikon nama="daftar" ukuran={17} />
+                Daftar
+              </button>
+            </div>
             {dropdownOpen && (
               <div className="absolute inset-x-0 top-full z-30 mt-1 max-h-80 overflow-y-auto rounded-md border border-line bg-panel shadow-lg">
                 {searching && (
@@ -1556,24 +1636,36 @@ export default function KasirClient({
                 className="aksi-teks shrink-0 text-accent-dark"
                 onClick={openCustomer}
               >
+                <Ikon nama="ganti" ukuran={16} />
                 Ganti
               </button>
             </div>
 
             <div className="space-y-2 border-t border-dashed border-line px-4 py-3 text-sm">
               <div className="flex items-baseline">
-                <span className="text-ink-soft">Subtotal</span>
+                <span className="flex items-center gap-2 text-ink-soft">
+                  <Ikon nama="tag" ukuran={16} className="text-accent-dark" />
+                  Subtotal
+                </span>
                 <span className="nota-leader" aria-hidden="true" />
                 <span className="font-semibold">{formatRupiah(subtotal)}</span>
               </div>
               <div className="flex items-center gap-2">
-                <label htmlFor="diskon-total" className="text-ink-soft">
-                  Diskon total
-                  {!isReseller && (
-                    <span className="block text-xs">
-                      khusus reseller
-                    </span>
-                  )}
+                <label
+                  htmlFor="diskon-total"
+                  className="flex items-start gap-2 text-ink-soft"
+                >
+                  <Ikon
+                    nama="persen"
+                    ukuran={16}
+                    className="mt-0.5 text-accent-dark"
+                  />
+                  <span>
+                    Diskon total
+                    {!isReseller && (
+                      <span className="block text-xs">khusus reseller</span>
+                    )}
+                  </span>
                 </label>
                 <span className="nota-leader" aria-hidden="true" />
                 <span className="flex items-center gap-1">
@@ -1603,7 +1695,10 @@ export default function KasirClient({
                 </span>
               </div>
               <div className="flex items-baseline">
-                <span className="text-ink-soft">Jumlah barang</span>
+                <span className="flex items-center gap-2 text-ink-soft">
+                  <Ikon nama="jumlah" ukuran={16} className="text-accent-dark" />
+                  Jumlah barang
+                </span>
                 <span className="nota-leader" aria-hidden="true" />
                 <span className="font-semibold">
                   {formatAngka(totQty)} item
@@ -1614,7 +1709,10 @@ export default function KasirClient({
             {/* Di HP total + Bayar tampil di bar lengket bawah layar. */}
             <div className="mobile-hidden px-4">
               <div className="total-line flex items-baseline justify-between gap-3 pt-3">
-                <span className="text-sm font-bold">Total bayar</span>
+                <span className="flex items-center gap-2 text-sm font-bold">
+                  <Ikon nama="dompet" ukuran={18} className="text-accent-dark" />
+                  Total bayar
+                </span>
                 <span
                   className={`text-[2rem] leading-none font-extrabold tracking-tight ${
                     items.length === 0 ? "text-ink-soft" : "text-pine"
@@ -1639,6 +1737,7 @@ export default function KasirClient({
                 style={{ padding: "0.95rem 1rem", fontSize: "1.05rem" }}
                 onClick={openPay}
               >
+                <Ikon nama="dompet" ukuran={19} />
                 {items.length === 0
                   ? "Bayar"
                   : `Bayar · ${formatRupiah(total)}`}
@@ -1685,6 +1784,7 @@ export default function KasirClient({
             }}
             onClick={openPay}
           >
+            <Ikon nama="dompet" ukuran={19} />
             Bayar
           </button>
         </div>
@@ -1725,7 +1825,7 @@ export default function KasirClient({
                 disabled={paying}
                 onClick={closeModal}
               >
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+                <Ikon nama="tutup" ukuran={18} />
               </button>
             </div>
 
@@ -1765,13 +1865,13 @@ export default function KasirClient({
                   }}
                 >
                   {m.value === "tunai" && (
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><rect x="2" y="6" width="20" height="12" rx="2" /><circle cx="12" cy="12" r="2.6" /></svg>
+                    <Ikon nama="uang" ukuran={17} />
                   )}
                   {m.value === "transfer" && (
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 7h13M13 3l4 4-4 4" /><path d="M20 17H7M11 13l-4 4 4 4" /></svg>
+                    <Ikon nama="tukar" ukuran={17} />
                   )}
                   {m.value === "edc" && (
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2" /><path d="M2 10h20" /></svg>
+                    <Ikon nama="kartu" ukuran={17} />
                   )}
                   {m.label}
                 </button>
@@ -1922,7 +2022,10 @@ export default function KasirClient({
                     <Spinner /> Memproses…
                   </>
                 ) : (
-                  `Bayar · ${formatRupiah(total)}`
+                  <>
+                    <Ikon nama="dompet" ukuran={19} />
+                    Bayar · {formatRupiah(total)}
+                  </>
                 )}
               </button>
             </div>
@@ -2103,6 +2206,158 @@ export default function KasirClient({
                   </tbody>
                 </table>
               )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {panelKatalog && (
+        <div
+          className="panel-katalog-latar"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Daftar produk per kategori"
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget) {
+              setPanelKatalog(false);
+              focusSearchSoon();
+            }
+          }}
+        >
+          <div className="panel-katalog">
+            <div className="border-b-2 border-pine px-4 pt-3 pb-2.5">
+              <div className="flex items-baseline gap-2">
+                <h2 className="text-base font-extrabold whitespace-nowrap">Daftar Produk</h2>
+                <span className="text-xs text-ink-soft">
+                  {katalog ? (
+                    <>
+                      {formatAngka(katalog.products.length)} produk
+                      <span className="max-md:hidden">
+                        {" "}
+                        · ketuk untuk masuk keranjang
+                      </span>
+                    </>
+                  ) : (
+                    "Memuat katalog…"
+                  )}
+                </span>
+                <button
+                  type="button"
+                  className="aksi-teks ml-auto"
+                  aria-label="Tutup daftar produk"
+                  onClick={() => {
+                    setPanelKatalog(false);
+                    focusSearchSoon();
+                  }}
+                >
+                  <Ikon nama="tutup" ukuran={16} />
+                </button>
+              </div>
+              <input
+                className="input mt-2"
+                placeholder="Saring nama, merk, atau kategori..."
+                aria-label="Saring daftar produk"
+                value={katalogQuery}
+                onChange={(e) => setKatalogQuery(e.target.value)}
+                autoComplete="off"
+              />
+            </div>
+            <div className="min-h-0 flex-1 overflow-y-auto px-4 py-2">
+              {!katalog ? (
+                <p className="flex items-center gap-2 py-8 text-sm text-ink-soft" role="status">
+                  <Spinner /> Katalog belum tersedia, menyegarkan dari server…
+                </p>
+              ) : grupKatalog.length === 0 ? (
+                <p className="py-8 text-center text-sm text-ink-soft">
+                  {katalog.products.length === 0
+                    ? "Belum ada produk aktif di katalog."
+                    : "Tidak ada produk yang cocok dengan saringan."}
+                </p>
+              ) : (
+                grupKatalog.map((grup) => (
+                  <section key={grup.kategori} className="py-1.5">
+                    <h3 className="flex items-baseline gap-2 border-b border-line pb-1 text-[0.78rem] font-extrabold tracking-wide text-pine uppercase">
+                      {grup.kategori}
+                      <span className="font-semibold text-ink-soft normal-case">
+                        {formatAngka(grup.produk.length)} produk
+                      </span>
+                    </h3>
+                    <ul>
+                      {grup.produk.map((product) => {
+                        const diKeranjang =
+                          qtyDiKeranjang.get(product.id) ?? 0;
+                        const habis = product.stock_good <= 0;
+                        return (
+                          <li key={product.id}>
+                            <button
+                              type="button"
+                              className={`flex min-h-11 w-full items-center gap-3 border-b border-[#e3e9e4] px-1 py-1.5 text-left text-sm hover:bg-accent/5 ${habis ? "opacity-60" : ""}`}
+                              onClick={() =>
+                                addProduct(product, { dariPanel: true })
+                              }
+                            >
+                              <span className="min-w-0 flex-1">
+                                <span className="flex items-center gap-2">
+                                  <span className="min-w-0 truncate font-semibold">
+                                    {product.name}
+                                  </span>
+                                  {diKeranjang > 0 && (
+                                    <span className="flex-none rounded-full bg-accent/10 px-2 py-0.5 text-xs font-bold whitespace-nowrap text-accent-dark">
+                                      {formatAngka(diKeranjang)} di keranjang
+                                    </span>
+                                  )}
+                                </span>
+                                <span className="block text-xs text-ink-soft">
+                                  {product.merk ? `${product.merk} · ` : ""}
+                                  <span
+                                    className={
+                                      habis
+                                        ? "font-bold text-danger"
+                                        : product.stock_good <= 10
+                                          ? "font-bold text-amber-warn"
+                                          : ""
+                                    }
+                                  >
+                                    Stok {formatAngka(product.stock_good)}
+                                    {habis ? " (habis)" : ""}
+                                  </span>
+                                </span>
+                              </span>
+                              <span className="flex-none font-bold">
+                                {formatRupiah(product.price)}
+                              </span>
+                              <span
+                                aria-hidden="true"
+                                className="flex h-8 w-8 flex-none items-center justify-center rounded border border-line font-bold text-accent-dark"
+                              >
+                                +
+                              </span>
+                            </button>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </section>
+                ))
+              )}
+            </div>
+            <div className="total-line flex flex-wrap items-center gap-3 px-4 py-3">
+              <p className="text-sm">
+                Keranjang{" "}
+                <strong>{formatAngka(totQty)} item</strong>
+                <span className="text-ink-soft"> · </span>
+                <strong>{formatRupiah(total)}</strong>
+              </p>
+              <button
+                type="button"
+                className="btn btn-primary ml-auto"
+                onClick={() => {
+                  setPanelKatalog(false);
+                  focusSearchSoon();
+                }}
+              >
+                Selesai
+              </button>
             </div>
           </div>
         </div>

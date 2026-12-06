@@ -84,6 +84,7 @@ export default function PengaturanClient({
     <div className="max-w-2xl">
       <PageHeader
         title="Pengaturan Toko"
+        ikon="pengaturan"
         description="Nama toko dan tampilan struk"
       />
       <ErrorBanner message={error} />

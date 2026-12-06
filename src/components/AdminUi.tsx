@@ -2,25 +2,38 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 import { pesanError } from "@/lib/errors";
+import Ikon, { type NamaIkon } from "@/components/Ikon";
 
 export function PageHeader({
   title,
   description,
+  ikon,
   children,
 }: {
   title: string;
   description?: string;
+  ikon?: NamaIkon;
   children?: ReactNode;
 }) {
   return (
     <div className="mb-4 flex flex-wrap items-end justify-between gap-3 border-b-[3px] border-pine pb-2.5">
-      <div>
-        <h1 className="text-[1.35rem] leading-tight font-extrabold tracking-tight">
-          {title}
-        </h1>
-        {description && (
-          <p className="mt-0.5 text-[0.83rem] text-ink-soft">{description}</p>
+      <div className="flex items-center gap-3">
+        {ikon && (
+          <span
+            aria-hidden="true"
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-pine text-white"
+          >
+            <Ikon nama={ikon} ukuran={20} />
+          </span>
         )}
+        <div>
+          <h1 className="text-[1.35rem] leading-tight font-extrabold tracking-tight">
+            {title}
+          </h1>
+          {description && (
+            <p className="mt-0.5 text-[0.83rem] text-ink-soft">{description}</p>
+          )}
+        </div>
       </div>
       {children && (
         <div className="page-head-actions flex flex-wrap gap-2 max-md:w-full">

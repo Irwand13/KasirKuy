@@ -4,20 +4,22 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import LogoutButton from "@/components/LogoutButton";
+import Ikon, { LogoKasirKuy, type NamaIkon } from "@/components/Ikon";
 import type { Profile } from "@/lib/types";
 
 interface MenuItem {
   href: string;
   label: string;
   labelPendek?: string;
+  ikon: NamaIkon;
 }
 
 const GRUP_KASIR: { judul: string; items: MenuItem[] }[] = [
   {
     judul: "Transaksi",
     items: [
-      { href: "/kasir", label: "Kasir" },
-      { href: "/riwayat", label: "Riwayat Transaksi", labelPendek: "Riwayat" },
+      { href: "/kasir", label: "Kasir", ikon: "kasir" },
+      { href: "/riwayat", label: "Riwayat Transaksi", labelPendek: "Riwayat", ikon: "riwayat" },
     ],
   },
 ];
@@ -27,17 +29,17 @@ const GRUP_OWNER: { judul: string; items: MenuItem[] }[] = [
   {
     judul: "Gudang & Data",
     items: [
-      { href: "/produk", label: "Produk" },
-      { href: "/barang-masuk", label: "Barang Masuk" },
-      { href: "/stok", label: "Stok Gudang", labelPendek: "Stok" },
-      { href: "/pelanggan", label: "Pelanggan" },
+      { href: "/produk", label: "Produk", ikon: "produk" },
+      { href: "/barang-masuk", label: "Barang Masuk", ikon: "barang-masuk" },
+      { href: "/stok", label: "Stok Gudang", labelPendek: "Stok", ikon: "stok" },
+      { href: "/pelanggan", label: "Pelanggan", ikon: "pelanggan" },
     ],
   },
   {
     judul: "Laporan",
     items: [
-      { href: "/laporan", label: "Laporan Harian", labelPendek: "Laporan" },
-      { href: "/pengaturan", label: "Pengaturan" },
+      { href: "/laporan", label: "Laporan Harian", labelPendek: "Laporan", ikon: "laporan" },
+      { href: "/pengaturan", label: "Pengaturan", ikon: "pengaturan" },
     ],
   },
 ];
@@ -47,59 +49,6 @@ const GRUP_OWNER: { judul: string; items: MenuItem[] }[] = [
 // Barang Masuk menyusul untuk owner.
 const HREF_NAV_BAWAH_OWNER = ["/kasir", "/riwayat", "/produk", "/barang-masuk"];
 const HREF_NAV_BAWAH_KASIR = ["/kasir", "/riwayat"];
-
-// Ikon garis sederhana, sewarna teks (tanpa emoji, sesuai kontrak).
-function IkonMenu({ href }: { href: string }) {
-  const umum = {
-    width: 22,
-    height: 22,
-    viewBox: "0 0 24 24",
-    fill: "none",
-    stroke: "currentColor",
-    strokeWidth: 1.8,
-    strokeLinecap: "round",
-    strokeLinejoin: "round",
-    "aria-hidden": true,
-  } as const;
-  switch (href) {
-    case "/kasir": // struk
-      return (
-        <svg {...umum}>
-          <path d="M6 3h12v18l-2-1.5L14 21l-2-1.5L10 21l-2-1.5L6 21z" />
-          <path d="M9 8h6M9 12h6" />
-        </svg>
-      );
-    case "/riwayat": // daftar riwayat
-      return (
-        <svg {...umum}>
-          <path d="M4 6h16M4 12h16M4 18h10" />
-        </svg>
-      );
-    case "/produk": // dus
-      return (
-        <svg {...umum}>
-          <path d="M12 3l8 4v10l-8 4-8-4V7z" />
-          <path d="M4 7l8 4 8-4M12 11v10" />
-        </svg>
-      );
-    case "/barang-masuk": // panah masuk ke dus
-      return (
-        <svg {...umum}>
-          <path d="M12 3v10M7.5 8.5L12 13l4.5-4.5" />
-          <path d="M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4" />
-        </svg>
-      );
-    default: // lainnya: empat kotak
-      return (
-        <svg {...umum}>
-          <rect x="4" y="4" width="7" height="7" rx="1" />
-          <rect x="13" y="4" width="7" height="7" rx="1" />
-          <rect x="4" y="13" width="7" height="7" rx="1" />
-          <rect x="13" y="13" width="7" height="7" rx="1" />
-        </svg>
-      );
-  }
-}
 
 export default function Shell({
   profile,
@@ -153,9 +102,14 @@ export default function Shell({
       {/* Sidebar: desktop saja. Di HP diganti kop ramping + navigasi
           bawah supaya konten dapat lebar penuh. */}
       <aside className="mobile-hidden sticky top-0 flex h-screen w-48 shrink-0 flex-col bg-pine text-white">
-        <div className="border-b-2 border-accent px-4 py-3">
-          <p className="text-lg font-extrabold tracking-tight">KasirKuy</p>
-          <p className="truncate text-xs text-white/60">{storeName}</p>
+        <div className="flex items-center gap-2.5 border-b-2 border-accent px-4 py-3">
+          <LogoKasirKuy ukuran={38} />
+          <div className="min-w-0">
+            <p className="text-lg leading-tight font-extrabold tracking-tight">
+              KasirKuy
+            </p>
+            <p className="truncate text-xs text-white/60">{storeName}</p>
+          </div>
         </div>
         <nav aria-label="Menu utama" className="flex-1 overflow-y-auto px-2 py-2">
           {grup.map((g) => (
@@ -175,10 +129,11 @@ export default function Shell({
                 aria-current={aktif ? "page" : undefined}
                 className={
                   aktif
-                    ? "block rounded bg-white/15 px-3 py-2 text-sm font-bold text-white shadow-[inset_3px_0_0_var(--color-accent)]"
-                    : "block rounded px-3 py-2 text-sm font-medium text-white/85 hover:bg-white/10 hover:text-white"
+                    ? "flex items-center gap-2.5 rounded bg-white/15 px-3 py-2 text-sm font-bold text-white shadow-[inset_3px_0_0_var(--color-accent)]"
+                    : "flex items-center gap-2.5 rounded px-3 py-2 text-sm font-medium text-white/85 hover:bg-white/10 hover:text-white"
                 }
               >
+                <Ikon nama={item.ikon} ukuran={19} />
                 {item.label}
               </Link>
             );
@@ -188,12 +143,22 @@ export default function Shell({
           ))}
         </nav>
         <div className="border-t border-white/10 px-2 py-3">
-          <p className="truncate px-3 pb-1 text-sm font-semibold">
-            {profile.name}
-          </p>
-          <p className="px-3 pb-2 text-xs text-white/60">
-            {profile.role === "owner" ? "Owner" : "Kasir"}
-          </p>
+          <div className="flex items-center gap-2.5 px-3 pb-2">
+            <span
+              aria-hidden="true"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/15 text-sm font-extrabold"
+            >
+              {profile.name.trim().charAt(0).toUpperCase() || "K"}
+            </span>
+            <div className="min-w-0">
+              <p className="truncate text-sm leading-tight font-semibold">
+                {profile.name}
+              </p>
+              <p className="text-xs text-white/60">
+                {profile.role === "owner" ? "Owner" : "Kasir"}
+              </p>
+            </div>
+          </div>
           <LogoutButton />
         </div>
       </aside>
@@ -201,10 +166,13 @@ export default function Shell({
       <div className="min-w-0 flex-1">
         {/* Kop HP: identitas toko + akun, setinggi 3rem. */}
         <header className="desktop-hidden sticky top-0 z-40 flex h-12 items-center justify-between gap-3 border-b-2 border-accent bg-pine px-4 text-white">
-          <p className="min-w-0 truncate text-base font-extrabold tracking-tight">
-            KasirKuy{" "}
-            <span className="text-xs font-semibold text-white/60">
-              {storeName}
+          <p className="flex min-w-0 items-center gap-2 text-base font-extrabold tracking-tight">
+            <LogoKasirKuy ukuran={30} />
+            <span className="truncate">
+              KasirKuy{" "}
+              <span className="text-xs font-semibold text-white/60">
+                {storeName}
+              </span>
             </span>
           </p>
           <p className="shrink-0 text-right text-xs leading-tight">
@@ -251,7 +219,7 @@ export default function Shell({
                     : "text-white/80"
                 }`}
               >
-                <IkonMenu href={item.href} />
+                <Ikon nama={item.ikon} ukuran={22} />
                 <span className="text-center">
                   {item.labelPendek ?? item.label}
                 </span>
@@ -268,7 +236,7 @@ export default function Shell({
                 : "text-white/80"
             }`}
           >
-            <IkonMenu href="/lainnya" />
+            <Ikon nama="lainnya" ukuran={22} />
             <span>Lainnya</span>
           </button>
         </div>
@@ -319,13 +287,14 @@ export default function Shell({
                       prefetch={false}
                       onClick={() => klikMenu(item.href)}
                       aria-current={aktif ? "page" : undefined}
-                      className={`flex min-h-12 items-center justify-between border-b border-line px-1 text-[0.95rem] ${
+                      className={`flex min-h-12 items-center gap-3 border-b border-line px-1 text-[0.95rem] ${
                         aktif
                           ? "font-extrabold text-accent-dark"
                           : "font-semibold text-ink"
                       }`}
                     >
-                      {item.label}
+                      <Ikon nama={item.ikon} ukuran={20} />
+                      <span className="flex-1">{item.label}</span>
                       {aktif && <span className="text-xs">Sedang dibuka</span>}
                     </Link>
                   );

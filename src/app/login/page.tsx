@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { pesanError } from "@/lib/errors";
+import { LogoKasirKuy } from "@/components/Ikon";
 import { createClient, supabaseConfigured } from "@/lib/supabase/client";
 
 export default function LoginPage() {
@@ -48,8 +49,13 @@ export default function LoginPage() {
   return (
     <main className="flex min-h-screen items-center justify-center px-4">
       <div className="card w-full max-w-sm p-6">
-        <h1 className="text-2xl font-extrabold tracking-tight">KasirKuy</h1>
-        <p className="mt-1 text-sm text-ink-soft">
+        <div className="text-center">
+          <LogoKasirKuy ukuran={56} className="mx-auto text-pine" />
+          <h1 className="mt-2 text-2xl font-extrabold tracking-tight">
+            KasirKuy
+          </h1>
+        </div>
+        <p className="mt-1 text-center text-sm text-ink-soft">
           Kasir online ELSEA GROSIR. Masuk untuk mulai.
         </p>
 

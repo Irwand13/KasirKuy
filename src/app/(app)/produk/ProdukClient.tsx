@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { CellValue } from "exceljs";
 import {
   ErrorBanner,
@@ -10,7 +10,9 @@ import {
   SuccessBanner,
 } from "@/components/AdminUi";
 import KonfirmasiDialog from "@/components/KonfirmasiDialog";
+import { ThUrut, useUrutan } from "@/components/KolomUrut";
 import Spinner from "@/components/Spinner";
+import Ikon from "@/components/Ikon";
 import {
   buatWorkbook,
   tebalkanHeader,
@@ -24,6 +26,7 @@ import {
   parseRupiahInput,
 } from "@/lib/format";
 import { pesanError } from "@/lib/errors";
+import { urutkanBaris } from "@/lib/urutan";
 import { marginProduk } from "@/lib/laba";
 import { createClient } from "@/lib/supabase/client";
 import type { Category, Product } from "@/lib/types";
@@ -32,6 +35,18 @@ interface LaporanImpor {
   berhasil: number;
   gagal: { baris: number; nama: string; alasan: string }[];
 }
+
+type KolomProduk =
+  | "nama"
+  | "kategori"
+  | "merk"
+  | "harga"
+  | "hargaBeli"
+  | "margin"
+  | "stokBaik"
+  | "stokRusak"
+  | "status";
+
 
 const KOLOM_EXCEL = [
   { header: "nama", key: "nama", width: 36 },
@@ -109,21 +124,82 @@ export default function ProdukClient({
   const [stokGood, setStokGood] = useState("0");
   const [retailId, setRetailId] = useState("");
   const [retailQty, setRetailQty] = useState("");
-  // Card kategori (pengganti halaman Kategori terpisah)
+  // Kategori dikelola dari dropdown toolbar (card kategori dihapus).
+  const [dropdownKategori, setDropdownKategori] = useState(false);
+  const [tambahKategoriOpen, setTambahKategoriOpen] = useState(false);
+  const dropdownRef = useRef<HTMLDivElement>(null);
   const [namaKategoriBaru, setNamaKategoriBaru] = useState("");
   const [editingKategoriId, setEditingKategoriId] = useState<string | null>(null);
   const [namaKategoriEdit, setNamaKategoriEdit] = useState("");
   const [stokBad, setStokBad] = useState("0");
 
+  const { urutan, klik: klikKolom } = useUrutan<KolomProduk>();
+
   const tampil = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return products.filter((p) => {
+    const tersaring = products.filter((p) => {
       if (q && !p.name.toLowerCase().includes(q)) return false;
       if (filterKategori === "none") return p.category_id === null;
       if (filterKategori) return p.category_id === filterKategori;
       return true;
     });
-  }, [products, search, filterKategori]);
+    return urutkanBaris(tersaring, urutan, (p, kolom) => {
+      switch (kolom) {
+        case "nama":
+          return p.name;
+        case "kategori":
+          return p.categories?.name ?? null;
+        case "merk":
+          return p.merk;
+        case "harga":
+          return p.price;
+        case "hargaBeli":
+          return p.cost_price > 0 ? p.cost_price : null;
+        case "margin":
+          return p.cost_price > 0
+            ? marginProduk(p.price, p.cost_price).margin
+            : null;
+        case "stokBaik":
+          return p.stock_good;
+        case "stokRusak":
+          return p.stock_bad;
+        case "status":
+          return p.is_active ? "Aktif" : "Nonaktif";
+      }
+    });
+  }, [products, search, filterKategori, urutan]);
+
+  const labelFilterKategori =
+    filterKategori === ""
+      ? "Semua kategori"
+      : filterKategori === "none"
+        ? "Tanpa kategori"
+        : (categories.find((k) => k.id === filterKategori)?.name ??
+          "Kategori");
+  const jumlahTanpaKategori = products.filter(
+    (p) => p.category_id === null,
+  ).length;
+
+  // Dropdown kategori tertutup saat klik di luar / Escape.
+  useEffect(() => {
+    if (!dropdownKategori) return;
+    function onPointer(e: MouseEvent) {
+      if (!dropdownRef.current?.contains(e.target as Node)) {
+        setDropdownKategori(false);
+        setEditingKategoriId(null);
+        setTambahKategoriOpen(false);
+      }
+    }
+    function onKey(e: KeyboardEvent) {
+      if (e.key === "Escape") setDropdownKategori(false);
+    }
+    document.addEventListener("mousedown", onPointer);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onPointer);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [dropdownKategori]);
 
   const jumlahPerKategori = useMemo(() => {
     const jumlah = new Map<string, number>();
@@ -267,8 +343,7 @@ export default function ProdukClient({
     await muatUlang();
   }
 
-  async function tambahKategori(e: React.FormEvent) {
-    e.preventDefault();
+  async function tambahKategori() {
     const nama = namaKategoriBaru.trim();
     if (!nama) return;
     setAksi("kategori");
@@ -282,6 +357,7 @@ export default function ProdukClient({
         .insert({ name: nama });
       if (err) throw err;
       setNamaKategoriBaru("");
+      setTambahKategoriOpen(false);
       setInfo(`Kategori "${nama}" ditambahkan.`);
       await muatUlang();
     } catch (err) {
@@ -321,6 +397,7 @@ export default function ProdukClient({
   }
 
   function mintaHapusKategori(k: Category) {
+    setDropdownKategori(false);
     const jumlah = jumlahPerKategori.get(k.id) ?? 0;
     if (jumlah > 0) {
       setError(
@@ -617,6 +694,7 @@ export default function ProdukClient({
     <div>
       <PageHeader
         title="Produk"
+        ikon="produk"
         description={`${formatAngka(products.length)} produk terdaftar`}
       >
         <button
@@ -652,14 +730,6 @@ export default function ProdukClient({
           disabled={busy}
         >
           {aksi === "export" ? <><Spinner /> Mengekspor…</> : "Export Excel"}
-        </button>
-        <button
-          type="button"
-          className="btn btn-primary"
-          onClick={bukaTambah}
-          disabled={busy}
-        >
-          Tambah Produk
         </button>
       </PageHeader>
 
@@ -844,157 +914,238 @@ export default function ProdukClient({
         </form>
       )}
 
-      <section className="sheet mb-4 px-4 py-4">
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-sm font-bold">
-            Kategori{" "}
-            <span className="font-medium text-ink-soft">
-              ({formatAngka(categories.length)})
-            </span>
-          </h2>
-          <form onSubmit={tambahKategori} className="flex gap-2">
-            <input
-              className="input min-w-0 flex-1"
-              placeholder="Nama kategori baru..."
-              value={namaKategoriBaru}
-              onChange={(e) => setNamaKategoriBaru(e.target.value)}
-            />
-            <button type="submit" className="btn btn-primary" disabled={busy}>
-              {aksi === "kategori" ? (
-                <>
-                  <Spinner /> Menyimpan…
-                </>
-              ) : (
-                "Tambah Kategori"
-              )}
-            </button>
-          </form>
-        </div>
-        {categories.length === 0 ? (
-          <p className="text-sm text-ink-soft">
-            Belum ada kategori. Tambahkan lewat form di atas.
-          </p>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="tbl tbl-kategori">
-              <thead>
-                <tr>
-                  <th>Nama Kategori</th>
-                  <th className="num">Jumlah Produk</th>
-                  <th className="num">Aksi</th>
-                </tr>
-              </thead>
-              <tbody>
-                {categories.map((k) => (
-                  <tr key={k.id}>
-                    <td className="font-medium">
-                      {editingKategoriId === k.id ? (
-                        <input
-                          className="input max-w-64"
-                          value={namaKategoriEdit}
-                          onChange={(e) => setNamaKategoriEdit(e.target.value)}
-                          autoFocus
-                          onKeyDown={(e) => {
-                            if (e.key === "Enter")
-                              void simpanEditKategori(k.id);
-                            if (e.key === "Escape")
-                              setEditingKategoriId(null);
-                          }}
-                        />
-                      ) : (
-                        k.name
-                      )}
-                    </td>
-                    <td className="num">
-                      {formatAngka(jumlahPerKategori.get(k.id) ?? 0)}
-                    </td>
-                    <td className="num whitespace-nowrap">
-                      {editingKategoriId === k.id ? (
-                        <>
-                          <button
-                            type="button"
-                            className="btn btn-primary btn-kecil mr-1"
-                            onClick={() => void simpanEditKategori(k.id)}
-                            disabled={busy}
-                          >
-                            Simpan
-                          </button>
-                          <button
-                            type="button"
-                            className="btn btn-kecil"
-                            onClick={() => setEditingKategoriId(null)}
-                            disabled={busy}
-                          >
-                            Batal
-                          </button>
-                        </>
-                      ) : (
-                        <>
-                          <button
-                            type="button"
-                            className="btn btn-kecil mr-1"
-                            onClick={() => {
-                              setEditingKategoriId(k.id);
-                              setNamaKategoriEdit(k.name);
-                            }}
-                            disabled={busy}
-                          >
-                            Ubah Nama
-                          </button>
-                          <button
-                            type="button"
-                            className="btn btn-kecil text-danger"
-                            onClick={() => mintaHapusKategori(k)}
-                            disabled={busy}
-                          >
-                            Hapus
-                          </button>
-                        </>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </section>
-
+      {/* Toolbar pola GitHub: cari lebar, dropdown filter Kategori
+          (sekalian tempat mengelola kategori), tombol hijau tambah. */}
       <div className="mb-3 flex flex-wrap gap-2">
         <input
           className="input min-w-44 flex-1"
           placeholder="Cari nama produk..."
+          aria-label="Cari nama produk"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
         />
-        <select
-          className="input basis-44"
-          value={filterKategori}
-          onChange={(e) => setFilterKategori(e.target.value)}
+        <div className="relative" ref={dropdownRef}>
+          <button
+            type="button"
+            className="btn"
+            aria-haspopup="true"
+            aria-expanded={dropdownKategori}
+            onClick={() => setDropdownKategori((buka) => !buka)}
+          >
+            Kategori: {labelFilterKategori}
+            <Ikon nama="panah-bawah" ukuran={14} />
+          </button>
+          {dropdownKategori && (
+            <div className="dropdown-kategori" role="menu" aria-label="Filter dan kelola kategori">
+              <div className="dropdown-kategori__baris">
+                <button
+                  type="button"
+                  className="dropdown-kategori__pilih"
+                  onClick={() => {
+                    setFilterKategori("");
+                    setDropdownKategori(false);
+                  }}
+                >
+                  <span className="w-4 flex-none text-accent-dark">
+                    {filterKategori === "" ? "✓" : ""}
+                  </span>
+                  <span className="min-w-0 flex-1 truncate font-semibold">
+                    Semua kategori
+                  </span>
+                  <span className="text-xs text-ink-soft">
+                    {formatAngka(products.length)}
+                  </span>
+                </button>
+              </div>
+              <div className="dropdown-kategori__baris">
+                <button
+                  type="button"
+                  className="dropdown-kategori__pilih"
+                  onClick={() => {
+                    setFilterKategori("none");
+                    setDropdownKategori(false);
+                  }}
+                >
+                  <span className="w-4 flex-none text-accent-dark">
+                    {filterKategori === "none" ? "✓" : ""}
+                  </span>
+                  <span className="min-w-0 flex-1 truncate">
+                    Tanpa kategori
+                  </span>
+                  <span className="text-xs text-ink-soft">
+                    {formatAngka(jumlahTanpaKategori)}
+                  </span>
+                </button>
+              </div>
+              <div className="my-1 border-t border-line" />
+              {categories.length === 0 && (
+                <p className="px-2 py-1.5 text-sm text-ink-soft">
+                  Belum ada kategori.
+                </p>
+              )}
+              {categories.map((k) =>
+                editingKategoriId === k.id ? (
+                  <div key={k.id} className="px-1 py-1">
+                    <input
+                      className="input"
+                      value={namaKategoriEdit}
+                      onChange={(e) => setNamaKategoriEdit(e.target.value)}
+                      autoFocus
+                      aria-label={`Nama baru kategori ${k.name}`}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") void simpanEditKategori(k.id);
+                        if (e.key === "Escape") setEditingKategoriId(null);
+                      }}
+                    />
+                    <div className="mt-1.5 flex gap-1.5">
+                      <button
+                        type="button"
+                        className="btn btn-primary btn-kecil flex-1"
+                        onClick={() => void simpanEditKategori(k.id)}
+                        disabled={busy}
+                      >
+                        {aksi === "kategori" ? (
+                          <>
+                            <Spinner /> Menyimpan…
+                          </>
+                        ) : (
+                          "Simpan"
+                        )}
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-kecil flex-1"
+                        onClick={() => setEditingKategoriId(null)}
+                        disabled={busy}
+                      >
+                        Batal
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <div key={k.id} className="dropdown-kategori__baris">
+                    <button
+                      type="button"
+                      className="dropdown-kategori__pilih"
+                      onClick={() => {
+                        setFilterKategori(k.id);
+                        setDropdownKategori(false);
+                      }}
+                    >
+                      <span className="w-4 flex-none text-accent-dark">
+                        {filterKategori === k.id ? "✓" : ""}
+                      </span>
+                      <span className="min-w-0 flex-1 truncate">{k.name}</span>
+                      <span className="text-xs text-ink-soft">
+                        {formatAngka(jumlahPerKategori.get(k.id) ?? 0)}
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      className="dropdown-kategori__ikon"
+                      title={`Edit nama kategori ${k.name}`}
+                      aria-label={`Edit nama kategori ${k.name}`}
+                      onClick={() => {
+                        setEditingKategoriId(k.id);
+                        setNamaKategoriEdit(k.name);
+                        setTambahKategoriOpen(false);
+                      }}
+                      disabled={busy}
+                    >
+                      <Ikon nama="pensil" ukuran={15} />
+                    </button>
+                    <button
+                      type="button"
+                      className="dropdown-kategori__ikon dropdown-kategori__ikon--bahaya"
+                      title={`Hapus kategori ${k.name}`}
+                      aria-label={`Hapus kategori ${k.name}`}
+                      onClick={() => mintaHapusKategori(k)}
+                      disabled={busy}
+                    >
+                      <Ikon nama="sampah" ukuran={15} />
+                    </button>
+                  </div>
+                ),
+              )}
+              <div className="my-1 border-t border-line" />
+              {tambahKategoriOpen ? (
+                <div className="px-1 py-1">
+                  <input
+                    className="input"
+                    placeholder="Nama kategori baru..."
+                    aria-label="Nama kategori baru"
+                    value={namaKategoriBaru}
+                    onChange={(e) => setNamaKategoriBaru(e.target.value)}
+                    autoFocus
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") void tambahKategori();
+                      if (e.key === "Escape") setTambahKategoriOpen(false);
+                    }}
+                  />
+                  <div className="mt-1.5 flex gap-1.5">
+                    <button
+                      type="button"
+                      className="btn btn-primary btn-kecil flex-1"
+                      onClick={() => void tambahKategori()}
+                      disabled={busy || !namaKategoriBaru.trim()}
+                    >
+                      {aksi === "kategori" ? (
+                        <>
+                          <Spinner /> Menyimpan…
+                        </>
+                      ) : (
+                        "Tambah Kategori"
+                      )}
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-kecil flex-1"
+                      onClick={() => setTambahKategoriOpen(false)}
+                      disabled={busy}
+                    >
+                      Batal
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  className="dropdown-kategori__pilih font-semibold text-accent-dark"
+                  onClick={() => {
+                    setTambahKategoriOpen(true);
+                    setEditingKategoriId(null);
+                  }}
+                >
+                  <span className="w-4 flex-none text-center font-bold">+</span>
+                  Kategori
+                </button>
+              )}
+            </div>
+          )}
+        </div>
+        <button
+          type="button"
+          className="btn btn-primary"
+          onClick={bukaTambah}
+          disabled={busy}
         >
-          <option value="">Semua kategori</option>
-          <option value="none">Tanpa kategori</option>
-          {categories.map((k) => (
-            <option key={k.id} value={k.id}>
-              {k.name}
-            </option>
-          ))}
-        </select>
+          <span aria-hidden="true" className="font-bold">+</span> Produk
+        </button>
       </div>
 
       <div className="sheet overflow-x-auto">
         <table className="tbl tbl-lebar-xl">
           <thead>
             <tr>
-              <th style={{ minWidth: 190 }}>Nama</th>
-              <th style={{ minWidth: 130 }}>Kategori</th>
-              <th>Merk</th>
-              <th className="num">Harga Jual</th>
-              <th className="num">Harga Beli</th>
-              <th className="num">Margin</th>
-              <th className="num">Stok Baik</th>
-              <th className="num">Stok Rusak</th>
-              <th>Status</th>
+              <ThUrut label="Nama" kolom="nama" urutan={urutan} onKlik={klikKolom} style={{ minWidth: 190 }} />
+              <ThUrut label="Kategori" kolom="kategori" urutan={urutan} onKlik={klikKolom} style={{ minWidth: 130 }} />
+              <ThUrut label="Merk" kolom="merk" urutan={urutan} onKlik={klikKolom} />
+              <ThUrut label="Harga Jual" kolom="harga" urutan={urutan} onKlik={klikKolom} arahAwal="turun" className="num" />
+              <ThUrut label="Harga Beli" kolom="hargaBeli" urutan={urutan} onKlik={klikKolom} arahAwal="turun" className="num" />
+              <ThUrut label="Margin" kolom="margin" urutan={urutan} onKlik={klikKolom} arahAwal="turun" className="num" />
+              <ThUrut label="Stok Baik" kolom="stokBaik" urutan={urutan} onKlik={klikKolom} arahAwal="turun" className="num" />
+              <ThUrut label="Stok Rusak" kolom="stokRusak" urutan={urutan} onKlik={klikKolom} arahAwal="turun" className="num" />
+              <ThUrut label="Status" kolom="status" urutan={urutan} onKlik={klikKolom} />
               <th className="num">Aksi</th>
             </tr>
           </thead>

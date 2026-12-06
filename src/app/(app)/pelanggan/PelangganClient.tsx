@@ -12,6 +12,8 @@ import { pesanError } from "@/lib/errors";
 import { createClient } from "@/lib/supabase/client";
 import CustomerBadge from "@/components/CustomerBadge";
 import KonfirmasiDialog from "@/components/KonfirmasiDialog";
+import { ThUrut, useUrutan } from "@/components/KolomUrut";
+import { urutkanBaris } from "@/lib/urutan";
 import Spinner from "@/components/Spinner";
 import type { Customer, CustomerType } from "@/lib/types";
 
@@ -41,16 +43,30 @@ export default function PelangganClient({
   const [alamat, setAlamat] = useState("");
   const [tipe, setTipe] = useState<CustomerType>("umum");
 
+  const { urutan, klik: klikKolom } =
+    useUrutan<"nama" | "tipe" | "telepon" | "alamat">();
   const tampil = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return customers.filter(
+    const tersaring = customers.filter(
       (c) =>
         (filterTipe === "semua" || c.type === filterTipe) &&
         (!q ||
           c.name.toLowerCase().includes(q) ||
           (c.phone ?? "").toLowerCase().includes(q)),
     );
-  }, [customers, search, filterTipe]);
+    return urutkanBaris(tersaring, urutan, (c, kolom) => {
+      switch (kolom) {
+        case "nama":
+          return c.name;
+        case "tipe":
+          return c.type === "reseller" ? "Reseller" : "Umum";
+        case "telepon":
+          return c.phone;
+        case "alamat":
+          return c.address;
+      }
+    });
+  }, [customers, search, filterTipe, urutan]);
   const jumlahReseller = customers.filter((c) => c.type === "reseller").length;
 
   async function muatUlang() {
@@ -152,6 +168,7 @@ export default function PelangganClient({
     <div>
       <PageHeader
         title="Pelanggan"
+        ikon="pelanggan"
         description={`${formatAngka(customers.length)} pelanggan terdaftar, ${formatAngka(jumlahReseller)} reseller. Diskon hanya berlaku untuk reseller.`}
       >
         <button
@@ -250,10 +267,10 @@ export default function PelangganClient({
         <table className="tbl tbl-lebar">
           <thead>
             <tr>
-              <th>Nama</th>
-              <th>Tipe</th>
-              <th>Telepon</th>
-              <th>Alamat</th>
+              <ThUrut label="Nama" kolom="nama" urutan={urutan} onKlik={klikKolom} />
+              <ThUrut label="Tipe" kolom="tipe" urutan={urutan} onKlik={klikKolom} />
+              <ThUrut label="Telepon" kolom="telepon" urutan={urutan} onKlik={klikKolom} />
+              <ThUrut label="Alamat" kolom="alamat" urutan={urutan} onKlik={klikKolom} />
               <th className="num">Aksi</th>
             </tr>
           </thead>

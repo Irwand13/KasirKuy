@@ -8,6 +8,8 @@ import {
   SuccessBanner,
 } from "@/components/AdminUi";
 import KonfirmasiDialog from "@/components/KonfirmasiDialog";
+import { ThUrut, useUrutan } from "@/components/KolomUrut";
+import { urutkanBaris } from "@/lib/urutan";
 import Spinner from "@/components/Spinner";
 import { formatAngka, formatRupiah, formatTanggalJam } from "@/lib/format";
 import {
@@ -92,11 +94,49 @@ export default function StokClient({
   const [filterMutasi, setFilterMutasi] = useState<FilterMutasi>("semua");
   const [mutasiMemuat, setMutasiMemuat] = useState(false);
 
+  const { urutan, klik: klikKolom } =
+    useUrutan<"produk" | "kategori" | "stokBaik" | "stokRusak">();
   const tampil = useMemo(() => {
     const q = search.trim().toLowerCase();
-    if (!q) return products;
-    return products.filter((p) => p.name.toLowerCase().includes(q));
-  }, [products, search]);
+    const tersaring = !q
+      ? products
+      : products.filter((p) => p.name.toLowerCase().includes(q));
+    return urutkanBaris(tersaring, urutan, (p, kolom) => {
+      switch (kolom) {
+        case "produk":
+          return p.name;
+        case "kategori":
+          return p.categories?.name ?? null;
+        case "stokBaik":
+          return p.stock_good;
+        case "stokRusak":
+          return p.stock_bad;
+      }
+    });
+  }, [products, search, urutan]);
+
+  const { urutan: urutanMutasi, klik: klikKolomMutasi } =
+    useUrutan<"waktu" | "produk" | "jenis" | "qty" | "catatan" | "oleh">();
+  const mutasiTampil = useMemo(
+    () =>
+      urutkanBaris(movements, urutanMutasi, (m, kolom) => {
+        switch (kolom) {
+          case "waktu":
+            return new Date(m.created_at).getTime();
+          case "produk":
+            return m.products?.name ?? null;
+          case "jenis":
+            return LABEL_MUTASI[m.type];
+          case "qty":
+            return m.qty;
+          case "catatan":
+            return m.note;
+          case "oleh":
+            return m.profiles?.name ?? null;
+        }
+      }),
+    [movements, urutanMutasi],
+  );
 
   const ringkasan = useMemo(() => ringkasanStok(products), [products]);
   const menipis = useMemo(() => stokMenipis(products), [products]);
@@ -337,6 +377,7 @@ export default function StokClient({
     <div>
       <PageHeader
         title="Stok Gudang"
+        ikon="stok"
         description="Ringkasan gudang, stok produk aktif, opname, dan riwayat mutasi terakhir"
       />
       <ErrorBanner message={error} />
@@ -613,10 +654,10 @@ export default function StokClient({
         <table className="tbl tbl-lebar">
           <thead>
             <tr>
-              <th>Produk</th>
-              <th>Kategori</th>
-              <th className="num">Stok Baik</th>
-              <th className="num">Stok Rusak</th>
+              <ThUrut label="Produk" kolom="produk" urutan={urutan} onKlik={klikKolom} />
+              <ThUrut label="Kategori" kolom="kategori" urutan={urutan} onKlik={klikKolom} />
+              <ThUrut label="Stok Baik" kolom="stokBaik" urutan={urutan} onKlik={klikKolom} arahAwal="turun" className="num" />
+              <ThUrut label="Stok Rusak" kolom="stokRusak" urutan={urutan} onKlik={klikKolom} arahAwal="turun" className="num" />
               <th className="num">Aksi</th>
             </tr>
           </thead>
@@ -703,16 +744,16 @@ export default function StokClient({
         <table className="tbl tbl-lebar">
           <thead>
             <tr>
-              <th>Waktu</th>
-              <th>Produk</th>
-              <th>Jenis</th>
-              <th className="num">Qty</th>
-              <th>Catatan</th>
-              <th>Oleh</th>
+              <ThUrut label="Waktu" kolom="waktu" urutan={urutanMutasi} onKlik={klikKolomMutasi} arahAwal="turun" />
+              <ThUrut label="Produk" kolom="produk" urutan={urutanMutasi} onKlik={klikKolomMutasi} />
+              <ThUrut label="Jenis" kolom="jenis" urutan={urutanMutasi} onKlik={klikKolomMutasi} />
+              <ThUrut label="Qty" kolom="qty" urutan={urutanMutasi} onKlik={klikKolomMutasi} arahAwal="turun" className="num" />
+              <ThUrut label="Catatan" kolom="catatan" urutan={urutanMutasi} onKlik={klikKolomMutasi} />
+              <ThUrut label="Oleh" kolom="oleh" urutan={urutanMutasi} onKlik={klikKolomMutasi} />
             </tr>
           </thead>
           <tbody>
-            {movements.map((m) => (
+            {mutasiTampil.map((m) => (
               <tr key={m.id}>
                 <td className="whitespace-nowrap">
                   {formatTanggalJam(m.created_at)}
@@ -726,7 +767,7 @@ export default function StokClient({
                 <td>{m.profiles?.name ?? "—"}</td>
               </tr>
             ))}
-            {movements.length === 0 && (
+            {mutasiTampil.length === 0 && (
               <tr>
                 <td colSpan={6} className="py-6 text-center text-ink-soft">
                   {filterMutasi === "masuk"

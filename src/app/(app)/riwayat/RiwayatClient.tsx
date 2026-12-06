@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ErrorBanner, PageHeader, SuccessBanner } from "@/components/AdminUi";
 import CustomerBadge from "@/components/CustomerBadge";
 import KonfirmasiDialog from "@/components/KonfirmasiDialog";
+import { ThUrut, useUrutan } from "@/components/KolomUrut";
 import Spinner from "@/components/Spinner";
 import PrintModeToggle, { usePrintMode } from "@/components/PrintModeToggle";
 import Receipt, { type ReceiptData } from "@/components/Receipt";
@@ -52,6 +53,18 @@ function keReceiptData(tx: Transaction): ReceiptData {
 
 export const PER_HALAMAN = 25;
 
+// Kolom yang bisa diurutkan di server (paginasi server-side, jadi
+// urutan harus dari query, bukan menyaring halaman yang tampil).
+// Pelanggan/Kasir hasil join tidak diurutkan dari sini.
+type KolomRiwayat = "invoice" | "waktu" | "metode" | "total" | "status";
+const KOLOM_SERVER: Record<KolomRiwayat, string> = {
+  invoice: "invoice_no",
+  waktu: "created_at",
+  metode: "payment_method",
+  total: "total",
+  status: "status",
+};
+
 export default function RiwayatClient({
   initialTransactions,
   initialTotal,
@@ -73,6 +86,12 @@ export default function RiwayatClient({
   const [dari, setDari] = useState(hariIniWib());
   const [sampai, setSampai] = useState(hariIniWib());
   const [memuat, setMemuat] = useState(false);
+  const { urutan, klik: klikKolomDasar } = useUrutan<KolomRiwayat>({
+    kolom: "waktu",
+    arah: "turun",
+  });
+  const urutanRef = useRef(urutan);
+  urutanRef.current = urutan;
   const filterTerakhir = useRef<string | null>(null);
   const [selected, setSelected] = useState<Transaction | null>(null);
   const [printJob, setPrintJob] = useState<{
@@ -152,9 +171,21 @@ export default function RiwayatClient({
                 )
               : query.ilike("invoice_no", `%${kata}%`);
         }
-        const { data, count, error: err } = await query
-          .order("created_at", { ascending: false })
-          .range(hal * PER_HALAMAN, hal * PER_HALAMAN + PER_HALAMAN - 1);
+        const urut = urutanRef.current;
+        let queryUrut = query.order(
+          urut ? KOLOM_SERVER[urut.kolom] : "created_at",
+          {
+            ascending: urut ? urut.arah === "naik" : false,
+            nullsFirst: false,
+          },
+        );
+        if (!urut || urut.kolom !== "waktu") {
+          queryUrut = queryUrut.order("created_at", { ascending: false });
+        }
+        const { data, count, error: err } = await queryUrut.range(
+          hal * PER_HALAMAN,
+          hal * PER_HALAMAN + PER_HALAMAN - 1,
+        );
         if (err) {
           setError(err.message);
           return transactions;
@@ -189,6 +220,18 @@ export default function RiwayatClient({
     return () => clearTimeout(t);
   }, [search, dari, sampai, muat]);
 
+  function klikKolom(kolom: KolomRiwayat, arahAwal?: "naik" | "turun") {
+    klikKolomDasar(kolom, arahAwal);
+    // urutanRef diperbarui saat render; hitung nilai barunya di sini
+    // supaya query langsung memakai urutan yang baru diklik.
+    const sekarang = urutanRef.current;
+    urutanRef.current =
+      sekarang && sekarang.kolom === kolom
+        ? { kolom, arah: sekarang.arah === "naik" ? "turun" : "naik" }
+        : { kolom, arah: arahAwal ?? "naik" };
+    void muat(0, search, dari, sampai);
+  }
+
   async function voidTransaksi(tx: Transaction) {
     setBusy(true);
     let err: { message: string } | null = null;
@@ -220,6 +263,7 @@ export default function RiwayatClient({
     <div>
       <PageHeader
         title="Riwayat Transaksi"
+        ikon="riwayat"
         description={
           role === "owner"
             ? "Semua penjualan yang sudah selesai atau di-void. Klik baris untuk detail dan cetak ulang struk."
@@ -307,13 +351,13 @@ export default function RiwayatClient({
         <table className="tbl tbl-lebar">
           <thead>
             <tr>
-              <th>Invoice</th>
-              <th>Waktu</th>
+              <ThUrut label="Invoice" kolom="invoice" urutan={urutan} onKlik={klikKolom} arahAwal="turun" />
+              <ThUrut label="Waktu" kolom="waktu" urutan={urutan} onKlik={klikKolom} arahAwal="turun" />
               <th>Pelanggan</th>
               <th>Kasir</th>
-              <th>Metode</th>
-              <th className="num">Total</th>
-              <th>Status</th>
+              <ThUrut label="Metode" kolom="metode" urutan={urutan} onKlik={klikKolom} />
+              <ThUrut label="Total" kolom="total" urutan={urutan} onKlik={klikKolom} arahAwal="turun" className="num" />
+              <ThUrut label="Status" kolom="status" urutan={urutan} onKlik={klikKolom} />
             </tr>
           </thead>
           <tbody>

@@ -439,6 +439,7 @@ export default function BarangMasukClient({
     <div>
       <PageHeader
         title="Barang Masuk"
+        ikon="barang-masuk"
         description="Catat satu pengiriman supplier berisi banyak barang, sekali simpan"
       />
       <ErrorBanner message={error} />
