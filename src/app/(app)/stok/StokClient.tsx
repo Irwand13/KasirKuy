@@ -247,7 +247,10 @@ export default function StokClient({
           <p className="mt-1 text-2xl font-extrabold text-pine">
             {formatRupiah(ringkasan.nilaiStok)}
           </p>
-          <p className="text-xs text-ink-soft">Harga master x stok baik</p>
+          <p className="text-xs text-ink-soft">
+            Harga jual x stok baik · modal{" "}
+            {formatRupiah(ringkasan.nilaiModal)}
+          </p>
         </div>
       </div>
 

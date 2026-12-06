@@ -12,6 +12,7 @@ function produk(
   price: number,
   stock_good: number,
   stock_bad: number,
+  cost_price = 0,
 ): Product {
   return {
     id: name,
@@ -20,6 +21,7 @@ function produk(
     merk: null,
     barcode: null,
     price,
+    cost_price,
     stock_good,
     stock_bad,
     is_active: true,
@@ -27,7 +29,7 @@ function produk(
 }
 
 const daftar = [
-  produk("WAROK BIRU 5KG", 79000, 924, 3),
+  produk("WAROK BIRU 5KG", 79000, 924, 3, 70000),
   produk("WAROK BIRU 25KG", 383000, 176, 0),
   produk("WAROK 3 KG", 45000, 0, 2),
   produk("WAROK HIJAU 5KG", 73500, 8, 1),
@@ -43,6 +45,7 @@ describe("ringkasanStok", () => {
     expect(r.nilaiStok).toBe(
       79000 * 924 + 383000 * 176 + 45000 * 0 + 73500 * 8 + 363000 * 64,
     );
+    expect(r.nilaiModal).toBe(70000 * 924);
   });
 
   it("daftar kosong menghasilkan nol semua", () => {
@@ -51,6 +54,7 @@ describe("ringkasanStok", () => {
       totalGood: 0,
       totalBad: 0,
       nilaiStok: 0,
+      nilaiModal: 0,
     });
   });
 });

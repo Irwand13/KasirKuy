@@ -15,7 +15,6 @@ const MENU_OWNER = [
   { href: "/produk", label: "Produk" },
   { href: "/barang-masuk", label: "Barang Masuk" },
   { href: "/stok", label: "Stok Gudang" },
-  { href: "/kategori", label: "Kategori" },
   { href: "/pelanggan", label: "Pelanggan" },
   { href: "/laporan", label: "Laporan Harian" },
   { href: "/pengaturan", label: "Pengaturan" },

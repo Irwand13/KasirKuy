@@ -7,11 +7,23 @@ Fitur: layar kasir klik/tombol (cari produk, diskon, pending, pelanggan,
 bayar — tanpa shortcut keyboard), harga nego per item untuk semua
 pelanggan, diskon item + total khusus pelanggan bertipe reseller
 (pelanggan umum tidak bisa diberi diskon; tipe diatur di menu
-Pelanggan, badge Reseller tampil di kasir dan riwayat), stok good/bad, manajemen gudang (barang masuk dengan catatan
-supplier/surat jalan + riwayat berfilter tanggal, ringkasan nilai stok,
-peringatan stok menipis, stok opname), master produk/kategori/pelanggan,
-import & export Excel, riwayat transaksi + cetak ulang struk, laporan
-penjualan harian, void transaksi khusus owner.
+Pelanggan, badge Reseller tampil di kasir dan riwayat), stok good/bad,
+manajemen gudang (barang masuk per supplier: satu pengiriman berisi
+banyak barang sekaligus, riwayat per pengiriman + filter tanggal/
+supplier, ringkasan nilai stok jual dan modal, peringatan stok
+menipis, stok opname), master produk (kategori dikelola dari card di
+halaman Produk, bukan menu terpisah) dan pelanggan, harga beli +
+harga jual per produk dengan margin, import & export Excel, riwayat
+transaksi + cetak ulang struk, laporan penjualan harian dengan laba
+hari ini dan laba per produk, void transaksi khusus owner.
+
+Laba dihitung dari snapshot harga beli saat checkout:
+(harga jual nego − harga beli) × qty − diskon item − diskon total.
+Harga beli produk diperbarui otomatis dari pengiriman supplier
+terakhir (atau diisi manual di halaman Produk / kolom `harga_beli`
+saat import Excel). Transaksi sebelum fitur harga beli snapshot
+modalnya 0, jadi laba tanggal-tanggal lama tidak akurat dan tampil
+apa adanya (sebesar omzet).
 Tanpa scanner barcode, tanpa payment gateway, tanpa piutang.
 
 ## Go-live (sekali saja)
@@ -38,7 +50,12 @@ isi file, Run, tunggu sukses, lanjut berikutnya):
    umum/reseller; diskon hanya untuk reseller (ditegakkan di checkout
    dan save_pending). Pelanggan lama otomatis bertipe umum; tandai
    yang reseller lewat menu Pelanggan sesudah migrasi ini jalan
-6. `supabase/seed.sql` — data awal ELSEA GROSIR (5 produk WAROK,
+6. `supabase/migrations/0006_harga_beli_supplier.sql` — harga beli
+   produk + snapshot modal per item transaksi (dasar laba), tabel
+   supplier + pengiriman, RPC `receive_stock`. Jalankan migrasi ini
+   SEBELUM deploy versi aplikasi yang memakainya, karena halaman
+   Produk/Barang Masuk/Laporan membaca kolom barunya
+7. `supabase/seed.sql` — data awal ELSEA GROSIR (5 produk WAROK,
    pelanggan UMUM + BERKAH JAYA, pengaturan toko)
 
 ### 3. Buat user owner & kasir
@@ -163,8 +180,9 @@ npm run build
 ## Struktur
 
 - `src/app/(app)/kasir` — layar kasir klik/tombol
-- `src/app/(app)/...` — produk, barang masuk, stok gudang, kategori,
-  pelanggan, riwayat, laporan, pengaturan
+- `src/app/(app)/...` — produk (termasuk card kategori), barang masuk
+  per supplier, stok gudang, pelanggan, riwayat, laporan,
+  pengaturan; route `/kategori` lama redirect ke `/produk`
 - `src/lib/cart.ts` — logika keranjang murni (teruji unit test)
 - `src/lib/receipt.ts` — format struk teks 40 kolom TM-U220B (teruji
   unit test)

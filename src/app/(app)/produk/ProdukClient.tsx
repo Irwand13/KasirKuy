@@ -23,6 +23,7 @@ import {
   parseRupiahInput,
 } from "@/lib/format";
 import { pesanError } from "@/lib/errors";
+import { marginProduk } from "@/lib/laba";
 import { createClient } from "@/lib/supabase/client";
 import type { Category, Product } from "@/lib/types";
 
@@ -36,6 +37,7 @@ const KOLOM_EXCEL = [
   { header: "kategori", key: "kategori", width: 20 },
   { header: "merk", key: "merk", width: 20 },
   { header: "harga", key: "harga", width: 16 },
+  { header: "harga_beli", key: "harga_beli", width: 16 },
   { header: "stok_good", key: "stok_good", width: 12 },
   { header: "stok_bad", key: "stok_bad", width: 12 },
 ];
@@ -96,7 +98,12 @@ export default function ProdukClient({
   const [merk, setMerk] = useState("");
   const [barcode, setBarcode] = useState("");
   const [harga, setHarga] = useState(0);
+  const [hargaBeli, setHargaBeli] = useState(0);
   const [stokGood, setStokGood] = useState("0");
+  // Card kategori (pengganti halaman Kategori terpisah)
+  const [namaKategoriBaru, setNamaKategoriBaru] = useState("");
+  const [editingKategoriId, setEditingKategoriId] = useState<string | null>(null);
+  const [namaKategoriEdit, setNamaKategoriEdit] = useState("");
   const [stokBad, setStokBad] = useState("0");
 
   const tampil = useMemo(() => {
@@ -108,6 +115,15 @@ export default function ProdukClient({
       return true;
     });
   }, [products, search, filterKategori]);
+
+  const jumlahPerKategori = useMemo(() => {
+    const jumlah = new Map<string, number>();
+    for (const prod of products) {
+      if (prod.category_id)
+        jumlah.set(prod.category_id, (jumlah.get(prod.category_id) ?? 0) + 1);
+    }
+    return jumlah;
+  }, [products]);
 
   async function muatUlang() {
     try {
@@ -132,6 +148,7 @@ export default function ProdukClient({
     setMerk("");
     setBarcode("");
     setHarga(0);
+    setHargaBeli(0);
     setStokGood("0");
     setStokBad("0");
     setFormOpen(true);
@@ -144,6 +161,7 @@ export default function ProdukClient({
     setMerk(p.merk ?? "");
     setBarcode(p.barcode ?? "");
     setHarga(p.price);
+    setHargaBeli(p.cost_price ?? 0);
     setFormOpen(true);
   }
 
@@ -165,6 +183,7 @@ export default function ProdukClient({
       merk: merk.trim() || null,
       barcode: barcode.trim() || null,
       price: harga,
+      cost_price: hargaBeli,
     };
     ({ error: err } = editing
       ? await supabase.from("products").update(payload).eq("id", editing.id)
@@ -218,6 +237,89 @@ export default function ProdukClient({
     await muatUlang();
   }
 
+  async function tambahKategori(e: React.FormEvent) {
+    e.preventDefault();
+    const nama = namaKategoriBaru.trim();
+    if (!nama) return;
+    setAksi("kategori");
+    setBusy(true);
+    setError(null);
+    setInfo(null);
+    try {
+      const supabase = createClient();
+      const { error: err } = await supabase
+        .from("categories")
+        .insert({ name: nama });
+      if (err) throw err;
+      setNamaKategoriBaru("");
+      setInfo(`Kategori "${nama}" ditambahkan.`);
+      await muatUlang();
+    } catch (err) {
+      setError(pesanError(err));
+    } finally {
+      setBusy(false);
+      setAksi(null);
+    }
+  }
+
+  async function simpanEditKategori(id: string) {
+    const nama = namaKategoriEdit.trim();
+    if (!nama) {
+      setError("Nama kategori wajib diisi.");
+      return;
+    }
+    setAksi("kategori");
+    setBusy(true);
+    setError(null);
+    setInfo(null);
+    try {
+      const supabase = createClient();
+      const { error: err } = await supabase
+        .from("categories")
+        .update({ name: nama })
+        .eq("id", id);
+      if (err) throw err;
+      setEditingKategoriId(null);
+      setInfo("Nama kategori diperbarui.");
+      await muatUlang();
+    } catch (err) {
+      setError(pesanError(err));
+    } finally {
+      setBusy(false);
+      setAksi(null);
+    }
+  }
+
+  async function hapusKategori(k: Category) {
+    const jumlah = jumlahPerKategori.get(k.id) ?? 0;
+    if (jumlah > 0) {
+      setError(
+        `Kategori "${k.name}" masih dipakai ${formatAngka(jumlah)} produk, jadi tidak bisa dihapus. Pindahkan produknya ke kategori lain dulu.`,
+      );
+      return;
+    }
+    if (!window.confirm(`Hapus kategori "${k.name}"?`)) return;
+    setAksi("kategori");
+    setBusy(true);
+    setError(null);
+    setInfo(null);
+    try {
+      const supabase = createClient();
+      const { error: err } = await supabase
+        .from("categories")
+        .delete()
+        .eq("id", k.id);
+      if (err) throw err;
+      setInfo(`Kategori "${k.name}" dihapus.`);
+      await muatUlang();
+    } catch (err) {
+      setError(pesanError(err));
+    } finally {
+      setBusy(false);
+      setAksi(null);
+    }
+  }
+
   async function exportExcel() {
     setAksi("export");
     setBusy(true);
@@ -233,10 +335,12 @@ export default function ProdukClient({
           teksAmanExcel(p.categories?.name ?? ""),
           teksAmanExcel(p.merk ?? ""),
           p.price,
+          p.cost_price ?? 0,
           p.stock_good,
           p.stock_bad,
         ]);
         row.getCell(4).numFmt = "#,##0";
+        row.getCell(5).numFmt = "#,##0";
       }
       unduhExcel(await wb.xlsx.writeBuffer(), `produk-${hariIniWib()}.xlsx`);
     } catch (e) {
@@ -260,10 +364,12 @@ export default function ProdukClient({
         "Umum",
         "Merk Contoh",
         10000,
+        8000,
         10,
         0,
       ]);
       contoh.getCell(4).numFmt = "#,##0";
+      contoh.getCell(5).numFmt = "#,##0";
       unduhExcel(await wb.xlsx.writeBuffer(), "template-produk.xlsx");
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
@@ -300,6 +406,9 @@ export default function ProdukClient({
           "Kolom 'nama' tidak ditemukan di baris pertama. Gunakan template yang disediakan.",
         );
       }
+      // File impor lama tanpa kolom harga_beli tetap jalan:
+      // produk baru harga belinya 0, produk lama tidak ditimpa.
+      const adaKolomBeli = kolom.has("harga_beli");
       const sel = (baris: number, namaKolom: string): CellValue => {
         const idx = kolom.get(namaKolom);
         return idx ? ws.getRow(baris).getCell(idx).value : null;
@@ -333,6 +442,7 @@ export default function ProdukClient({
         const kategoriNama = teksSel(sel(r, "kategori")).trim();
         const merkBaris = teksSel(sel(r, "merk")).trim();
         const hargaBaris = angkaSel(sel(r, "harga"));
+        const hargaBeliBaris = angkaSel(sel(r, "harga_beli"));
         const goodBaris = angkaSel(sel(r, "stok_good"));
         const badBaris = angkaSel(sel(r, "stok_bad"));
 
@@ -341,6 +451,7 @@ export default function ProdukClient({
           !kategoriNama &&
           !merkBaris &&
           (hargaBaris === 0 || hargaBaris === null) &&
+          (hargaBeliBaris === 0 || hargaBeliBaris === null) &&
           (goodBaris === 0 || goodBaris === null) &&
           (badBaris === 0 || badBaris === null);
         if (kosong) continue;
@@ -354,6 +465,14 @@ export default function ProdukClient({
             baris: r,
             nama: namaBaris,
             alasan: "Harga harus angka >= 0",
+          });
+          continue;
+        }
+        if (hargaBeliBaris === null || hargaBeliBaris < 0) {
+          gagal.push({
+            baris: r,
+            nama: namaBaris,
+            alasan: "Harga beli harus angka >= 0",
           });
           continue;
         }
@@ -414,6 +533,7 @@ export default function ProdukClient({
             .from("products")
             .update({
               price: hargaBaris,
+              ...(adaKolomBeli ? { cost_price: hargaBeliBaris } : {}),
               merk: merkBaris || null,
               stock_good: goodBaris,
               stock_bad: badBaris,
@@ -432,6 +552,7 @@ export default function ProdukClient({
               category_id: categoryId,
               merk: merkBaris || null,
               price: hargaBaris,
+              cost_price: hargaBeliBaris,
               stock_good: goodBaris,
               stock_bad: badBaris,
               is_active: true,
@@ -578,7 +699,7 @@ export default function ProdukClient({
                 onChange={(e) => setBarcode(e.target.value)}
               />
             </Field>
-            <Field label="Harga (Rp)">
+            <Field label="Harga Jual (Rp)">
               <input
                 className="input text-right"
                 inputMode="numeric"
@@ -586,6 +707,25 @@ export default function ProdukClient({
                 placeholder="0"
                 onChange={(e) => setHarga(parseRupiahInput(e.target.value))}
               />
+            </Field>
+            <Field label="Harga Beli (Rp)">
+              <input
+                className="input text-right"
+                inputMode="numeric"
+                value={hargaBeli === 0 ? "" : formatAngka(hargaBeli)}
+                placeholder="0"
+                onChange={(e) =>
+                  setHargaBeli(parseRupiahInput(e.target.value))
+                }
+              />
+              {harga > 0 && (
+                <p className="mt-1 text-xs text-ink-soft">
+                  Margin per unit{" "}
+                  {formatRupiah(marginProduk(harga, hargaBeli).margin)}
+                  {marginProduk(harga, hargaBeli).persen !== null &&
+                    ` (${marginProduk(harga, hargaBeli).persen!.toFixed(1).replace(".", ",")}%)`}
+                </p>
+              )}
             </Field>
             {!editing && (
               <>
@@ -628,6 +768,122 @@ export default function ProdukClient({
         </form>
       )}
 
+      <section className="card mb-4 px-4 py-4">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+          <h2 className="text-sm font-bold">
+            Kategori{" "}
+            <span className="font-medium text-ink-soft">
+              ({formatAngka(categories.length)})
+            </span>
+          </h2>
+          <form onSubmit={tambahKategori} className="flex gap-2">
+            <input
+              className="input max-w-56"
+              placeholder="Nama kategori baru..."
+              value={namaKategoriBaru}
+              onChange={(e) => setNamaKategoriBaru(e.target.value)}
+            />
+            <button type="submit" className="btn btn-primary" disabled={busy}>
+              {aksi === "kategori" ? (
+                <>
+                  <Spinner /> Menyimpan…
+                </>
+              ) : (
+                "Tambah Kategori"
+              )}
+            </button>
+          </form>
+        </div>
+        {categories.length === 0 ? (
+          <p className="text-sm text-ink-soft">
+            Belum ada kategori. Tambahkan lewat form di atas.
+          </p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="tbl">
+              <thead>
+                <tr>
+                  <th>Nama Kategori</th>
+                  <th className="num">Jumlah Produk</th>
+                  <th className="num">Aksi</th>
+                </tr>
+              </thead>
+              <tbody>
+                {categories.map((k) => (
+                  <tr key={k.id}>
+                    <td className="font-medium">
+                      {editingKategoriId === k.id ? (
+                        <input
+                          className="input max-w-64"
+                          value={namaKategoriEdit}
+                          onChange={(e) => setNamaKategoriEdit(e.target.value)}
+                          autoFocus
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter")
+                              void simpanEditKategori(k.id);
+                            if (e.key === "Escape")
+                              setEditingKategoriId(null);
+                          }}
+                        />
+                      ) : (
+                        k.name
+                      )}
+                    </td>
+                    <td className="num">
+                      {formatAngka(jumlahPerKategori.get(k.id) ?? 0)}
+                    </td>
+                    <td className="num whitespace-nowrap">
+                      {editingKategoriId === k.id ? (
+                        <>
+                          <button
+                            type="button"
+                            className="btn btn-primary mr-1 px-2 py-1 text-xs"
+                            onClick={() => void simpanEditKategori(k.id)}
+                            disabled={busy}
+                          >
+                            Simpan
+                          </button>
+                          <button
+                            type="button"
+                            className="btn px-2 py-1 text-xs"
+                            onClick={() => setEditingKategoriId(null)}
+                            disabled={busy}
+                          >
+                            Batal
+                          </button>
+                        </>
+                      ) : (
+                        <>
+                          <button
+                            type="button"
+                            className="btn mr-1 px-2 py-1 text-xs"
+                            onClick={() => {
+                              setEditingKategoriId(k.id);
+                              setNamaKategoriEdit(k.name);
+                            }}
+                            disabled={busy}
+                          >
+                            Ubah Nama
+                          </button>
+                          <button
+                            type="button"
+                            className="btn px-2 py-1 text-xs text-danger"
+                            onClick={() => void hapusKategori(k)}
+                            disabled={busy}
+                          >
+                            Hapus
+                          </button>
+                        </>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+
       <div className="mb-3 flex flex-wrap gap-2">
         <input
           className="input max-w-xs"
@@ -657,7 +913,9 @@ export default function ProdukClient({
               <th>Nama</th>
               <th>Kategori</th>
               <th>Merk</th>
-              <th className="num">Harga</th>
+              <th className="num">Harga Jual</th>
+              <th className="num">Harga Beli</th>
+              <th className="num">Margin</th>
               <th className="num">Stok Baik</th>
               <th className="num">Stok Rusak</th>
               <th>Status</th>
@@ -671,6 +929,28 @@ export default function ProdukClient({
                 <td>{p.categories?.name ?? "—"}</td>
                 <td>{p.merk ?? "—"}</td>
                 <td className="num">{formatRupiah(p.price)}</td>
+                <td className="num">
+                  {p.cost_price > 0 ? formatRupiah(p.cost_price) : "—"}
+                </td>
+                <td className="num">
+                  {p.cost_price > 0 ? (
+                    <>
+                      {formatRupiah(marginProduk(p.price, p.cost_price).margin)}
+                      {marginProduk(p.price, p.cost_price).persen !== null && (
+                        <span className="text-ink-soft">
+                          {" "}
+                          (
+                          {marginProduk(p.price, p.cost_price)
+                            .persen!.toFixed(1)
+                            .replace(".", ",")}
+                          %)
+                        </span>
+                      )}
+                    </>
+                  ) : (
+                    "—"
+                  )}
+                </td>
                 <td className="num">{formatAngka(p.stock_good)}</td>
                 <td className="num">{formatAngka(p.stock_bad)}</td>
                 <td>
@@ -698,7 +978,7 @@ export default function ProdukClient({
             ))}
             {tampil.length === 0 && (
               <tr>
-                <td colSpan={8} className="py-6 text-center text-ink-soft">
+                <td colSpan={10} className="py-6 text-center text-ink-soft">
                   Tidak ada produk yang cocok.
                 </td>
               </tr>

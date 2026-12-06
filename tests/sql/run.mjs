@@ -60,6 +60,7 @@ await db.exec(sql("supabase/migrations/0002_rls.sql"));
 await db.exec(sql("supabase/migrations/0003_functions.sql"));
 await db.exec(sql("supabase/migrations/0004_adjust_stock_tanggal.sql"));
 await db.exec(sql("supabase/migrations/0005_pelanggan_reseller.sql"));
+await db.exec(sql("supabase/migrations/0006_harga_beli_supplier.sql"));
 await db.exec(sql("supabase/seed.sql"));
 await db.exec(`
   insert into public.profiles (id, name, role) values
@@ -319,6 +320,178 @@ check(
   "checkout umum tanpa diskon (harga nego) lolos",
   Number(rUmum.total) === 78000,
   `total=${rUmum.total}`,
+);
+
+console.log("Barang masuk per supplier + harga beli (0006)");
+await asUser(OWNER);
+const supplier = await one(
+  `insert into suppliers (name, phone) values ('CV Sumber Beras', '081234567890')
+   returning id`,
+);
+const stokBiruSebelum = (
+  await one(`select stock_good from products where id=$1`, [biru5.id])
+).stock_good;
+const stokHijauSebelum = (
+  await one(`select stock_good from products where id=$1`, [hijau25.id])
+).stock_good;
+const terima = (
+  await one(
+    `select receive_stock($1, current_date - 1, 'SJ-001', $2::jsonb) as r`,
+    [
+      supplier.id,
+      JSON.stringify([
+        { product_id: biru5.id, qty: 20, unit_cost: 70000 },
+        { product_id: hijau25.id, qty: 5, unit_cost: 340000 },
+      ]),
+    ],
+  )
+).r;
+check(
+  "receive_stock total qty + belanja benar",
+  Number(terima.total_qty) === 25 &&
+    Number(terima.total_cost) === 20 * 70000 + 5 * 340000 &&
+    Number(terima.item_count) === 2,
+  JSON.stringify(terima),
+);
+check(
+  "stok bertambah atomik multi-item",
+  (await one(`select stock_good from products where id=$1`, [biru5.id]))
+    .stock_good === stokBiruSebelum + 20 &&
+    (await one(`select stock_good from products where id=$1`, [hijau25.id]))
+      .stock_good === stokHijauSebelum + 5,
+);
+check(
+  "harga beli produk diperbarui dari pengiriman",
+  Number(
+    (await one(`select cost_price from products where id=$1`, [biru5.id]))
+      .cost_price,
+  ) === 70000 &&
+    Number(
+      (await one(`select cost_price from products where id=$1`, [hijau25.id]))
+        .cost_price,
+    ) === 340000,
+);
+const mutasiReceipt = await one(
+  `select count(*)::int as n, coalesce(sum(qty * unit_cost),0)::bigint as nilai
+   from stock_movements where receipt_id = $1 and type = 'in'`,
+  [terima.receipt_id],
+);
+check(
+  "mutasi tercatat per baris dengan receipt_id + unit_cost",
+  mutasiReceipt.n === 2 &&
+    Number(mutasiReceipt.nilai) === 20 * 70000 + 5 * 340000,
+);
+await expectError(
+  "receive_stock qty 0 ditolak",
+  () =>
+    db.query(`select receive_stock($1, current_date, null, $2::jsonb)`, [
+      supplier.id,
+      JSON.stringify([{ product_id: biru5.id, qty: 0, unit_cost: 70000 }]),
+    ]),
+  /Qty barang masuk harus lebih dari 0/,
+);
+await expectError(
+  "receive_stock supplier tidak ada ditolak",
+  () =>
+    db.query(`select receive_stock($1, current_date, null, $2::jsonb)`, [
+      "99999999-9999-9999-9999-999999999999",
+      JSON.stringify([{ product_id: biru5.id, qty: 1, unit_cost: 70000 }]),
+    ]),
+  /Supplier tidak ditemukan/,
+);
+await expectError(
+  "receive_stock tanggal masa depan ditolak",
+  () =>
+    db.query(`select receive_stock($1, current_date + 7, null, $2::jsonb)`, [
+      supplier.id,
+      JSON.stringify([{ product_id: biru5.id, qty: 1, unit_cost: 70000 }]),
+    ]),
+  /masa depan/,
+);
+check(
+  "stok utuh sesudah receive_stock gagal",
+  (await one(`select stock_good from products where id=$1`, [biru5.id]))
+    .stock_good === stokBiruSebelum + 20,
+);
+await db.query(
+  `select receive_stock($1, current_date, null, $2::jsonb)`,
+  [
+    supplier.id,
+    JSON.stringify([{ product_id: biru5.id, qty: 1, unit_cost: 0 }]),
+  ],
+);
+check(
+  "harga beli 0 tidak menimpa harga beli lama",
+  Number(
+    (await one(`select cost_price from products where id=$1`, [biru5.id]))
+      .cost_price,
+  ) === 70000,
+);
+await asUser(KASIR);
+await expectError(
+  "kasir receive_stock ditolak",
+  () =>
+    db.query(`select receive_stock($1, current_date, null, $2::jsonb)`, [
+      supplier.id,
+      JSON.stringify([{ product_id: biru5.id, qty: 1, unit_cost: 70000 }]),
+    ]),
+  /Hanya owner/,
+);
+
+console.log("Snapshot harga beli di checkout, pending 0");
+const pendModal = (
+  await one(`select save_pending($1, $2::jsonb, 0, null) as r`, [
+    umum.id,
+    JSON.stringify([
+      { product_id: biru5.id, price_sold: 78000, qty: 2, discount: 0 },
+    ]),
+  ])
+).r;
+check(
+  "item pending cost_price 0",
+  Number(
+    (
+      await one(
+        `select cost_price from transaction_items where transaction_id=$1`,
+        [pendModal.transaction_id],
+      )
+    ).cost_price,
+  ) === 0,
+);
+const rModal = (
+  await one(`select checkout($1, $2::jsonb, 0, $3, 'tunai', $4) as r`, [
+    umum.id,
+    JSON.stringify([
+      { product_id: biru5.id, price_sold: 78000, qty: 2, discount: 0 },
+    ]),
+    78000 * 2,
+    pendModal.transaction_id,
+  ])
+).r;
+check(
+  "checkout snapshot cost_price produk saat itu",
+  Number(
+    (
+      await one(
+        `select cost_price from transaction_items where transaction_id=$1`,
+        [rModal.transaction_id],
+      )
+    ).cost_price,
+  ) === 70000,
+);
+await db.query(`update products set cost_price = 71000 where id = $1`, [
+  biru5.id,
+]);
+check(
+  "snapshot tidak berubah saat harga beli produk berubah",
+  Number(
+    (
+      await one(
+        `select cost_price from transaction_items where transaction_id=$1`,
+        [rModal.transaction_id],
+      )
+    ).cost_price,
+  ) === 70000,
 );
 
 console.log(`\nHasil: ${passed} lulus, ${failed} gagal`);

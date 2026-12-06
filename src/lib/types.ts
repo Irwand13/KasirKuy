@@ -21,6 +21,7 @@ export interface Product {
   merk: string | null;
   barcode: string | null;
   price: number;
+  cost_price: number;
   stock_good: number;
   stock_bad: number;
   is_active: boolean;
@@ -42,6 +43,7 @@ export interface TransactionItem {
   product_name: string;
   price_master: number;
   price_sold: number;
+  cost_price: number;
   qty: number;
   discount: number;
   subtotal: number;
@@ -66,12 +68,37 @@ export interface Transaction {
   transaction_items?: TransactionItem[];
 }
 
+export interface Supplier {
+  id: string;
+  name: string;
+  phone: string | null;
+  note: string | null;
+  is_active: boolean;
+  created_at?: string;
+}
+
+export interface StockReceipt {
+  id: string;
+  supplier_id: string;
+  receipt_date: string;
+  note: string | null;
+  total_qty: number;
+  total_cost: number;
+  created_by: string | null;
+  created_at: string;
+  suppliers?: { name: string } | null;
+  profiles?: { name: string } | null;
+  stock_movements?: StockMovement[];
+}
+
 export interface StockMovement {
   id: string;
   product_id: string;
   type: "in" | "to_bad" | "correction" | "sale" | "void_in";
   qty: number;
   note: string | null;
+  receipt_id: string | null;
+  unit_cost: number | null;
   created_at: string;
   products?: { name: string } | null;
   profiles?: { name: string } | null;

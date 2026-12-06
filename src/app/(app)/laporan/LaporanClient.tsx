@@ -10,6 +10,7 @@ import {
   unduhExcel,
 } from "@/lib/excel";
 import { pesanError } from "@/lib/errors";
+import { labaItem, ringkasanLaba } from "@/lib/laba";
 import {
   formatAngka,
   formatRupiah,
@@ -94,7 +95,9 @@ export default function LaporanClient({
       .map(([nama, agg]) => ({ nama, ...agg }))
       .sort((a, b) => b.qty - a.qty || b.nilai - a.nilai)
       .slice(0, 10);
+    const laba = ringkasanLaba(selesai);
     return {
+      laba,
       omzet,
       totQty,
       perMetode,
@@ -116,7 +119,7 @@ export default function LaporanClient({
       const { data, error: err } = await supabase
         .from("transactions")
         .select(
-          "id, invoice_no, user_id, customer_id, status, subtotal, discount_total, total, paid, change_amount, payment_method, created_at, completed_at, customers(name, type), profiles:profiles!transactions_user_id_fkey(name), transaction_items(id, transaction_id, product_id, product_name, price_master, price_sold, qty, discount, subtotal)",
+          "id, invoice_no, user_id, customer_id, status, subtotal, discount_total, total, paid, change_amount, payment_method, created_at, completed_at, customers(name, type), profiles:profiles!transactions_user_id_fkey(name), transaction_items(id, transaction_id, product_id, product_name, price_master, price_sold, cost_price, qty, discount, subtotal)",
         )
         .in("status", ["completed", "void"])
         .gte("completed_at", mulai)
@@ -159,6 +162,10 @@ export default function LaporanClient({
       const barisRingkasan: (string | number)[][] = [
         ["Tanggal", "", tanggal],
         ["Omzet", selesai.length, ringkasan.omzet],
+        ["Modal terjual", "", ringkasan.laba.modal],
+        ["Laba item", "", ringkasan.laba.labaItem],
+        ["Diskon total transaksi", "", ringkasan.laba.diskonTotal],
+        ["Laba bersih", "", ringkasan.laba.laba],
         ["Total qty terjual", "", ringkasan.totQty],
         ...METODE.map((m) => {
           const agg = ringkasan.perMetode.get(m) ?? { jumlah: 0, nilai: 0 };
@@ -188,8 +195,9 @@ export default function LaporanClient({
         { header: "total", key: "total", width: 14 },
         { header: "bayar", key: "bayar", width: 14 },
         { header: "kembali", key: "kembali", width: 14 },
+        { header: "laba", key: "laba", width: 14 },
       ];
-      tebalkanHeader(wsTx, 10);
+      tebalkanHeader(wsTx, 11);
       for (const tx of selesai) {
         const row = wsTx.addRow([
           tx.invoice_no ?? "",
@@ -202,8 +210,12 @@ export default function LaporanClient({
           tx.total,
           tx.paid,
           tx.change_amount,
+          (tx.transaction_items ?? []).reduce(
+            (sum, item) => sum + labaItem(item),
+            0,
+          ) - tx.discount_total,
         ]);
-        for (let c = 6; c <= 10; c++) row.getCell(c).numFmt = "#,##0";
+        for (let c = 6; c <= 11; c++) row.getCell(c).numFmt = "#,##0";
       }
 
       const wsTerlaris = wb.addWorksheet("Produk Terlaris");
@@ -217,6 +229,42 @@ export default function LaporanClient({
         const row = wsTerlaris.addRow([p.nama, p.qty, p.nilai]);
         row.getCell(3).numFmt = "#,##0";
       }
+
+      const wsLaba = wb.addWorksheet("Laba per Produk");
+      wsLaba.columns = [
+        { header: "produk", key: "produk", width: 36 },
+        { header: "qty", key: "qty", width: 12 },
+        { header: "omzet", key: "omzet", width: 18 },
+        { header: "modal", key: "modal", width: 18 },
+        { header: "laba", key: "laba", width: 18 },
+      ];
+      tebalkanHeader(wsLaba, 5);
+      for (const p of ringkasan.laba.perProduk) {
+        const row = wsLaba.addRow([
+          teksAmanExcel(p.nama),
+          p.qty,
+          p.omzet,
+          p.modal,
+          p.laba,
+        ]);
+        for (let c = 3; c <= 5; c++) row.getCell(c).numFmt = "#,##0";
+      }
+      const rowDiskon = wsLaba.addRow([
+        "Diskon total transaksi",
+        "",
+        "",
+        "",
+        -ringkasan.laba.diskonTotal,
+      ]);
+      rowDiskon.getCell(5).numFmt = "#,##0";
+      const rowLaba = wsLaba.addRow([
+        "Laba bersih",
+        "",
+        ringkasan.omzet,
+        ringkasan.laba.modal,
+        ringkasan.laba.laba,
+      ]);
+      for (let c = 3; c <= 5; c++) rowLaba.getCell(c).numFmt = "#,##0";
 
       unduhExcel(await wb.xlsx.writeBuffer(), `laporan-${tanggal}.xlsx`);
     } catch (e) {
@@ -260,13 +308,28 @@ export default function LaporanClient({
         </p>
       )}
 
-      <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-3">
         <div className="card px-4 py-3">
           <p className="text-xs font-semibold tracking-wide text-ink-soft uppercase">
             Omzet
           </p>
           <p className="mt-1 text-xl font-extrabold">
             {formatRupiah(ringkasan.omzet)}
+          </p>
+        </div>
+        <div className="card px-4 py-3">
+          <p className="text-xs font-semibold tracking-wide text-ink-soft uppercase">
+            Laba Hari Ini
+          </p>
+          <p
+            className={`mt-1 text-xl font-extrabold ${ringkasan.laba.laba < 0 ? "text-danger" : "text-pine"}`}
+          >
+            {formatRupiah(ringkasan.laba.laba)}
+          </p>
+          <p className="text-xs text-ink-soft">
+            Modal {formatRupiah(ringkasan.laba.modal)}
+            {ringkasan.laba.diskonTotal > 0 &&
+              ` · diskon total ${formatRupiah(ringkasan.laba.diskonTotal)}`}
           </p>
         </div>
         <div className="card px-4 py-3">
@@ -388,6 +451,66 @@ export default function LaporanClient({
             </tbody>
           </table>
         </div>
+      </div>
+
+      <h2 className="mb-2 text-base font-bold">Laba per Produk</h2>
+      <div className="card mb-6 overflow-x-auto">
+        <table className="tbl">
+          <thead>
+            <tr>
+              <th>Produk</th>
+              <th className="num">Qty Terjual</th>
+              <th className="num">Omzet</th>
+              <th className="num">Modal</th>
+              <th className="num">Laba</th>
+            </tr>
+          </thead>
+          <tbody>
+            {ringkasan.laba.perProduk.map((p) => (
+              <tr key={p.productId}>
+                <td className="font-medium">{p.nama}</td>
+                <td className="num">{formatAngka(p.qty)}</td>
+                <td className="num">{formatRupiah(p.omzet)}</td>
+                <td className="num">{formatRupiah(p.modal)}</td>
+                <td
+                  className={`num font-semibold ${p.laba < 0 ? "text-danger" : ""}`}
+                >
+                  {formatRupiah(p.laba)}
+                </td>
+              </tr>
+            ))}
+            {ringkasan.laba.perProduk.length === 0 && (
+              <tr>
+                <td colSpan={5} className="py-6 text-center text-ink-soft">
+                  Belum ada penjualan pada tanggal ini.
+                </td>
+              </tr>
+            )}
+            {ringkasan.laba.diskonTotal > 0 && (
+              <tr>
+                <td className="text-ink-soft" colSpan={4}>
+                  Diskon total transaksi
+                </td>
+                <td className="num text-danger">
+                  −{formatRupiah(ringkasan.laba.diskonTotal)}
+                </td>
+              </tr>
+            )}
+            {ringkasan.laba.perProduk.length > 0 && (
+              <tr className="font-bold">
+                <td>Laba bersih hari ini</td>
+                <td className="num">{formatAngka(ringkasan.totQty)}</td>
+                <td className="num">{formatRupiah(ringkasan.omzet)}</td>
+                <td className="num">{formatRupiah(ringkasan.laba.modal)}</td>
+                <td
+                  className={`num ${ringkasan.laba.laba < 0 ? "text-danger" : "text-pine"}`}
+                >
+                  {formatRupiah(ringkasan.laba.laba)}
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </table>
       </div>
 
       <h2 className="mb-2 text-base font-bold">Transaksi Hari Ini</h2>

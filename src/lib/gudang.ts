@@ -11,24 +11,29 @@ export interface RingkasanStok {
   totalGood: number;
   totalBad: number;
   nilaiStok: number;
+  nilaiModal: number;
 }
 
 // Ringkasan gudang dari produk aktif: jumlah produk, total stok good/bad,
-// dan nilai stok (harga jual master x stok good).
+// nilai stok (harga jual master x stok good), dan nilai modal
+// (harga beli x stok good).
 export function ringkasanStok(products: Product[]): RingkasanStok {
   let totalGood = 0;
   let totalBad = 0;
   let nilaiStok = 0;
+  let nilaiModal = 0;
   for (const p of products) {
     totalGood += p.stock_good;
     totalBad += p.stock_bad;
     nilaiStok += p.price * p.stock_good;
+    nilaiModal += (p.cost_price ?? 0) * p.stock_good;
   }
   return {
     totalProduk: products.length,
     totalGood,
     totalBad,
     nilaiStok,
+    nilaiModal,
   };
 }
 
