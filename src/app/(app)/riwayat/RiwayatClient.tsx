@@ -474,7 +474,7 @@ export default function RiwayatClient({
           >
             <div className="mb-1 flex items-start justify-between gap-3">
               <div>
-                <h2 className="text-base font-extrabold">
+                <h2 className="font-display text-base font-extrabold">
                   {selected.invoice_no ?? "Transaksi"}
                 </h2>
                 <p className="text-sm text-ink-soft">

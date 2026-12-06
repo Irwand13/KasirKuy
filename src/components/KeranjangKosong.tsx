@@ -7,7 +7,7 @@ export default function KeranjangKosong({ petunjuk }: { petunjuk: string }) {
   return (
     <div className="py-6 text-center text-ink-soft">
       <svg
-        className="keranjang-kosong-anim mx-auto block"
+        className="keranjang-kosong-anim mx-auto block h-auto w-[168px]"
         width="168"
         height="118"
         viewBox="0 0 168 118"
@@ -44,7 +44,7 @@ export default function KeranjangKosong({ petunjuk }: { petunjuk: string }) {
       <span className="mt-2 block text-base font-bold text-ink">
         Keranjang masih kosong
       </span>
-      <span className="mx-auto mt-1 block max-w-md text-sm">{petunjuk}</span>
+      <span className="mx-auto mt-1 block max-w-md text-sm leading-snug">{petunjuk}</span>
     </div>
   );
 }

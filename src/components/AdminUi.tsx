@@ -15,7 +15,7 @@ export function PageHeader({
   return (
     <div className="mb-4 flex flex-wrap items-end justify-between gap-3 border-b-[3px] border-pine pb-2.5">
       <div>
-        <h1 className="text-[1.35rem] leading-tight font-extrabold tracking-tight">
+        <h1 className="font-display text-[1.35rem] leading-tight font-extrabold tracking-tight">
           {title}
         </h1>
         {description && (

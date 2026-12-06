@@ -973,8 +973,8 @@ export default function KasirClient({
 
   return (
     <div className="space-y-3 pb-20 xl:pb-0">
-      <div className="flex flex-wrap items-end gap-2 border-b-[3px] border-pine pb-2.5">
-        <h1 className="mr-2 text-[1.35rem] leading-tight font-extrabold tracking-tight">Kasir</h1>
+      <div className="flex flex-wrap items-end gap-x-2 gap-y-1 border-b-[3px] border-pine pb-2.5">
+        <h1 className="font-display mr-2 text-[1.35rem] leading-tight font-extrabold tracking-tight">Kasir</h1>
         {pendingId && (
           <span className="rounded bg-amber-100 px-2 py-1 text-xs font-bold text-amber-800">
             Melanjutkan transaksi pending
@@ -1027,7 +1027,7 @@ export default function KasirClient({
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-0">
         <p className="flex items-center gap-2 text-xs text-ink-soft" role="status">
           {katalog ? (
             <>
@@ -1439,7 +1439,7 @@ export default function KasirClient({
                           <span className="block text-xs text-ink-soft">
                             Subtotal
                           </span>
-                          <span className="text-base font-extrabold">
+                          <span className="text-[0.95rem] font-extrabold">
                             {formatRupiah(lineSubtotal(item))}
                           </span>
                         </p>
@@ -1711,7 +1711,7 @@ export default function KasirClient({
             <div className="flex items-center gap-3 px-4 pt-4 pb-3">
               <div className="min-w-0 flex-1">
                 <p className="text-xs text-ink-soft">Pelanggan</p>
-                <p className="flex flex-wrap items-center gap-2 leading-tight font-extrabold">
+                <p className="flex flex-wrap items-center gap-2 text-base leading-tight font-extrabold">
                   <span className="truncate" title={customer.name}>
                     {customer.name}
                   </span>
@@ -1801,7 +1801,7 @@ export default function KasirClient({
                   Total bayar
                 </span>
                 <span
-                  className={`text-[1.7rem] leading-none font-extrabold tracking-tight whitespace-nowrap ${
+                  className={`font-display text-[1.7rem] leading-none font-extrabold tracking-tight whitespace-nowrap ${
                     items.length === 0 ? "text-ink-soft" : "text-pine"
                   }`}
                 >
@@ -1839,7 +1839,7 @@ export default function KasirClient({
           tablet digeser melewati sidebar Shell w-48), selalu terlihat
           tanpa scroll. */}
       <div
-        className="fixed inset-x-0 z-40 bg-panel px-4 py-2.5 md:left-48 shadow-[0_-2px_10px_rgb(16_38_29/0.14)] max-md:bottom-[calc(3.75rem+env(safe-area-inset-bottom))] md:bottom-0 md:pb-[max(0.625rem,env(safe-area-inset-bottom))] xl:hidden"
+        className="fixed inset-x-0 z-40 bg-panel px-3 py-2.5 md:px-4 md:left-48 shadow-[0_-2px_10px_rgb(16_38_29/0.14)] max-md:bottom-[calc(3.75rem+env(safe-area-inset-bottom))] md:bottom-0 md:pb-[max(0.625rem,env(safe-area-inset-bottom))] xl:hidden"
         style={{ borderTop: "3px double var(--color-pine)" }}
       >
         <div className="flex items-center gap-3">
@@ -1848,7 +1848,7 @@ export default function KasirClient({
               Total bayar · {formatAngka(totQty)} item · {customer.name}
             </p>
             <p
-              className={`truncate text-2xl leading-tight font-extrabold tracking-tight ${
+              className={`font-display truncate text-2xl leading-tight font-extrabold tracking-tight ${
                 items.length === 0 ? "text-ink-soft" : "text-pine"
               }`}
             >
@@ -1865,7 +1865,7 @@ export default function KasirClient({
             className={`btn shrink-0 ${items.length === 0 ? "text-ink-soft" : "btn-primary"}`}
             style={{
               minHeight: 52,
-              padding: "0.7rem 1.5rem",
+              padding: "0.8rem 1.5rem",
               fontSize: "1.05rem",
             }}
             onClick={openPay}
@@ -1894,7 +1894,7 @@ export default function KasirClient({
           >
             <div className="flex items-start justify-between gap-3">
               <div>
-                <h2 className="text-lg leading-tight font-extrabold">
+                <h2 className="font-display text-lg leading-tight font-extrabold">
                   Pembayaran
                 </h2>
                 <p className="flex flex-wrap items-center gap-2 pt-0.5 text-sm text-ink-soft">
@@ -1918,7 +1918,7 @@ export default function KasirClient({
             <div className="total-line mt-3 flex items-baseline pt-3">
               <span className="text-sm font-bold">Total tagihan</span>
               <span className="nota-leader" aria-hidden="true" />
-              <span className="text-3xl font-extrabold tracking-tight text-pine">
+              <span className="font-display text-3xl font-extrabold tracking-tight text-pine">
                 {formatRupiah(total)}
               </span>
             </div>
@@ -2071,7 +2071,7 @@ export default function KasirClient({
               </span>
               <span className="nota-leader" aria-hidden="true" />
               <span
-                className={`text-3xl font-extrabold tracking-tight ${
+                className={`font-display text-3xl font-extrabold tracking-tight ${
                   change < 0 ? "text-danger" : "text-accent-dark"
                 }`}
               >
@@ -2140,7 +2140,7 @@ export default function KasirClient({
             className="sheet w-full max-w-md space-y-3 rounded-b-none p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] md:rounded-b-[7px] md:pb-5"
           >
             <div className="flex items-start justify-between gap-3">
-              <h2 className="text-lg leading-tight font-extrabold">
+              <h2 className="font-display text-lg leading-tight font-extrabold">
                 Pilih pelanggan
               </h2>
               <button
@@ -2237,7 +2237,7 @@ export default function KasirClient({
             className="sheet max-h-[92dvh] w-full max-w-2xl space-y-3 overflow-y-auto rounded-b-none p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] md:rounded-b-[7px] md:pb-5"
           >
             <div className="flex items-center justify-between">
-              <h2 className="text-lg font-extrabold">Transaksi pending</h2>
+              <h2 className="font-display text-lg font-extrabold">Transaksi pending</h2>
               <button
                 type="button"
                 className="btn"
@@ -2363,7 +2363,7 @@ export default function KasirClient({
           <div className="panel-katalog">
             <div className="border-b-2 border-pine px-4 pt-3 pb-2.5">
               <div className="flex items-baseline gap-2">
-                <h2 className="text-base font-extrabold whitespace-nowrap">Daftar Produk</h2>
+                <h2 className="font-display text-base font-extrabold whitespace-nowrap">Daftar Produk</h2>
                 <span className="text-xs text-ink-soft">
                   {katalog ? (
                     <>

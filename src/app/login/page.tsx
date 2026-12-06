@@ -52,7 +52,7 @@ export default function LoginPage() {
       <div className="sheet w-full max-w-sm p-6">
         <div className="text-center">
           <LogoKasirKuy ukuran={56} className="mx-auto text-pine" />
-          <h1 className="mt-2 text-2xl font-extrabold tracking-tight">
+          <h1 className="font-display mt-2 text-2xl font-extrabold tracking-tight">
             KasirKuy
           </h1>
         </div>

@@ -451,7 +451,7 @@ export default function StokClient({
             <p className="text-[0.72rem] font-bold tracking-[0.1em] whitespace-nowrap text-ink-soft uppercase">
               {label}
             </p>
-            <p className="mt-0.5 text-[1.12rem] leading-tight font-extrabold break-words md:text-[1.4rem]">
+            <p className="mt-0.5 text-[1.4rem] leading-tight font-extrabold break-words">
               {nilai}
             </p>
             {sub && <p className="text-xs text-ink-soft">{sub}</p>}

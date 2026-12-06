@@ -314,7 +314,7 @@ export default function LaporanClient({
           <p className="text-xs font-semibold tracking-wide text-ink-soft uppercase">
             Omzet
           </p>
-          <p className="mt-1 text-xl font-extrabold">
+          <p className="mt-1 font-display text-xl font-extrabold">
             {formatRupiah(ringkasan.omzet)}
           </p>
         </div>
@@ -323,7 +323,7 @@ export default function LaporanClient({
             Laba Hari Ini
           </p>
           <p
-            className={`mt-1 text-xl font-extrabold ${ringkasan.laba.laba < 0 ? "text-danger" : "text-pine"}`}
+            className={`mt-1 font-display text-xl font-extrabold ${ringkasan.laba.laba < 0 ? "text-danger" : "text-pine"}`}
           >
             {formatRupiah(ringkasan.laba.laba)}
           </p>
@@ -337,7 +337,7 @@ export default function LaporanClient({
           <p className="text-xs font-semibold tracking-wide text-ink-soft uppercase">
             Jumlah Transaksi
           </p>
-          <p className="mt-1 text-xl font-extrabold">
+          <p className="mt-1 font-display text-xl font-extrabold">
             {formatAngka(selesai.length)}
           </p>
         </div>
@@ -345,7 +345,7 @@ export default function LaporanClient({
           <p className="text-xs font-semibold tracking-wide text-ink-soft uppercase">
             Total Qty Terjual
           </p>
-          <p className="mt-1 text-xl font-extrabold">
+          <p className="mt-1 font-display text-xl font-extrabold">
             {formatAngka(ringkasan.totQty)}
           </p>
         </div>
@@ -353,7 +353,7 @@ export default function LaporanClient({
           <p className="text-xs font-semibold tracking-wide text-ink-soft uppercase">
             Transaksi Void
           </p>
-          <p className={`mt-1 text-xl font-extrabold ${voids.length > 0 ? "text-danger" : ""}`}>
+          <p className={`mt-1 font-display text-xl font-extrabold ${voids.length > 0 ? "text-danger" : ""}`}>
             {formatAngka(voids.length)}
             {voids.length > 0 && (
               <span className="ml-2 text-sm font-semibold">

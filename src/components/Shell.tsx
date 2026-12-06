@@ -114,7 +114,7 @@ export default function Shell({
         <div className="flex items-center gap-2.5 border-b-2 border-accent px-4 py-3">
           <LogoKasirKuy ukuran={38} />
           <div className="min-w-0">
-            <p className="text-lg leading-tight font-extrabold tracking-tight">
+            <p className="font-display text-lg leading-tight font-extrabold tracking-tight">
               KasirKuy
             </p>
             <p className="truncate text-xs text-white/60">{storeName}</p>
@@ -175,9 +175,9 @@ export default function Shell({
 
       <div className="min-w-0 flex-1">
         {/* Kop HP: identitas toko + akun, setinggi 3rem. */}
-        <header className="desktop-hidden sticky top-0 z-40 flex h-12 items-center justify-between gap-3 border-b-2 border-accent bg-pine px-4 text-white">
-          <p className="flex min-w-0 items-center gap-2 text-base font-extrabold tracking-tight">
-            <LogoKasirKuy ukuran={30} />
+        <header className="desktop-hidden sticky top-0 z-40 flex h-12 items-center justify-between gap-3 border-b-2 border-accent bg-pine px-3 text-white">
+          <p className="font-display flex min-w-0 items-center gap-2 text-base font-extrabold tracking-tight">
+            <LogoKasirKuy ukuran={28} />
             <span className="truncate">
               KasirKuy{" "}
               <span className="text-xs font-semibold text-white/60">
@@ -185,17 +185,17 @@ export default function Shell({
               </span>
             </span>
           </p>
-          <p className="shrink-0 text-right text-xs leading-tight">
-            <span className="block max-w-28 truncate font-semibold">
+          <p className="shrink-0 truncate text-right leading-tight">
+            <span className="block truncate text-sm font-semibold">
               {profile.name}
             </span>
-            <span className="text-white/60">
+            <span className="block text-xs text-white/60">
               {profile.role === "owner" ? "Owner" : "Kasir"}
             </span>
           </p>
         </header>
 
-        <main className="px-3 pt-3 pb-28 md:px-5 md:py-4">
+        <main className="px-3 pt-2.5 pb-28 md:px-5 md:py-4">
           <div key={pathname} className="page-enter">
             {children}
           </div>
@@ -223,7 +223,7 @@ export default function Shell({
                 prefetch={false}
                 onClick={() => klikMenu(item.href)}
                 aria-current={aktif ? "page" : undefined}
-                className={`flex min-h-15 flex-col items-center justify-center gap-0.5 px-1 py-1.5 text-[0.72rem] leading-tight font-semibold ${
+                className={`flex min-h-[3.75rem] flex-col items-center justify-center gap-0.5 px-1 py-1 text-xs leading-tight font-semibold ${
                   aktif
                     ? "bg-white/15 font-bold text-white shadow-[inset_0_3px_0_var(--color-accent)]"
                     : "text-white/80"
@@ -241,7 +241,7 @@ export default function Shell({
             onClick={() => setLainnyaOpen(true)}
             aria-haspopup="dialog"
             aria-expanded={lainnyaOpen}
-            className={`flex min-h-15 flex-col items-center justify-center gap-0.5 px-1 py-1.5 text-[0.72rem] leading-tight font-semibold ${
+            className={`flex min-h-[3.75rem] flex-col items-center justify-center gap-0.5 px-1 py-1 text-xs leading-tight font-semibold ${
               lainnyaAktif
                 ? "bg-white/15 font-bold text-white shadow-[inset_0_3px_0_var(--color-accent)]"
                 : "text-white/80"
@@ -271,7 +271,7 @@ export default function Shell({
           >
             <div className="flex items-start justify-between gap-3 border-b-2 border-pine pb-2.5">
               <div className="min-w-0">
-                <p className="truncate text-base font-extrabold">
+                <p className="truncate text-sm font-extrabold">
                   {profile.name}
                 </p>
                 <p className="text-xs text-ink-soft">
@@ -299,7 +299,7 @@ export default function Shell({
                       prefetch={false}
                       onClick={() => klikMenu(item.href)}
                       aria-current={aktif ? "page" : undefined}
-                      className={`flex min-h-12 items-center gap-3 border-b border-line px-1 text-[0.95rem] ${
+                      className={`flex min-h-11 items-center gap-3 border-b border-line px-1 text-sm ${
                         aktif
                           ? "font-extrabold text-accent-dark"
                           : "font-semibold text-ink"

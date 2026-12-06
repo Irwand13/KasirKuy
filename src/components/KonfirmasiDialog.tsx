@@ -97,7 +97,7 @@ export default function KonfirmasiDialog({
         aria-label={judul}
         className="sheet w-full max-w-md rounded-b-none p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] md:rounded-b-[7px] md:pb-5"
       >
-        <h2 className="text-lg leading-tight font-extrabold">{judul}</h2>
+        <h2 className="font-display text-lg leading-tight font-extrabold">{judul}</h2>
         {keterangan && (
           <p className="pt-1 text-sm text-ink-soft">{keterangan}</p>
         )}
@@ -122,7 +122,7 @@ export default function KonfirmasiDialog({
                 <span
                   className={`text-right tabular-nums ${
                     b.tebal
-                      ? "text-2xl font-extrabold tracking-tight text-pine"
+                      ? "font-display text-2xl font-extrabold tracking-tight text-pine"
                       : "font-bold"
                   } ${b.merah ? "text-danger" : ""}`}
                 >

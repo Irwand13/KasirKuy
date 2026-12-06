@@ -21,8 +21,14 @@
   --color-accent-dark: #0f5a35;
   --color-amber-warn: #b45309;
   --color-danger: #b3261e;
-  --font-sans: ui-sans-system, system-ui, "Segoe UI", Roboto, Helvetica, Arial,
-    sans-serif;
+  /* Inter (next/font, --font-inter di layout) supaya font sama di semua
+     perangkat; sesudahnya fallback font sistem. Angka tabular diatur
+     di body lewat font-variant-numeric. */
+  --font-sans: var(--font-inter), ui-sans-system, system-ui, "Segoe UI",
+    Roboto, Helvetica, Arial, sans-serif;
+  /* Judul halaman, kop/logo, judul modal, angka total besar. */
+  --font-display: var(--font-jakarta), var(--font-inter), ui-sans-system,
+    system-ui, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
 }
 
 html {
