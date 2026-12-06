@@ -1,11 +1,17 @@
 @import "tailwindcss";
 
+/* Kontrak desain KasirKuy: alat operasional grosir, bukan dashboard.
+   Rujukan visualnya nota dan surat jalan ELSEA GROSIR: lembar putih
+   bergaris tegas di atas meja abu-hijau, kepala tabel bergaris bawah
+   tebal, angka tabular rata kanan, kepadatan tinggi, radius kecil.
+   Card bertumpuk dan spacing longgar adalah slop — hindari. */
+
 @theme {
   --color-ink: #1c2b26;
   --color-ink-soft: #43554d;
-  --color-paper: #eef1ef;
+  --color-paper: #e7ebe8;
   --color-panel: #ffffff;
-  --color-line: #ccd6d0;
+  --color-line: #a9b8ae;
   --color-pine: #17352a;
   --color-pine-deep: #10261d;
   --color-accent: #177245;
@@ -34,11 +40,11 @@ body {
 
 .input {
   width: 100%;
-  min-height: 2.75rem;
+  min-height: 2.5rem;
   border: 1px solid var(--color-line);
-  border-radius: 8px;
+  border-radius: 5px;
   background: #fff;
-  padding: 0.55rem 0.7rem;
+  padding: 0.45rem 0.65rem;
   font-size: 0.875rem;
   outline: none;
 }
@@ -49,14 +55,14 @@ body {
 
 .btn {
   display: inline-flex;
-  min-height: 2.75rem;
+  min-height: 2.5rem;
   align-items: center;
   justify-content: center;
   gap: 0.4rem;
   border: 1px solid var(--color-line);
-  border-radius: 8px;
+  border-radius: 5px;
   background: #fff;
-  padding: 0.55rem 0.95rem;
+  padding: 0.45rem 0.85rem;
   transition: background-color 120ms ease, border-color 120ms ease;
   font-size: 0.875rem;
   font-weight: 600;
@@ -99,8 +105,8 @@ a:focus-visible {
 .card {
   background: var(--color-panel);
   border: 1px solid var(--color-line);
-  border-radius: 12px;
-  box-shadow: 0 1px 2px rgb(16 38 29 / 0.05);
+  border-radius: 7px;
+  box-shadow: 0 1px 0 rgb(16 38 29 / 0.08);
 }
 
 .tbl {
@@ -111,7 +117,7 @@ a:focus-visible {
 .tbl thead th {
   position: sticky;
   top: 0;
-  background: #f4f7f5;
+  background: #edf1ee;
   z-index: 1;
 }
 .tbl th {
@@ -120,12 +126,13 @@ a:focus-visible {
   letter-spacing: 0.04em;
   text-transform: uppercase;
   color: var(--color-ink-soft);
-  border-bottom: 2px solid var(--color-line);
-  padding: 0.55rem 0.65rem;
+  border-bottom: 2px solid var(--color-pine);
+  padding: 0.45rem 0.6rem;
+  white-space: nowrap;
 }
 .tbl td {
-  border-bottom: 1px solid var(--color-line);
-  padding: 0.55rem 0.65rem;
+  border-bottom: 1px solid #d7ded9;
+  padding: 0.45rem 0.6rem;
   vertical-align: middle;
 }
 .tbl tbody tr:hover {
@@ -224,5 +231,89 @@ a:focus-visible {
   .nav-progress {
     width: 100%;
     opacity: 0.6;
+  }
+}
+
+.tbl-rapat th,
+.tbl-rapat td {
+  padding: 0.4rem 0.45rem;
+}
+
+/* Lembar nota: panel utama halaman, garis kepala tebal pine. */
+.sheet {
+  background: var(--color-panel);
+  border: 1px solid var(--color-line);
+  border-top: 3px solid var(--color-pine);
+  border-radius: 7px;
+  box-shadow: 0 1px 0 rgb(16 38 29 / 0.08);
+}
+
+/* Judul seksi di dalam lembar: kecil, tegas, bergaris. */
+.section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem;
+  border-bottom: 2px solid var(--color-pine);
+  padding-bottom: 0.45rem;
+  margin-bottom: 0.75rem;
+}
+.section-head h2 {
+  font-size: 0.95rem;
+  font-weight: 800;
+  letter-spacing: 0.01em;
+}
+
+/* Baris total ala nota: garis ganda di atas angka akhir. */
+.total-line {
+  border-top: 3px double var(--color-pine);
+}
+
+/* Skeleton shimmer: sapuan cahaya jelas bergerak. */
+.skeleton {
+  position: relative;
+  overflow: hidden;
+  background: #c3cec6;
+  border-radius: 4px;
+}
+.skeleton::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    100deg,
+    transparent 20%,
+    rgb(255 255 255 / 0.95) 50%,
+    transparent 80%
+  );
+  transform: translateX(-100%);
+  animation: skeleton-sapu 1.15s ease-in-out infinite;
+}
+@keyframes skeleton-sapu {
+  to {
+    transform: translateX(100%);
+  }
+}
+
+/* Konten halaman masuk halus sesudah navigasi. */
+.page-enter {
+  animation: page-masuk 240ms ease-out both;
+}
+@keyframes page-masuk {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton::after,
+  .page-enter {
+    animation: none;
   }
 }

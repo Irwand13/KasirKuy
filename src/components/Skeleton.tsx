@@ -1,9 +1,9 @@
 // Potongan skeleton untuk loading.tsx per halaman, menyerupai bentuk
-// halaman aslinya. Animasi pulse dimatikan oleh prefers-reduced-motion
+// halaman aslinya. Animasi shimmer dimatikan oleh prefers-reduced-motion
 // di globals.css.
 export function SkeletonBar({ className = "" }: { className?: string }) {
   return (
-    <div className={`animate-pulse rounded-md bg-line/60 ${className}`} />
+    <div className={`skeleton ${className}`} />
   );
 }
 
@@ -25,7 +25,7 @@ export function SkeletonHeader({ tombol = 1 }: { tombol?: number }) {
 
 export function SkeletonTable({ baris = 6 }: { baris?: number }) {
   return (
-    <div className="card space-y-2.5 p-4">
+    <div className="sheet space-y-2.5 p-4">
       <SkeletonBar className="h-5 w-full" />
       {Array.from({ length: baris }).map((_, i) => (
         <SkeletonBar
@@ -41,7 +41,7 @@ export function SkeletonCards({ jumlah = 4 }: { jumlah?: number }) {
   return (
     <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
       {Array.from({ length: jumlah }).map((_, i) => (
-        <div key={i} className="card space-y-2 px-4 py-3">
+        <div key={i} className="sheet space-y-2 px-4 py-3">
           <SkeletonBar className="h-3 w-20" />
           <SkeletonBar className="h-7 w-28" />
         </div>
@@ -52,7 +52,7 @@ export function SkeletonCards({ jumlah = 4 }: { jumlah?: number }) {
 
 export function SkeletonForm({ kolom = 2 }: { kolom?: number }) {
   return (
-    <div className="card mb-4 space-y-3 px-4 py-4">
+    <div className="sheet mb-4 space-y-3 px-4 py-4">
       <SkeletonBar className="h-5 w-44" />
       <div
         className={`grid grid-cols-1 gap-3 ${kolom === 2 ? "sm:grid-cols-2" : ""}`}

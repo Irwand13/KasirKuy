@@ -18,12 +18,12 @@ export default function KasirLoading() {
         </div>
       </div>
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_330px]">
-        <section className="card space-y-3 p-3">
+        <section className="sheet space-y-3 p-3">
           <SkeletonBar className="h-4 w-28" />
           <SkeletonBar className="h-12 w-full" />
           <SkeletonTable baris={5} />
         </section>
-        <aside className="card space-y-3 p-4">
+        <aside className="sheet space-y-3 p-4">
           <SkeletonBar className="h-3 w-20" />
           <SkeletonBar className="h-6 w-32" />
           <SkeletonBar className="h-4 w-full" />

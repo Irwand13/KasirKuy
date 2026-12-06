@@ -14,7 +14,8 @@ supplier, ringkasan nilai stok jual dan modal, peringatan stok
 menipis, stok opname), master produk (kategori dikelola dari card di
 halaman Produk, bukan menu terpisah) dan pelanggan, harga beli +
 harga jual per produk dengan margin, import & export Excel, riwayat
-transaksi + cetak ulang struk, laporan penjualan harian dengan laba
+transaksi berpaginasi dengan filter tanggal dan pencarian invoice/
+pelanggan + cetak ulang struk, laporan penjualan harian dengan laba
 hari ini dan laba per produk, void transaksi khusus owner, buka
 eceran (kemasan besar dibuka menjadi eceran, mis. 1 dus = 40 pcs,
 stok dan harga beli eceran terhitung otomatis), dan cache katalog

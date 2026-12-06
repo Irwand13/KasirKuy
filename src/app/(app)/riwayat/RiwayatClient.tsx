@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ErrorBanner, PageHeader, SuccessBanner } from "@/components/AdminUi";
 import CustomerBadge from "@/components/CustomerBadge";
 import Spinner from "@/components/Spinner";
@@ -43,19 +43,29 @@ function keReceiptData(tx: Transaction): ReceiptData {
   };
 }
 
+export const PER_HALAMAN = 25;
+
 export default function RiwayatClient({
   initialTransactions,
+  initialTotal,
   settings,
   role,
   initialError,
 }: {
   initialTransactions: Transaction[];
+  initialTotal: number;
   settings: StoreSettings;
   role: Role;
   initialError: string | null;
 }) {
   const [transactions, setTransactions] = useState(initialTransactions);
+  const [total, setTotal] = useState(initialTotal);
+  const [halaman, setHalaman] = useState(0);
   const [search, setSearch] = useState("");
+  const [dari, setDari] = useState("");
+  const [sampai, setSampai] = useState("");
+  const [memuat, setMemuat] = useState(false);
+  const filterTerakhir = useRef<string | null>(null);
   const [selected, setSelected] = useState<Transaction | null>(null);
   const [printJob, setPrintJob] = useState<{
     tx: Transaction;
@@ -90,37 +100,80 @@ export default function RiwayatClient({
     cetakBrowser(tx);
   }
 
-  const tampil = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    if (!q) return transactions;
-    return transactions.filter(
-      (tx) =>
-        (tx.invoice_no ?? "").toLowerCase().includes(q) ||
-        (tx.customers?.name ?? "").toLowerCase().includes(q),
-    );
-  }, [transactions, search]);
 
-  async function muatUlang(): Promise<Transaction[]> {
-    try {
-    const supabase = createClient();
-    const { data, error: err } = await supabase
-      .from("transactions")
-      .select("*, customers(name, type), profiles:profiles!transactions_user_id_fkey(name), transaction_items(*)")
-      .in("status", ["completed", "void"])
-      .order("created_at", { ascending: false })
-      .limit(200);
-    if (err) {
-      setError(err.message);
-      return transactions;
+  // Paginasi + filter tanggal + pencarian invoice/pelanggan di server.
+  // RLS tetap berlaku: kasir hanya melihat transaksinya sendiri.
+  const muat = useCallback(
+    async (
+      hal: number,
+      q: string,
+      tglDari: string,
+      tglSampai: string,
+    ): Promise<Transaction[]> => {
+      setMemuat(true);
+      try {
+        const supabase = createClient();
+        let query = supabase
+          .from("transactions")
+          .select(
+            "*, customers(name, type), profiles:profiles!transactions_user_id_fkey(name), transaction_items(*)",
+            { count: "exact" },
+          )
+          .in("status", ["completed", "void"]);
+        if (tglDari) query = query.gte("created_at", `${tglDari}T00:00:00+07:00`);
+        if (tglSampai)
+          query = query.lt("created_at", `${tglSampai}T23:59:59+07:00`);
+        const kata = q.trim();
+        if (kata) {
+          const { data: cust } = await supabase
+            .from("customers")
+            .select("id")
+            .ilike("name", `%${kata}%`)
+            .limit(50);
+          const ids = (cust ?? []).map((c) => c.id as string);
+          query =
+            ids.length > 0
+              ? query.or(
+                  `invoice_no.ilike.%${kata}%,customer_id.in.(${ids.join(",")})`,
+                )
+              : query.ilike("invoice_no", `%${kata}%`);
+        }
+        const { data, count, error: err } = await query
+          .order("created_at", { ascending: false })
+          .range(hal * PER_HALAMAN, hal * PER_HALAMAN + PER_HALAMAN - 1);
+        if (err) {
+          setError(err.message);
+          return transactions;
+        }
+        const list = (data ?? []) as Transaction[];
+        setTransactions(list);
+        setTotal(count ?? list.length);
+        setHalaman(hal);
+        return list;
+      } catch (err) {
+        setError(pesanError(err));
+        return transactions;
+      } finally {
+        setMemuat(false);
+      }
+    },
+    // transactions hanya cadangan saat gagal; jangan picu muat ulang.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [],
+  );
+
+  // Pencarian/filter berubah: kembali ke halaman pertama (debounce).
+  useEffect(() => {
+    const tanda = `${search}|${dari}|${sampai}`;
+    if (filterTerakhir.current === null) {
+      filterTerakhir.current = tanda;
+      return;
     }
-    const list = (data ?? []) as Transaction[];
-    setTransactions(list);
-    return list;
-    } catch (err) {
-      setError(pesanError(err));
-      return transactions;
-    }
-  }
+    if (filterTerakhir.current === tanda) return;
+    filterTerakhir.current = tanda;
+    const t = setTimeout(() => void muat(0, search, dari, sampai), 400);
+    return () => clearTimeout(t);
+  }, [search, dari, sampai, muat]);
 
   async function voidTransaksi(tx: Transaction) {
     if (
@@ -150,7 +203,7 @@ export default function RiwayatClient({
       return;
     }
     setInfo(`Transaksi ${tx.invoice_no ?? ""} berhasil di-void.`);
-    const list = await muatUlang();
+    const list = await muat(halaman, search, dari, sampai);
     setSelected(list.find((t) => t.id === tx.id) ?? null);
   }
 
@@ -160,23 +213,64 @@ export default function RiwayatClient({
         title="Riwayat Transaksi"
         description={
           role === "owner"
-            ? "200 transaksi terakhir semua kasir. Klik baris untuk detail."
-            : "200 transaksi terakhir Anda. Klik baris untuk detail."
+            ? "Semua penjualan yang sudah selesai atau di-void. Klik baris untuk detail dan cetak ulang struk."
+            : "Penjualan Anda yang sudah selesai atau di-void. Klik baris untuk detail dan cetak ulang struk."
         }
       />
       <ErrorBanner message={error} />
       <SuccessBanner message={info} />
 
-      <div className="mb-3">
-        <input
-          className="input max-w-xs"
-          placeholder="Cari invoice atau pelanggan..."
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-        />
+      <div className="mb-3 flex flex-wrap items-end gap-2">
+        <label className="block">
+          <span className="mb-1 block text-[0.83rem] font-semibold">
+            Cari invoice / pelanggan
+          </span>
+          <input
+            className="input w-64 max-w-full"
+            placeholder="mis. PJF1-261206 atau BERKAH"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
+        </label>
+        <label className="block">
+          <span className="mb-1 block text-[0.83rem] font-semibold">Dari</span>
+          <input
+            type="date"
+            className="input w-40"
+            value={dari}
+            onChange={(e) => setDari(e.target.value)}
+          />
+        </label>
+        <label className="block">
+          <span className="mb-1 block text-[0.83rem] font-semibold">Sampai</span>
+          <input
+            type="date"
+            className="input w-40"
+            value={sampai}
+            onChange={(e) => setSampai(e.target.value)}
+          />
+        </label>
+        {(search || dari || sampai) && (
+          <button
+            type="button"
+            className="btn"
+            onClick={() => {
+              setSearch("");
+              setDari("");
+              setSampai("");
+            }}
+          >
+            Reset filter
+          </button>
+        )}
+        {memuat && (
+          <span className="flex items-center gap-2 pb-2 text-sm text-ink-soft" role="status">
+            <Spinner /> Memuat…
+          </span>
+        )}
       </div>
 
-      <div className="card overflow-x-auto">
+      <div className="sheet overflow-x-auto">
         <table className="tbl">
           <thead>
             <tr>
@@ -190,7 +284,7 @@ export default function RiwayatClient({
             </tr>
           </thead>
           <tbody>
-            {tampil.map((tx) => (
+            {transactions.map((tx) => (
               <tr
                 key={tx.id}
                 className="cursor-pointer hover:bg-paper/60"
@@ -226,7 +320,7 @@ export default function RiwayatClient({
                 </td>
               </tr>
             ))}
-            {tampil.length === 0 && (
+            {transactions.length === 0 && (
               <tr>
                 <td colSpan={7} className="py-6 text-center text-ink-soft">
                   Tidak ada transaksi yang cocok.
@@ -235,6 +329,37 @@ export default function RiwayatClient({
             )}
           </tbody>
         </table>
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t-2 border-pine px-3 py-2.5 text-sm">
+          <p className="text-ink-soft">
+            {total === 0
+              ? "Tidak ada transaksi"
+              : `Menampilkan ${formatAngka(halaman * PER_HALAMAN + 1)}–${formatAngka(
+                  halaman * PER_HALAMAN + transactions.length,
+                )} dari ${formatAngka(total)} transaksi`}
+          </p>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              className="btn min-h-9 px-3 py-1"
+              disabled={halaman === 0 || memuat}
+              onClick={() => void muat(halaman - 1, search, dari, sampai)}
+            >
+              Sebelumnya
+            </button>
+            <span className="font-semibold">
+              Halaman {formatAngka(halaman + 1)} dari{" "}
+              {formatAngka(Math.max(1, Math.ceil(total / PER_HALAMAN)))}
+            </span>
+            <button
+              type="button"
+              className="btn min-h-9 px-3 py-1"
+              disabled={(halaman + 1) * PER_HALAMAN >= total || memuat}
+              onClick={() => void muat(halaman + 1, search, dari, sampai)}
+            >
+              Berikutnya
+            </button>
+          </div>
+        </div>
       </div>
 
       {selected && (

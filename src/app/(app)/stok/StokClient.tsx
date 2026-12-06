@@ -280,48 +280,35 @@ export default function StokClient({
       <ErrorBanner message={error} />
       <SuccessBanner message={info} />
 
-      <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <div className="card px-4 py-3">
-          <p className="text-xs font-bold tracking-wide text-ink-soft uppercase">
-            Produk Aktif
-          </p>
-          <p className="mt-1 text-2xl font-extrabold">
-            {formatAngka(ringkasan.totalProduk)}
-          </p>
-        </div>
-        <div className="card px-4 py-3">
-          <p className="text-xs font-bold tracking-wide text-ink-soft uppercase">
-            Total Stok Baik
-          </p>
-          <p className="mt-1 text-2xl font-extrabold">
-            {formatAngka(ringkasan.totalGood)}
-          </p>
-        </div>
-        <div className="card px-4 py-3">
-          <p className="text-xs font-bold tracking-wide text-ink-soft uppercase">
-            Total Stok Rusak
-          </p>
-          <p className="mt-1 text-2xl font-extrabold">
-            {formatAngka(ringkasan.totalBad)}
-          </p>
-        </div>
-        <div className="card px-4 py-3">
-          <p className="text-xs font-bold tracking-wide text-ink-soft uppercase">
-            Nilai Stok
-          </p>
-          <p className="mt-1 text-2xl font-extrabold text-pine">
-            {formatRupiah(ringkasan.nilaiStok)}
-          </p>
-          <p className="text-xs text-ink-soft">
-            Harga jual x stok baik · modal{" "}
-            {formatRupiah(ringkasan.nilaiModal)}
-          </p>
-        </div>
+      <div className="sheet mb-4 grid grid-cols-2 lg:grid-cols-4">
+        {[
+          ["Produk Aktif", formatAngka(ringkasan.totalProduk), ""],
+          ["Total Stok Baik", formatAngka(ringkasan.totalGood), ""],
+          ["Total Stok Rusak", formatAngka(ringkasan.totalBad), ""],
+          [
+            "Nilai Stok (harga jual)",
+            formatRupiah(ringkasan.nilaiStok),
+            `Modal ${formatRupiah(ringkasan.nilaiModal)}`,
+          ],
+        ].map(([label, nilai, sub], i) => (
+          <div
+            key={label}
+            className={`px-4 py-3 ${i > 0 ? "border-l border-line" : ""}`}
+          >
+            <p className="text-[0.68rem] font-bold tracking-[0.12em] text-ink-soft uppercase">
+              {label}
+            </p>
+            <p className="mt-0.5 text-[1.4rem] leading-tight font-extrabold">
+              {nilai}
+            </p>
+            {sub && <p className="text-xs text-ink-soft">{sub}</p>}
+          </div>
+        ))}
       </div>
 
       <div className="mb-4 grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
-        <section className="card px-4 py-4">
-          <h2 className="mb-2 text-sm font-bold">Stok Menipis</h2>
+        <section className="sheet px-4 py-4">
+          <div className="section-head"><h2>Stok Menipis</h2><span className="text-xs text-ink-soft">stok baik 10 ke bawah</span></div>
           {menipis.length === 0 ? (
             <p className="text-sm text-ink-soft">
               Tidak ada stok menipis. Semua produk stok baiknya di atas 10.
@@ -355,8 +342,8 @@ export default function StokClient({
           )}
         </section>
 
-        <form onSubmit={simpanOpname} className="card px-4 py-4">
-          <h2 className="mb-1 text-sm font-bold">Stok Opname</h2>
+        <form onSubmit={simpanOpname} className="sheet px-4 py-4">
+          <div className="section-head"><h2>Stok Opname</h2></div>
           <p className="mb-3 text-sm text-ink-soft">
             Hitung stok fisik di gudang, isi hasilnya, selisihnya dicatat
             sebagai koreksi.
@@ -432,8 +419,8 @@ export default function StokClient({
         </form>
       </div>
 
-      <form onSubmit={simpanEceran} className="card mb-4 px-4 py-4">
-        <h2 className="mb-1 text-sm font-bold">Buka Eceran</h2>
+      <form onSubmit={simpanEceran} className="sheet mb-4 px-4 py-4">
+        <div className="section-head"><h2>Buka Eceran</h2></div>
         <p className="mb-3 text-sm text-ink-soft">
           Buka kemasan besar menjadi eceran, mis. 1 dus Indomie menjadi 40
           pcs. Stok kemasan berkurang, stok eceran bertambah, harga beli
@@ -487,7 +474,7 @@ export default function StokClient({
               </div>
             </div>
             {eceranBesar && eceranKecil && eceranQtyAngka > 0 && (
-              <div className="mt-3 grid grid-cols-1 gap-2 rounded-lg bg-paper px-3 py-2 text-sm sm:grid-cols-3">
+              <div className="mt-3 grid grid-cols-1 gap-2 rounded-md border border-line bg-paper/60 px-3 py-2 text-sm sm:grid-cols-3">
                 <p>
                   {eceranBesar.name}:{" "}
                   <span className="font-bold">
@@ -522,7 +509,7 @@ export default function StokClient({
       </form>
 
       {aksi && (
-        <form onSubmit={simpanAksi} className="card mb-4 px-4 py-4">
+        <form onSubmit={simpanAksi} className="sheet mb-4 px-4 py-4">
           <h2 className="mb-1 text-sm font-bold">
             {LABEL_AKSI[aksi.type]}: {aksi.product.name}
           </h2>
@@ -581,7 +568,7 @@ export default function StokClient({
         />
       </div>
 
-      <div className="card mb-6 overflow-x-auto">
+      <div className="sheet mb-5 overflow-x-auto">
         <table className="tbl">
           <thead>
             <tr>
@@ -648,7 +635,7 @@ export default function StokClient({
       </div>
 
       <h2 className="mb-2 text-base font-bold">Riwayat Mutasi Terakhir</h2>
-      <div className="card overflow-x-auto">
+      <div className="sheet overflow-x-auto">
         <table className="tbl">
           <thead>
             <tr>

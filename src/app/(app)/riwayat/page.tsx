@@ -10,15 +10,16 @@ export default async function RiwayatPage() {
   const [txRes, settings] = await Promise.all([
     supabase
       .from("transactions")
-      .select("*, customers(name, type), profiles:profiles!transactions_user_id_fkey(name), transaction_items(*)")
+      .select("*, customers(name, type), profiles:profiles!transactions_user_id_fkey(name), transaction_items(*)", { count: "exact" })
       .in("status", ["completed", "void"])
       .order("created_at", { ascending: false })
-      .limit(200),
+      .range(0, 24),
     getSettings(),
   ]);
   return (
     <RiwayatClient
       initialTransactions={(txRes.data ?? []) as Transaction[]}
+      initialTotal={txRes.count ?? 0}
       settings={settings}
       role={profile.role}
       initialError={txRes.error?.message ?? null}

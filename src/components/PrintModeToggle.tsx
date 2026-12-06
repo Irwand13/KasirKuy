@@ -97,11 +97,11 @@ export default function PrintModeToggle({
 }) {
   const webUsb = isWebUsbAvailable();
   return (
-    <div className="flex flex-wrap items-center gap-2 text-sm">
-      <span className="font-semibold text-ink-soft">Cetak struk:</span>
+    <div className="flex flex-wrap items-center gap-1.5 text-xs">
+      <span className="font-semibold text-ink-soft">Cetak:</span>
       <button
         type="button"
-        className={mode === "browser" ? "btn btn-primary" : "btn"}
+        className={mode === "browser" ? "btn btn-primary min-h-8 px-2.5 py-1 text-xs" : "btn min-h-8 px-2.5 py-1 text-xs"}
         onClick={() => onChange("browser")}
         aria-pressed={mode === "browser"}
       >
@@ -109,7 +109,7 @@ export default function PrintModeToggle({
       </button>
       <button
         type="button"
-        className={mode === "usb" ? "btn btn-primary" : "btn"}
+        className={mode === "usb" ? "btn btn-primary min-h-8 px-2.5 py-1 text-xs" : "btn min-h-8 px-2.5 py-1 text-xs"}
         onClick={() => onChange("usb")}
         aria-pressed={mode === "usb"}
         disabled={!webUsb}
@@ -129,7 +129,7 @@ export default function PrintModeToggle({
         ) : (
           <button
             type="button"
-            className="btn"
+            className="btn min-h-8 px-2.5 py-1 text-xs"
             onClick={onPair}
             disabled={pairing}
           >

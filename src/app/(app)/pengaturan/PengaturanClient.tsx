@@ -89,7 +89,7 @@ export default function PengaturanClient({
       <ErrorBanner message={error} />
       <SuccessBanner message={info} />
 
-      <form onSubmit={simpan} className="card px-4 py-4">
+      <form onSubmit={simpan} className="sheet px-4 py-4">
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <Field label="Nama toko">
             <input

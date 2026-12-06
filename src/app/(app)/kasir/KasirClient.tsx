@@ -543,7 +543,7 @@ export default function KasirClient({
     const txItems = tx.transaction_items ?? [];
     setPendingBusyId(tx.id);
     setPendingError(null);
-    // Harga master & stok dari cache katalog; produk yang tidak ada di
+    // Harga Master & stok dari cache katalog; produk yang tidak ada di
     // cache (mis. baru ditambah) diambil dari server.
     const ids = [...new Set(txItems.map((item) => item.product_id))];
     const fresh = new Map<string, KatalogProduk>(
@@ -825,8 +825,8 @@ export default function KasirClient({
 
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap items-center gap-2">
-        <h1 className="mr-2 text-xl font-extrabold tracking-tight">Kasir</h1>
+      <div className="flex flex-wrap items-end gap-2 border-b-[3px] border-pine pb-2.5">
+        <h1 className="mr-2 text-[1.35rem] leading-tight font-extrabold tracking-tight">Kasir</h1>
         {pendingId && (
           <span className="rounded-full bg-amber-100 px-2.5 py-1 text-xs font-bold text-amber-warn">
             Melanjutkan transaksi pending
@@ -861,9 +861,6 @@ export default function KasirClient({
           </button>
           <button type="button" className="btn" onClick={openCustomer}>
             Pelanggan
-          </button>
-          <button type="button" className="btn btn-primary" onClick={openPay}>
-            Bayar
           </button>
         </div>
       </div>
@@ -941,9 +938,9 @@ export default function KasirClient({
         </div>
       )}
 
-      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_330px]">
+      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
         {/* Kiri: pencarian + keranjang */}
-        <section className="card p-3">
+        <section className="sheet flex min-h-[72vh] flex-col p-3">
           <div className="relative">
             <label htmlFor="cari-produk" className="mb-1 block text-sm font-semibold">
               Cari produk
@@ -1026,30 +1023,25 @@ export default function KasirClient({
             )}
           </div>
 
-          <div className="mt-2 overflow-x-auto">
-            <table className="tbl">
+          <div className="mt-2 flex-1 overflow-x-auto">
+            <table className="tbl tbl-rapat">
               <thead>
                 <tr>
                   <th style={{ width: 36 }}>No</th>
-                  <th>Nama</th>
-                  <th className="num" style={{ width: 110 }}>
-                    Harga master
+                  <th style={{ minWidth: 170 }}>Nama</th>
+                  <th className="num" style={{ width: 96 }}>
+                    Harga Master
                   </th>
-                  <th className="num" style={{ width: 130 }}>
+                  <th className="num" style={{ width: 112 }}>
                     Harga jual
                   </th>
-                  <th className="num" style={{ width: 140 }}>
+                  <th className="num" style={{ width: 132 }}>
                     Qty
                   </th>
-                  <th className="num" style={{ width: 120 }}>
-                    Diskon
-                    {!isReseller && (
-                      <span className="block text-xs font-semibold text-ink-soft">
-                        khusus reseller
-                      </span>
-                    )}
+                  <th className="num" style={{ width: 104 }}>
+                    Diskon{!isReseller ? " *" : ""}
                   </th>
-                  <th className="num" style={{ width: 120 }}>
+                  <th className="num" style={{ width: 104 }}>
                     Subtotal
                   </th>
                   <th style={{ width: 64 }} />
@@ -1115,7 +1107,7 @@ export default function KasirClient({
                             className="input"
                             style={{
                               ...rowInputStyle,
-                              width: 118,
+                              width: 100,
                               ...(nego
                                 ? {
                                     borderColor: "var(--color-amber-warn)",
@@ -1158,7 +1150,7 @@ export default function KasirClient({
                           <div className="flex items-center justify-end gap-1">
                             <button
                               type="button"
-                              className="btn min-h-9 min-w-9 px-2 py-1 text-base font-bold"
+                              className="btn min-h-9 min-w-8 px-1.5 py-1 text-base font-bold"
                               aria-label={`Kurangi qty ${item.name}`}
                               onClick={(e) => {
                                 e.stopPropagation();
@@ -1175,7 +1167,7 @@ export default function KasirClient({
                                 qtyRefs.current[i] = el;
                               }}
                               className="input"
-                              style={{ ...rowInputStyle, width: 64 }}
+                              style={{ ...rowInputStyle, width: 52 }}
                             inputMode="numeric"
                             placeholder="0"
                             value={moneyValue(item.qty)}
@@ -1197,7 +1189,7 @@ export default function KasirClient({
                             />
                             <button
                               type="button"
-                              className="btn min-h-9 min-w-9 px-2 py-1 text-base font-bold"
+                              className="btn min-h-9 min-w-8 px-1.5 py-1 text-base font-bold"
                               aria-label={`Tambah qty ${item.name}`}
                               onClick={(e) => {
                                 e.stopPropagation();
@@ -1215,7 +1207,7 @@ export default function KasirClient({
                               discountRefs.current[i] = el;
                             }}
                             className="input"
-                            style={{ ...rowInputStyle, width: 108 }}
+                            style={{ ...rowInputStyle, width: 88 }}
                             inputMode="numeric"
                             placeholder="0"
                             disabled={!isReseller}
@@ -1264,12 +1256,18 @@ export default function KasirClient({
                 )}
               </tbody>
             </table>
+            {!isReseller && items.length > 0 && (
+              <p className="pt-2 text-xs text-ink-soft">
+                * Diskon hanya untuk pelanggan reseller. Harga jual tetap
+                bisa dinego untuk semua pelanggan.
+              </p>
+            )}
           </div>
         </section>
 
         {/* Kanan: ringkasan */}
         <aside className="space-y-4 lg:sticky lg:top-5">
-          <section className="card space-y-3 p-4">
+          <section className="sheet space-y-3 p-4">
             <div className="flex items-center justify-between gap-2">
               <div>
                 <p className="text-xs font-bold tracking-wide text-ink-soft uppercase">
@@ -1326,7 +1324,7 @@ export default function KasirClient({
               </div>
             </div>
 
-            <div className="rounded-lg bg-pine px-4 py-3 text-white">
+            <div className="rounded-md bg-pine px-4 py-3 text-white">
               <p className="text-xs font-bold tracking-wide text-white/70 uppercase">
                 Total bayar
               </p>

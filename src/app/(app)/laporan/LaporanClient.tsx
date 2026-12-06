@@ -308,8 +308,8 @@ export default function LaporanClient({
         </p>
       )}
 
-      <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-3">
-        <div className="card px-4 py-3">
+      <div className="sheet mb-4 grid grid-cols-2 lg:grid-cols-5">
+        <div className="border-l border-line px-4 py-3 first:border-l-0">
           <p className="text-xs font-semibold tracking-wide text-ink-soft uppercase">
             Omzet
           </p>
@@ -317,7 +317,7 @@ export default function LaporanClient({
             {formatRupiah(ringkasan.omzet)}
           </p>
         </div>
-        <div className="card px-4 py-3">
+        <div className="border-l border-line px-4 py-3 first:border-l-0">
           <p className="text-xs font-semibold tracking-wide text-ink-soft uppercase">
             Laba Hari Ini
           </p>
@@ -332,7 +332,7 @@ export default function LaporanClient({
               ` · diskon total ${formatRupiah(ringkasan.laba.diskonTotal)}`}
           </p>
         </div>
-        <div className="card px-4 py-3">
+        <div className="border-l border-line px-4 py-3 first:border-l-0">
           <p className="text-xs font-semibold tracking-wide text-ink-soft uppercase">
             Jumlah Transaksi
           </p>
@@ -340,7 +340,7 @@ export default function LaporanClient({
             {formatAngka(selesai.length)}
           </p>
         </div>
-        <div className="card px-4 py-3">
+        <div className="border-l border-line px-4 py-3 first:border-l-0">
           <p className="text-xs font-semibold tracking-wide text-ink-soft uppercase">
             Total Qty Terjual
           </p>
@@ -348,7 +348,7 @@ export default function LaporanClient({
             {formatAngka(ringkasan.totQty)}
           </p>
         </div>
-        <div className="card px-4 py-3">
+        <div className="border-l border-line px-4 py-3 first:border-l-0">
           <p className="text-xs font-semibold tracking-wide text-ink-soft uppercase">
             Transaksi Void
           </p>
@@ -363,8 +363,8 @@ export default function LaporanClient({
         </div>
       </div>
 
-      <div className="mb-6 grid grid-cols-1 gap-4 lg:grid-cols-3">
-        <div className="card overflow-x-auto">
+      <div className="mb-5 grid grid-cols-1 gap-4 lg:grid-cols-3">
+        <div className="sheet overflow-x-auto">
           <h2 className="px-4 pt-3 pb-1 text-sm font-bold">Per Metode Bayar</h2>
           <table className="tbl">
             <thead>
@@ -392,7 +392,7 @@ export default function LaporanClient({
           </table>
         </div>
 
-        <div className="card overflow-x-auto">
+        <div className="sheet overflow-x-auto">
           <h2 className="px-4 pt-3 pb-1 text-sm font-bold">Per Kasir</h2>
           <table className="tbl">
             <thead>
@@ -421,7 +421,7 @@ export default function LaporanClient({
           </table>
         </div>
 
-        <div className="card overflow-x-auto">
+        <div className="sheet overflow-x-auto">
           <h2 className="px-4 pt-3 pb-1 text-sm font-bold">
             Produk Terlaris (10 besar)
           </h2>
@@ -454,7 +454,7 @@ export default function LaporanClient({
       </div>
 
       <h2 className="mb-2 text-base font-bold">Laba per Produk</h2>
-      <div className="card mb-6 overflow-x-auto">
+      <div className="sheet mb-5 overflow-x-auto">
         <table className="tbl">
           <thead>
             <tr>
@@ -514,7 +514,7 @@ export default function LaporanClient({
       </div>
 
       <h2 className="mb-2 text-base font-bold">Transaksi Hari Ini</h2>
-      <div className="card overflow-x-auto">
+      <div className="sheet overflow-x-auto">
         <table className="tbl">
           <thead>
             <tr>

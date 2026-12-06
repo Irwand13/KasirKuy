@@ -163,7 +163,7 @@ export default function PelangganClient({
       <SuccessBanner message={info} />
 
       {formOpen && (
-        <form onSubmit={simpan} className="card mb-4 px-4 py-4">
+        <form onSubmit={simpan} className="sheet mb-4 px-4 py-4">
           <h2 className="mb-3 text-sm font-bold">
             {editing ? `Edit Pelanggan: ${editing.name}` : "Tambah Pelanggan"}
           </h2>
@@ -241,7 +241,7 @@ export default function PelangganClient({
         </select>
       </div>
 
-      <div className="card overflow-x-auto">
+      <div className="sheet overflow-x-auto">
         <table className="tbl">
           <thead>
             <tr>

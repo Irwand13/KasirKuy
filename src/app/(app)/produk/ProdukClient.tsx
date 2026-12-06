@@ -655,7 +655,7 @@ export default function ProdukClient({
       <SuccessBanner message={info} />
 
       {laporanImpor && (
-        <div className="card mb-4 px-4 py-3">
+        <div className="sheet mb-4 px-4 py-3">
           <p className="text-sm font-semibold">
             Hasil impor: {formatAngka(laporanImpor.berhasil)} baris berhasil,{" "}
             {formatAngka(laporanImpor.gagal.length)} baris gagal.
@@ -680,7 +680,7 @@ export default function ProdukClient({
       )}
 
       {formOpen && (
-        <form onSubmit={simpan} className="card mb-4 px-4 py-4">
+        <form onSubmit={simpan} className="sheet mb-4 px-4 py-4">
           <h2 className="mb-3 text-sm font-bold">
             {editing ? `Edit Produk: ${editing.name}` : "Tambah Produk"}
           </h2>
@@ -832,7 +832,7 @@ export default function ProdukClient({
         </form>
       )}
 
-      <section className="card mb-4 px-4 py-4">
+      <section className="sheet mb-4 px-4 py-4">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-sm font-bold">
             Kategori{" "}
@@ -970,7 +970,7 @@ export default function ProdukClient({
         </select>
       </div>
 
-      <div className="card overflow-x-auto">
+      <div className="sheet overflow-x-auto">
         <table className="tbl">
           <thead>
             <tr>

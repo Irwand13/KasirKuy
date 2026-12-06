@@ -407,10 +407,11 @@ export default function BarangMasukClient({
       <ErrorBanner message={error} />
       <SuccessBanner message={info} />
 
-      <form onSubmit={simpan} className="card mb-6 px-4 py-4">
-        <h2 className="mb-3 text-sm font-bold">
-          Langkah 1 — Supplier dan Tanggal Pengiriman
-        </h2>
+      <form onSubmit={simpan} className="sheet mb-5 px-4 py-4">
+        <div className="section-head">
+          <h2>Pengiriman Baru</h2>
+          <span className="text-xs text-ink-soft">Satu supplier, banyak barang, sekali simpan</span>
+        </div>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <Field label="Supplier" className="lg:col-span-2">
             <div className="flex gap-2">
@@ -469,18 +470,25 @@ export default function BarangMasukClient({
           </Field>
         </div>
 
-        <h2 className="mt-6 mb-3 text-sm font-bold">
-          Langkah 2 — Barang yang Dibawa
-        </h2>
-        <div className="space-y-3">
+        <div className="mt-4 overflow-x-auto">
+          <table className="tbl">
+            <thead>
+              <tr>
+                <th style={{ width: 36 }}>No</th>
+                <th>Produk</th>
+                <th className="num" style={{ width: 110 }}>Qty Masuk</th>
+                <th className="num" style={{ width: 160 }}>Harga Beli / Unit</th>
+                <th className="num" style={{ width: 160 }}>Subtotal</th>
+                <th style={{ width: 70 }} />
+              </tr>
+            </thead>
+            <tbody>
           {baris.map((b, index) => {
             const jumlah = Number(b.qty.replace(/[^\d]/g, "") || 0);
             return (
-              <div
-                key={b.key}
-                className="grid grid-cols-1 gap-3 rounded-md border border-line px-3 py-3 sm:grid-cols-2 lg:grid-cols-[1fr_120px_160px_160px_auto]"
-              >
-                <Field label={`Produk ${index + 1}`}>
+              <tr key={b.key}>
+                <td>{index + 1}</td>
+                <td>
                   <div className="relative">
                     <input
                       className="input"
@@ -549,8 +557,8 @@ export default function BarangMasukClient({
                         `, menjadi ${formatAngka(b.product.stock_good + jumlah)}`}
                     </p>
                   )}
-                </Field>
-                <Field label="Qty masuk">
+                </td>
+                <td>
                   <input
                     className="input text-right"
                     inputMode="numeric"
@@ -562,8 +570,8 @@ export default function BarangMasukClient({
                       })
                     }
                   />
-                </Field>
-                <Field label="Harga beli / unit (Rp)">
+                </td>
+                <td>
                   <input
                     className="input text-right"
                     inputMode="numeric"
@@ -575,37 +583,37 @@ export default function BarangMasukClient({
                       })
                     }
                   />
-                </Field>
-                <Field label="Subtotal">
-                  <p className="input bg-paper text-right font-semibold">
-                    {formatRupiah(jumlah * b.hargaBeli)}
-                  </p>
-                </Field>
-                <div className="flex items-end">
+                </td>
+                <td className="num font-bold">
+                  {formatRupiah(jumlah * b.hargaBeli)}
+                </td>
+                <td>
                   <button
                     type="button"
-                    className="btn text-danger"
+                    className="text-sm font-semibold text-danger hover:underline disabled:opacity-40"
                     disabled={busy || baris.length === 1}
                     onClick={() =>
                       setBaris((prev) => prev.filter((x) => x.key !== b.key))
                     }
                   >
-                    Hapus Baris
+                    Hapus
                   </button>
-                </div>
-              </div>
+                </td>
+              </tr>
             );
           })}
+            </tbody>
+          </table>
         </div>
 
-        <div className="mt-4 flex flex-wrap items-center gap-3">
+        <div className="total-line mt-3 flex flex-wrap items-center gap-3 pt-3">
           <button
             type="button"
             className="btn"
             disabled={busy}
             onClick={() => setBaris((prev) => [...prev, barisKosong()])}
           >
-            Tambah Baris Barang
+            Tambah Baris
           </button>
           <p className="text-sm">
             Total{" "}
@@ -634,9 +642,9 @@ export default function BarangMasukClient({
         </p>
       </form>
 
-      <section className="card mb-6 px-4 py-4">
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-sm font-bold">
+      <section className="sheet mb-5 px-4 py-4">
+        <div className="section-head">
+          <h2>
             Supplier{" "}
             <span className="font-medium text-ink-soft">
               ({formatAngka(suppliers.length)})
@@ -770,8 +778,8 @@ export default function BarangMasukClient({
         )}
       </section>
 
-      <div className="mb-3 flex flex-wrap items-end gap-3">
-        <h2 className="mr-2 text-base font-bold">Riwayat Pengiriman</h2>
+      <div className="mb-3 flex flex-wrap items-end gap-3 border-b-[3px] border-pine pb-2.5">
+        <h2 className="mr-2 pb-1 text-[1.05rem] font-extrabold">Riwayat Pengiriman</h2>
         <Field label="Dari tanggal">
           <input
             type="date"
@@ -828,7 +836,7 @@ export default function BarangMasukClient({
         )}
       </div>
 
-      <div className="card mb-6 overflow-x-auto">
+      <div className="sheet mb-5 overflow-x-auto">
         <table className="tbl">
           <thead>
             <tr>
@@ -932,7 +940,7 @@ export default function BarangMasukClient({
           <h2 className="mb-2 text-base font-bold">
             Barang Masuk Satuan (catatan lama)
           </h2>
-          <div className="card overflow-x-auto">
+          <div className="sheet overflow-x-auto">
             <table className="tbl">
               <thead>
                 <tr>
