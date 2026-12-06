@@ -8,6 +8,7 @@ import {
   PageHeader,
   SuccessBanner,
 } from "@/components/AdminUi";
+import KonfirmasiDialog from "@/components/KonfirmasiDialog";
 import Spinner from "@/components/Spinner";
 import {
   formatAngka,
@@ -67,6 +68,11 @@ export default function BarangMasukClient({
   const [info, setInfo] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [aksi, setAksi] = useState<string | null>(null);
+  const [konfirmasi, setKonfirmasi] = useState<
+    | { jenis: "simpan" }
+    | { jenis: "supplier"; supplier: Supplier }
+    | null
+  >(null);
 
   // Form pengiriman: supplier dulu, lalu banyak baris barang.
   const [supplierId, setSupplierId] = useState("");
@@ -305,47 +311,47 @@ export default function BarangMasukClient({
     } finally {
       setBusy(false);
       setAksi(null);
+      setKonfirmasi(null);
     }
   }
 
-  async function simpan(e: React.FormEvent) {
+  // Simpan pengiriman tidak langsung jalan: validasi dulu, lalu card
+  // konfirmasi menyebut supplier, jenis, unit, dan total belanja.
+  function mintaKonfirmasiSimpan(e: React.FormEvent) {
     e.preventDefault();
-    if (!supplierId) {
-      setError("Pilih supplier dulu.");
+    if (busy) return;
+    const pesan = validasiPengiriman();
+    if (pesan) {
+      setError(pesan);
       return;
     }
-    if (!tanggal) {
-      setError("Tanggal pengiriman wajib diisi.");
-      return;
-    }
-    if (tanggal > hariIniWib()) {
-      setError("Tanggal pengiriman tidak boleh di masa depan.");
-      return;
-    }
+    setError(null);
+    setKonfirmasi({ jenis: "simpan" });
+  }
+
+  function validasiPengiriman(): string | null {
+    if (!supplierId) return "Pilih supplier dulu.";
+    if (!tanggal) return "Tanggal pengiriman wajib diisi.";
+    if (tanggal > hariIniWib())
+      return "Tanggal pengiriman tidak boleh di masa depan.";
     const terisi = baris.filter((b) => b.product || b.qty || b.cari.trim());
-    if (terisi.length === 0) {
-      setError("Isi minimal satu barang.");
-      return;
-    }
+    if (terisi.length === 0) return "Isi minimal satu barang.";
     const terlihat = new Set<string>();
     for (const b of terisi) {
-      if (!b.product) {
-        setError("Ada baris yang produknya belum dipilih dari hasil pencarian.");
-        return;
-      }
+      if (!b.product)
+        return "Ada baris yang produknya belum dipilih dari hasil pencarian.";
       const jumlah = Number(b.qty.replace(/[^\d]/g, ""));
-      if (!jumlah || jumlah <= 0) {
-        setError(`Qty ${b.product.name} harus lebih dari 0.`);
-        return;
-      }
-      if (terlihat.has(b.product.id)) {
-        setError(
-          `Produk ${b.product.name} muncul dua kali. Gabungkan qty-nya dalam satu baris.`,
-        );
-        return;
-      }
+      if (!jumlah || jumlah <= 0)
+        return `Qty ${b.product.name} harus lebih dari 0.`;
+      if (terlihat.has(b.product.id))
+        return `Produk ${b.product.name} muncul dua kali. Gabungkan qty-nya dalam satu baris.`;
       terlihat.add(b.product.id);
     }
+    return null;
+  }
+
+  async function simpan() {
+    const terisi = baris.filter((b) => b.product || b.qty || b.cari.trim());
 
     setAksi("simpan");
     setBusy(true);
@@ -386,6 +392,7 @@ export default function BarangMasukClient({
     } finally {
       setBusy(false);
       setAksi(null);
+      setKonfirmasi(null);
     }
   }
 
@@ -437,7 +444,7 @@ export default function BarangMasukClient({
       <ErrorBanner message={error} />
       <SuccessBanner message={info} />
 
-      <form onSubmit={simpan} className="sheet mb-5 px-4 py-4">
+      <form onSubmit={mintaKonfirmasiSimpan} className="sheet mb-5 px-4 py-4">
         <div className="section-head">
           <h2>Pengiriman Baru</h2>
           <span className="text-xs text-ink-soft">Satu supplier, banyak barang, sekali simpan</span>
@@ -497,7 +504,7 @@ export default function BarangMasukClient({
                       type="button"
                       className="font-semibold text-danger hover:underline disabled:opacity-40"
                       disabled={busy}
-                      onClick={() => void toggleAktifSupplier(terpilih)}
+                      onClick={() => setKonfirmasi({ jenis: "supplier", supplier: terpilih })}
                     >
                       Nonaktifkan
                     </button>
@@ -516,7 +523,7 @@ export default function BarangMasukClient({
                         type="button"
                         className="font-semibold text-accent-dark hover:underline disabled:opacity-40"
                         disabled={busy}
-                        onClick={() => void toggleAktifSupplier(x)}
+                        onClick={() => setKonfirmasi({ jenis: "supplier", supplier: x })}
                       >
                         Aktifkan
                       </button>
@@ -1031,6 +1038,68 @@ export default function BarangMasukClient({
             document.body,
           );
         })()}
+
+      <KonfirmasiDialog
+        terbuka={konfirmasi?.jenis === "simpan"}
+        judul="Simpan pengiriman ini?"
+        keterangan="Stok bertambah dan harga beli produk menjadi rata-rata tertimbang."
+        baris={[
+          {
+            label: "Supplier",
+            nilai: suppliers.find((x) => x.id === supplierId)?.name ?? "-",
+          },
+          { label: "Tanggal", nilai: formatTanggal(tanggal) },
+          {
+            label: "Jenis barang",
+            nilai: `${formatAngka(baris.filter((b) => b.product).length)} jenis`,
+          },
+          { label: "Total unit", nilai: `${formatAngka(totalQty)} unit` },
+          {
+            label: "Total belanja",
+            nilai: formatRupiah(totalBelanja),
+            tebal: true,
+          },
+        ]}
+        labelKonfirmasi="Ya, simpan pengiriman"
+        labelProses="Menyimpan…"
+        sibuk={busy && aksi === "simpan"}
+        onBatal={() => setKonfirmasi(null)}
+        onKonfirmasi={() => void simpan()}
+      />
+
+      <KonfirmasiDialog
+        terbuka={konfirmasi?.jenis === "supplier"}
+        judul={
+          konfirmasi?.jenis === "supplier" && konfirmasi.supplier.is_active
+            ? "Nonaktifkan supplier?"
+            : "Aktifkan supplier?"
+        }
+        keterangan={
+          konfirmasi?.jenis === "supplier" && konfirmasi.supplier.is_active
+            ? "Supplier tidak bisa dipilih untuk pengiriman baru sampai diaktifkan lagi. Riwayat pengirimannya tetap ada."
+            : "Supplier bisa dipilih lagi untuk pengiriman baru."
+        }
+        baris={
+          konfirmasi?.jenis === "supplier"
+            ? [{ label: "Supplier", nilai: konfirmasi.supplier.name, tebal: true }]
+            : []
+        }
+        labelKonfirmasi={
+          konfirmasi?.jenis === "supplier" && konfirmasi.supplier.is_active
+            ? "Ya, nonaktifkan"
+            : "Ya, aktifkan"
+        }
+        labelProses="Memproses…"
+        bahaya={
+          konfirmasi?.jenis === "supplier" && konfirmasi.supplier.is_active
+        }
+        sibuk={busy && aksi === "supplier"}
+        onBatal={() => setKonfirmasi(null)}
+        onKonfirmasi={() => {
+          if (konfirmasi?.jenis === "supplier")
+            void toggleAktifSupplier(konfirmasi.supplier);
+        }}
+      />
     </div>
   );
 }

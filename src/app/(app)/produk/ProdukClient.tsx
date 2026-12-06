@@ -9,6 +9,7 @@ import {
   StatusBadge,
   SuccessBanner,
 } from "@/components/AdminUi";
+import KonfirmasiDialog from "@/components/KonfirmasiDialog";
 import Spinner from "@/components/Spinner";
 import {
   buatWorkbook,
@@ -88,6 +89,12 @@ export default function ProdukClient({
   const [busy, setBusy] = useState(false);
   const [aksi, setAksi] = useState<string | null>(null);
   const [laporanImpor, setLaporanImpor] = useState<LaporanImpor | null>(null);
+  const [konfirmasi, setKonfirmasi] = useState<
+    | { jenis: "toggle"; produk: Product }
+    | { jenis: "kategori"; kategori: Category }
+    | { jenis: "impor"; file: File }
+    | null
+  >(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
   // Form tambah/edit
@@ -243,11 +250,11 @@ export default function ProdukClient({
       .update({ is_active: !p.is_active })
       .eq("id", p.id));
     } catch (err) {
-      setBusy(false); setAksi(null);
+      setBusy(false); setAksi(null); setKonfirmasi(null);
       setError(pesanError(err));
       return;
     }
-    setBusy(false); setAksi(null);
+    setBusy(false); setAksi(null); setKonfirmasi(null);
     if (err) {
       setError(err.message);
       return;
@@ -313,7 +320,7 @@ export default function ProdukClient({
     }
   }
 
-  async function hapusKategori(k: Category) {
+  function mintaHapusKategori(k: Category) {
     const jumlah = jumlahPerKategori.get(k.id) ?? 0;
     if (jumlah > 0) {
       setError(
@@ -321,7 +328,11 @@ export default function ProdukClient({
       );
       return;
     }
-    if (!window.confirm(`Hapus kategori "${k.name}"?`)) return;
+    setError(null);
+    setKonfirmasi({ jenis: "kategori", kategori: k });
+  }
+
+  async function hapusKategori(k: Category) {
     setAksi("kategori");
     setBusy(true);
     setError(null);
@@ -340,6 +351,7 @@ export default function ProdukClient({
     } finally {
       setBusy(false);
       setAksi(null);
+      setKonfirmasi(null);
     }
   }
 
@@ -596,7 +608,7 @@ export default function ProdukClient({
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
-      setBusy(false); setAksi(null);
+      setBusy(false); setAksi(null); setKonfirmasi(null);
       if (fileRef.current) fileRef.current.value = "";
     }
   }
@@ -630,7 +642,7 @@ export default function ProdukClient({
           className="hidden"
           onChange={(e) => {
             const file = e.target.files?.[0];
-            if (file) void impor(file);
+            if (file) setKonfirmasi({ jenis: "impor", file });
           }}
         />
         <button
@@ -932,7 +944,7 @@ export default function ProdukClient({
                           <button
                             type="button"
                             className="btn btn-kecil text-danger"
-                            onClick={() => void hapusKategori(k)}
+                            onClick={() => mintaHapusKategori(k)}
                             disabled={busy}
                           >
                             Hapus
@@ -1041,7 +1053,7 @@ export default function ProdukClient({
                   <button
                     type="button"
                     className={`btn btn-kecil ${p.is_active ? "text-danger" : ""}`}
-                    onClick={() => void toggleAktif(p)}
+                    onClick={() => setKonfirmasi({ jenis: "toggle", produk: p })}
                     disabled={busy}
                   >
                     {p.is_active ? "Nonaktifkan" : "Aktifkan"}
@@ -1059,6 +1071,88 @@ export default function ProdukClient({
           </tbody>
         </table>
       </div>
+
+      <KonfirmasiDialog
+        terbuka={konfirmasi?.jenis === "toggle"}
+        judul={
+          konfirmasi?.jenis === "toggle" && konfirmasi.produk.is_active
+            ? "Nonaktifkan produk?"
+            : "Aktifkan produk?"
+        }
+        keterangan={
+          konfirmasi?.jenis === "toggle" && konfirmasi.produk.is_active
+            ? "Produk tidak muncul di pencarian kasir sampai diaktifkan lagi. Stok dan riwayatnya tetap ada."
+            : "Produk muncul lagi di pencarian kasir."
+        }
+        baris={
+          konfirmasi?.jenis === "toggle"
+            ? [
+                { label: "Produk", nilai: konfirmasi.produk.name },
+                {
+                  label: "Stok baik",
+                  nilai: formatAngka(konfirmasi.produk.stock_good),
+                  tebal: true,
+                },
+              ]
+            : []
+        }
+        labelKonfirmasi={
+          konfirmasi?.jenis === "toggle" && konfirmasi.produk.is_active
+            ? "Ya, nonaktifkan"
+            : "Ya, aktifkan"
+        }
+        labelProses="Memproses…"
+        bahaya={
+          konfirmasi?.jenis === "toggle" && konfirmasi.produk.is_active
+        }
+        sibuk={busy}
+        onBatal={() => setKonfirmasi(null)}
+        onKonfirmasi={() => {
+          if (konfirmasi?.jenis === "toggle")
+            void toggleAktif(konfirmasi.produk);
+        }}
+      />
+
+      <KonfirmasiDialog
+        terbuka={konfirmasi?.jenis === "kategori"}
+        judul="Hapus kategori?"
+        keterangan="Kategori dibuang permanen. Produk di dalamnya tidak ikut terhapus."
+        baris={
+          konfirmasi?.jenis === "kategori"
+            ? [{ label: "Kategori", nilai: konfirmasi.kategori.name, tebal: true }]
+            : []
+        }
+        labelKonfirmasi="Ya, hapus kategori"
+        labelProses="Menghapus…"
+        bahaya
+        sibuk={busy && aksi === "kategori"}
+        onBatal={() => setKonfirmasi(null)}
+        onKonfirmasi={() => {
+          if (konfirmasi?.jenis === "kategori")
+            void hapusKategori(konfirmasi.kategori);
+        }}
+      />
+
+      <KonfirmasiDialog
+        terbuka={konfirmasi?.jenis === "impor"}
+        judul="Impor Excel ini?"
+        keterangan="Produk yang namanya cocok diperbarui harga dan stoknya mengikuti file. Produk baru ditambahkan."
+        baris={
+          konfirmasi?.jenis === "impor"
+            ? [{ label: "File", nilai: konfirmasi.file.name, tebal: true }]
+            : []
+        }
+        labelKonfirmasi="Ya, impor sekarang"
+        labelProses="Mengimpor…"
+        sibuk={busy && aksi === "impor"}
+        onBatal={() => {
+          setKonfirmasi(null);
+          if (fileRef.current) fileRef.current.value = "";
+        }}
+        onKonfirmasi={() => {
+          if (konfirmasi?.jenis === "impor") void impor(konfirmasi.file);
+        }}
+      />
     </div>
   );
 }

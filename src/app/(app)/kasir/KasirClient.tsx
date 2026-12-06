@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import CustomerBadge from "@/components/CustomerBadge";
 import KeranjangKosong from "@/components/KeranjangKosong";
+import KonfirmasiDialog from "@/components/KonfirmasiDialog";
 import PrintModeToggle, { usePrintMode } from "@/components/PrintModeToggle";
 import Spinner from "@/components/Spinner";
 import Receipt, { type ReceiptData } from "@/components/Receipt";
@@ -162,7 +163,9 @@ export default function KasirClient({
   const [pendingList, setPendingList] = useState<Transaction[]>([]);
   const [pendingLoading, setPendingLoading] = useState(false);
   const [pendingError, setPendingError] = useState<string | null>(null);
-  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [konfirmasiHapusPending, setKonfirmasiHapusPending] =
+    useState<Transaction | null>(null);
+  const [konfirmasiBayar, setKonfirmasiBayar] = useState(false);
   const [pendingBusyId, setPendingBusyId] = useState<string | null>(null);
   const [savingPending, setSavingPending] = useState(false);
 
@@ -436,7 +439,8 @@ export default function KasirClient({
 
   function closeModal() {
     setModal("none");
-    setConfirmDeleteId(null);
+    setKonfirmasiBayar(false);
+    setKonfirmasiHapusPending(null);
     focusSearchSoon();
   }
 
@@ -544,7 +548,7 @@ export default function KasirClient({
       });
       void segarkan();
     }
-    setConfirmDeleteId(null);
+    setKonfirmasiHapusPending(null);
     setModal("pending");
     await loadPendingList();
   }
@@ -644,8 +648,25 @@ export default function KasirClient({
       setPendingError(`Gagal menghapus pending: ${pesanError(err)}`);
     } finally {
       setPendingBusyId(null);
-      setConfirmDeleteId(null);
+      setKonfirmasiHapusPending(null);
     }
+  }
+
+  // Bayar tidak langsung checkout: card konfirmasi dulu menyebut
+  // pelanggan, item, total, metode, dan kembalian. Batal kembali ke
+  // modal pembayaran dengan isian utuh.
+  function mintaKonfirmasiBayar() {
+    if (payingRef.current) return;
+    if (items.length === 0 || validationError) {
+      setPayError(validationError ?? "Keranjang kosong.");
+      return;
+    }
+    if (!isPaidEnough(paid, total)) {
+      setPayError(`Uang diterima kurang ${formatRupiah(total - paid)}.`);
+      return;
+    }
+    setPayError(null);
+    setKonfirmasiBayar(true);
   }
 
   async function doCheckout() {
@@ -679,6 +700,7 @@ export default function KasirClient({
       // Keranjang tidak hilang, modal tetap terbuka. Catatan: bila jaringan
       // putus tepat sesudah server menyimpan, cek Riwayat sebelum bayar ulang
       // agar tidak terjadi transaksi ganda.
+      setKonfirmasiBayar(false);
       setPayError(
         `${pesanError(err)} Bila ragu apakah transaksi sudah tersimpan, cek menu Riwayat dulu sebelum membayar ulang.`,
       );
@@ -688,6 +710,7 @@ export default function KasirClient({
       setPaying(false);
     }
     if (!data) {
+      setKonfirmasiBayar(false);
       setPayError(
         "Server tidak mengembalikan hasil transaksi. Cek menu Riwayat sebelum membayar ulang.",
       );
@@ -713,6 +736,7 @@ export default function KasirClient({
       change: result.change_amount,
     };
     setReceipt(receiptData);
+    setKonfirmasiBayar(false);
     setModal("none");
     // Stok tampilan cache langsung dikurangi supaya pencarian berikutnya
     // tidak menampilkan stok lama; penyegaran server menyusul di latar.
@@ -768,6 +792,7 @@ export default function KasirClient({
   const handleModalKey = (e: KeyboardEvent) => {
     if (modal === "none") return;
     const target = e.target as HTMLElement | null;
+    if (konfirmasiBayar || konfirmasiHapusPending) return;
     if (e.key === "Escape") {
       e.preventDefault();
       if (!payingRef.current) closeModal();
@@ -775,7 +800,7 @@ export default function KasirClient({
       // Enter pada tombol biarkan perilaku bawaan (pilih metode/nominal/bayar).
       if (target?.tagName !== "BUTTON") {
         e.preventDefault();
-        void doCheckout();
+        mintaKonfirmasiBayar();
       }
     }
   };
@@ -1890,7 +1915,7 @@ export default function KasirClient({
                   fontSize: "1.05rem",
                 }}
                 disabled={paying || !isPaidEnough(paid, total)}
-                onClick={() => void doCheckout()}
+                onClick={mintaKonfirmasiBayar}
               >
                 {paying ? (
                   <>
@@ -2045,29 +2070,7 @@ export default function KasirClient({
                             {formatRupiah(tx.total)}
                           </td>
                           <td>
-                            {confirmDeleteId === tx.id ? (
-                              <span className="flex items-center justify-end gap-2 whitespace-nowrap">
-                                <span className="text-sm font-semibold text-danger">
-                                  Yakin hapus?
-                                </span>
-                                <button
-                                  type="button"
-                                  className="btn btn-danger"
-                                  disabled={busy}
-                                  onClick={() => void deletePending(tx)}
-                                >
-                                  Ya, hapus
-                                </button>
-                                <button
-                                  type="button"
-                                  className="btn"
-                                  disabled={busy}
-                                  onClick={() => setConfirmDeleteId(null)}
-                                >
-                                  Batal
-                                </button>
-                              </span>
-                            ) : (
+                            {
                               <span className="flex justify-end gap-2">
                                 <button
                                   type="button"
@@ -2087,12 +2090,12 @@ export default function KasirClient({
                                   type="button"
                                   className="btn"
                                   disabled={busy}
-                                  onClick={() => setConfirmDeleteId(tx.id)}
+                                  onClick={() => setKonfirmasiHapusPending(tx)}
                                 >
                                   Hapus
                                 </button>
                               </span>
-                            )}
+                            }
                           </td>
                         </tr>
                       );
@@ -2104,6 +2107,78 @@ export default function KasirClient({
           </div>
         </div>
       )}
+
+      <KonfirmasiDialog
+        terbuka={konfirmasiBayar}
+        judul="Selesaikan transaksi?"
+        keterangan="Periksa sekali lagi. Sesudah diselesaikan, stok berkurang dan struk tercetak."
+        baris={[
+          {
+            label: "Pelanggan",
+            nilai: isReseller ? `${customer.name} (Reseller)` : customer.name,
+          },
+          { label: "Jumlah barang", nilai: `${formatAngka(totQty)} item` },
+          {
+            label: "Metode bayar",
+            nilai:
+              METHOD_LABELS.find((m) => m.value === method)?.label ?? method,
+          },
+          ...(method === "tunai"
+            ? [
+                { label: "Uang diterima", nilai: formatRupiah(paid) },
+                { label: "Kembalian", nilai: formatRupiah(change) },
+              ]
+            : []),
+          { label: "Total bayar", nilai: formatRupiah(total), tebal: true },
+        ]}
+        labelKonfirmasi="Ya, selesaikan"
+        labelProses="Memproses…"
+        sibuk={paying}
+        onBatal={() => {
+          setKonfirmasiBayar(false);
+          setTimeout(() => bayarRef.current?.focus(), 0);
+        }}
+        onKonfirmasi={() => void doCheckout()}
+      />
+
+      <KonfirmasiDialog
+        terbuka={konfirmasiHapusPending !== null}
+        judul="Hapus transaksi pending?"
+        keterangan="Nota pending ini dibuang dan tidak bisa dilanjutkan lagi."
+        baris={
+          konfirmasiHapusPending
+            ? [
+                {
+                  label: "Pelanggan",
+                  nilai: konfirmasiHapusPending.customers?.name ?? "UMUM",
+                },
+                {
+                  label: "Jumlah barang",
+                  nilai: `${formatAngka(
+                    (konfirmasiHapusPending.transaction_items ?? []).reduce(
+                      (sum, item) => sum + item.qty,
+                      0,
+                    ),
+                  )} item`,
+                },
+                {
+                  label: "Total",
+                  nilai: formatRupiah(konfirmasiHapusPending.total),
+                  tebal: true,
+                },
+              ]
+            : []
+        }
+        labelKonfirmasi="Ya, hapus pending"
+        labelProses="Menghapus…"
+        bahaya
+        sibuk={pendingBusyId !== null}
+        onBatal={() => setKonfirmasiHapusPending(null)}
+        onKonfirmasi={() => {
+          if (konfirmasiHapusPending)
+            void deletePending(konfirmasiHapusPending);
+        }}
+      />
 
       {receipt && <Receipt settings={settings} data={receipt} />}
     </div>

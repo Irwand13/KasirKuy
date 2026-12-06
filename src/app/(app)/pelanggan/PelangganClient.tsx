@@ -11,6 +11,7 @@ import { formatAngka } from "@/lib/format";
 import { pesanError } from "@/lib/errors";
 import { createClient } from "@/lib/supabase/client";
 import CustomerBadge from "@/components/CustomerBadge";
+import KonfirmasiDialog from "@/components/KonfirmasiDialog";
 import Spinner from "@/components/Spinner";
 import type { Customer, CustomerType } from "@/lib/types";
 
@@ -29,6 +30,9 @@ export default function PelangganClient({
   const [error, setError] = useState<string | null>(initialError);
   const [info, setInfo] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [konfirmasiHapus, setKonfirmasiHapus] = useState<Customer | null>(
+    null,
+  );
 
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<Customer | null>(null);
@@ -118,7 +122,6 @@ export default function PelangganClient({
   }
 
   async function hapus(c: Customer) {
-    if (!window.confirm(`Hapus pelanggan "${c.name}"?`)) return;
     setBusy(true);
     let err: { message: string } | null = null;
     try {
@@ -131,10 +134,12 @@ export default function PelangganClient({
       .eq("id", c.id));
     } catch (err) {
       setBusy(false);
+      setKonfirmasiHapus(null);
       setError(pesanError(err));
       return;
     }
     setBusy(false);
+    setKonfirmasiHapus(null);
     if (err) {
       setError(err.message);
       return;
@@ -273,7 +278,7 @@ export default function PelangganClient({
                   <button
                     type="button"
                     className="btn btn-kecil text-danger"
-                    onClick={() => void hapus(c)}
+                    onClick={() => setKonfirmasiHapus(c)}
                     disabled={busy}
                   >
                     Hapus
@@ -291,6 +296,32 @@ export default function PelangganClient({
           </tbody>
         </table>
       </div>
+      <KonfirmasiDialog
+        terbuka={konfirmasiHapus !== null}
+        judul="Hapus pelanggan?"
+        keterangan="Data pelanggan dibuang permanen. Riwayat transaksinya tetap ada."
+        baris={
+          konfirmasiHapus
+            ? [
+                { label: "Pelanggan", nilai: konfirmasiHapus.name },
+                {
+                  label: "Tipe",
+                  nilai:
+                    konfirmasiHapus.type === "reseller" ? "Reseller" : "Umum",
+                  tebal: true,
+                },
+              ]
+            : []
+        }
+        labelKonfirmasi="Ya, hapus pelanggan"
+        labelProses="Menghapus…"
+        bahaya
+        sibuk={busy}
+        onBatal={() => setKonfirmasiHapus(null)}
+        onKonfirmasi={() => {
+          if (konfirmasiHapus) void hapus(konfirmasiHapus);
+        }}
+      />
     </div>
   );
 }

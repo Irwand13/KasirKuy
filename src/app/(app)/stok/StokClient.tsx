@@ -7,6 +7,7 @@ import {
   PageHeader,
   SuccessBanner,
 } from "@/components/AdminUi";
+import KonfirmasiDialog from "@/components/KonfirmasiDialog";
 import Spinner from "@/components/Spinner";
 import { formatAngka, formatRupiah, formatTanggalJam } from "@/lib/format";
 import {
@@ -81,7 +82,9 @@ export default function StokClient({
   );
   const [opnameId, setOpnameId] = useState("");
   const [opnameFisik, setOpnameFisik] = useState("");
-  const [opnameKonfirmasi, setOpnameKonfirmasi] = useState(false);
+  const [konfirmasi, setKonfirmasi] = useState<
+    "aksi" | "opname" | "eceran" | null
+  >(null);
   const [qty, setQty] = useState("");
   const [catatan, setCatatan] = useState("");
   const [eceranId, setEceranId] = useState("");
@@ -179,9 +182,9 @@ export default function StokClient({
     setInfo(null);
   }
 
-  async function simpanAksi(e: React.FormEvent) {
+  function mintaKonfirmasiAksi(e: React.FormEvent) {
     e.preventDefault();
-    if (!aksi) return;
+    if (!aksi || busy) return;
     const jumlah = parseQtyBertanda(qty);
     if (aksi.type === "correction" && jumlah === 0) {
       setError("Qty koreksi tidak boleh 0. Isi positif untuk menambah, negatif untuk mengurangi.");
@@ -191,6 +194,13 @@ export default function StokClient({
       setError("Qty harus lebih dari 0.");
       return;
     }
+    setError(null);
+    setKonfirmasi("aksi");
+  }
+
+  async function simpanAksi() {
+    if (!aksi) return;
+    const jumlah = parseQtyBertanda(qty);
     setBusy(true);
     let err: { message: string } | null = null;
     try {
@@ -205,10 +215,12 @@ export default function StokClient({
     }));
     } catch (err) {
       setBusy(false);
+      setKonfirmasi(null);
       setError(pesanError(err));
       return;
     }
     setBusy(false);
+    setKonfirmasi(null);
     if (err) {
       setError(err.message);
       return;
@@ -220,8 +232,9 @@ export default function StokClient({
     await muatUlang();
   }
 
-  async function simpanOpname(e: React.FormEvent) {
+  function mintaKonfirmasiOpname(e: React.FormEvent) {
     e.preventDefault();
+    if (busy) return;
     if (!opnameProduk || opnameFisikAngka === null || opnameSelisih === null) {
       setError("Pilih produk dan isi stok fisik hasil hitung dulu.");
       return;
@@ -233,10 +246,13 @@ export default function StokClient({
       );
       return;
     }
-    if (perluKonfirmasiOpname(opnameSelisih) && !opnameKonfirmasi) {
-      setOpnameKonfirmasi(true);
+    setError(null);
+    setKonfirmasi("opname");
+  }
+
+  async function simpanOpname() {
+    if (!opnameProduk || opnameFisikAngka === null || opnameSelisih === null)
       return;
-    }
     setBusy(true);
     let err: { message: string } | null = null;
     try {
@@ -251,10 +267,12 @@ export default function StokClient({
     }));
     } catch (err) {
       setBusy(false);
+      setKonfirmasi(null);
       setError(pesanError(err));
       return;
     }
     setBusy(false);
+    setKonfirmasi(null);
     if (err) {
       setError(err.message);
       return;
@@ -264,12 +282,12 @@ export default function StokClient({
     );
     setOpnameId("");
     setOpnameFisik("");
-    setOpnameKonfirmasi(false);
     await muatUlang();
   }
 
-  async function simpanEceran(e: React.FormEvent) {
+  function mintaKonfirmasiEceran(e: React.FormEvent) {
     e.preventDefault();
+    if (busy) return;
     if (!eceranBesar || !eceranKecil) {
       setError("Pilih produk kemasan yang terhubung ke produk eceran dulu.");
       return;
@@ -284,6 +302,12 @@ export default function StokClient({
       );
       return;
     }
+    setError(null);
+    setKonfirmasi("eceran");
+  }
+
+  async function simpanEceran() {
+    if (!eceranBesar || !eceranKecil) return;
     setBusy(true);
     setError(null);
     setInfo(null);
@@ -296,10 +320,12 @@ export default function StokClient({
       if (err) throw err;
     } catch (err) {
       setBusy(false);
+      setKonfirmasi(null);
       setError(pesanError(err));
       return;
     }
     setBusy(false);
+    setKonfirmasi(null);
     setInfo(
       `Buka eceran tercatat: ${formatAngka(eceranQtyAngka)} ${eceranBesar.name} menjadi ${formatAngka(eceranHasil)} ${eceranKecil.name}.`,
     );
@@ -378,7 +404,7 @@ export default function StokClient({
           )}
         </section>
 
-        <form onSubmit={simpanOpname} className="sheet px-4 py-4">
+        <form onSubmit={mintaKonfirmasiOpname} className="sheet px-4 py-4">
           <div className="section-head"><h2>Stok Opname</h2></div>
           <p className="mb-3 text-sm text-ink-soft">
             Hitung stok fisik di gudang, isi hasilnya, selisihnya dicatat
@@ -389,10 +415,7 @@ export default function StokClient({
               <select
                 className="input"
                 value={opnameId}
-                onChange={(e) => {
-                  setOpnameId(e.target.value);
-                  setOpnameKonfirmasi(false);
-                }}
+                onChange={(e) => setOpnameId(e.target.value)}
                 required
               >
                 <option value="">Pilih produk...</option>
@@ -409,10 +432,9 @@ export default function StokClient({
                 inputMode="numeric"
                 placeholder="0"
                 value={opnameFisik}
-                onChange={(e) => {
-                  setOpnameFisik(e.target.value.replace(/[^\d]/g, ""));
-                  setOpnameKonfirmasi(false);
-                }}
+                onChange={(e) =>
+                  setOpnameFisik(e.target.value.replace(/[^\d]/g, ""))
+                }
                 required
               />
             </Field>
@@ -430,32 +452,15 @@ export default function StokClient({
               {opnameSelisih === 0 && " (cocok, tidak ada koreksi)"}
             </p>
           )}
-          {opnameKonfirmasi && opnameSelisih !== null && (
-            <p className="mt-3 rounded-md border border-amber-warn/50 bg-amber-50 px-3 py-2 text-sm font-semibold text-amber-warn">
-              Selisihnya besar ({opnameSelisih > 0 ? "+" : ""}
-              {formatAngka(opnameSelisih)}). Pastikan hitungan fisik sudah
-              benar, lalu klik tombol konfirmasi di bawah untuk menyimpan.
-            </p>
-          )}
           <div className="mt-4 flex gap-2">
             <button type="submit" className="btn btn-primary" disabled={busy}>
-              {busy ? <><Spinner /> Menyimpan…</> : opnameKonfirmasi ? "Ya, Simpan Koreksi Opname" : "Simpan Opname"}
+              {busy ? <><Spinner /> Menyimpan…</> : "Simpan Opname"}
             </button>
-            {opnameKonfirmasi && (
-              <button
-                type="button"
-                className="btn"
-                disabled={busy}
-                onClick={() => setOpnameKonfirmasi(false)}
-              >
-                Periksa Lagi
-              </button>
-            )}
           </div>
         </form>
       </div>
 
-      <form onSubmit={simpanEceran} className="sheet mb-4 px-4 py-4">
+      <form onSubmit={mintaKonfirmasiEceran} className="sheet mb-4 px-4 py-4">
         <div className="section-head"><h2>Buka Eceran</h2></div>
         <p className="mb-3 text-sm text-ink-soft">
           Buka kemasan besar menjadi eceran, mis. 1 dus Indomie menjadi 40
@@ -545,7 +550,7 @@ export default function StokClient({
       </form>
 
       {aksi && (
-        <form onSubmit={simpanAksi} className="sheet mb-4 px-4 py-4">
+        <form onSubmit={mintaKonfirmasiAksi} className="sheet mb-4 px-4 py-4">
           <h2 className="mb-1 text-sm font-bold">
             {LABEL_AKSI[aksi.type]}: {aksi.product.name}
           </h2>
@@ -735,6 +740,115 @@ export default function StokClient({
           </tbody>
         </table>
       </div>
+
+      <KonfirmasiDialog
+        terbuka={konfirmasi === "aksi" && aksi !== null}
+        judul={aksi ? `${LABEL_AKSI[aksi.type]}?` : ""}
+        keterangan="Perubahan stok langsung tercatat di mutasi."
+        baris={
+          aksi
+            ? [
+                { label: "Produk", nilai: aksi.product.name },
+                {
+                  label: "Qty",
+                  nilai: `${parseQtyBertanda(qty) > 0 ? "+" : ""}${formatAngka(parseQtyBertanda(qty))}`,
+                },
+                {
+                  label: "Stok baik",
+                  nilai: `${formatAngka(aksi.product.stock_good)} menjadi ${formatAngka(
+                    aksi.type === "to_bad"
+                      ? aksi.product.stock_good - parseQtyBertanda(qty)
+                      : aksi.product.stock_good + parseQtyBertanda(qty),
+                  )}`,
+                  tebal: true,
+                },
+                ...(aksi.type === "to_bad"
+                  ? [
+                      {
+                        label: "Stok rusak",
+                        nilai: `${formatAngka(aksi.product.stock_bad)} menjadi ${formatAngka(aksi.product.stock_bad + parseQtyBertanda(qty))}`,
+                      },
+                    ]
+                  : []),
+                ...(catatan.trim()
+                  ? [{ label: "Catatan", nilai: catatan.trim() }]
+                  : []),
+              ]
+            : []
+        }
+        labelKonfirmasi={aksi ? `Ya, ${LABEL_AKSI[aksi.type].toLowerCase()}` : ""}
+        labelProses="Menyimpan…"
+        sibuk={busy}
+        onBatal={() => setKonfirmasi(null)}
+        onKonfirmasi={() => void simpanAksi()}
+      />
+
+      <KonfirmasiDialog
+        terbuka={konfirmasi === "opname"}
+        judul="Simpan koreksi opname?"
+        keterangan="Stok sistem disesuaikan ke hasil hitung fisik dan selisihnya tercatat sebagai koreksi."
+        baris={
+          opnameProduk && opnameSelisih !== null
+            ? [
+                { label: "Produk", nilai: opnameProduk.name },
+                {
+                  label: "Stok sistem",
+                  nilai: formatAngka(opnameProduk.stock_good),
+                },
+                {
+                  label: "Stok fisik",
+                  nilai: formatAngka(opnameFisikAngka ?? 0),
+                },
+                {
+                  label: "Selisih",
+                  nilai: `${opnameSelisih > 0 ? "+" : ""}${formatAngka(opnameSelisih)}`,
+                  tebal: true,
+                  merah: opnameSelisih < 0,
+                },
+              ]
+            : []
+        }
+        catatan={
+          opnameSelisih !== null && perluKonfirmasiOpname(opnameSelisih)
+            ? "Selisihnya besar. Pastikan hitungan fisik sudah benar sebelum menyimpan."
+            : undefined
+        }
+        labelKonfirmasi="Ya, simpan koreksi"
+        labelProses="Menyimpan…"
+        sibuk={busy}
+        onBatal={() => setKonfirmasi(null)}
+        onKonfirmasi={() => void simpanOpname()}
+      />
+
+      <KonfirmasiDialog
+        terbuka={konfirmasi === "eceran"}
+        judul="Buka eceran ini?"
+        keterangan="Stok kemasan berkurang, stok eceran bertambah, harga beli eceran terhitung dari kemasan."
+        baris={
+          eceranBesar && eceranKecil
+            ? [
+                {
+                  label: eceranBesar.name,
+                  nilai: `${formatAngka(eceranBesar.stock_good)} menjadi ${formatAngka(eceranBesar.stock_good - eceranQtyAngka)}`,
+                },
+                {
+                  label: "Qty dibuka",
+                  nilai: `${formatAngka(eceranQtyAngka)} kemasan`,
+                },
+                {
+                  label: eceranKecil.name,
+                  nilai: `${formatAngka(eceranKecil.stock_good)} menjadi ${formatAngka(eceranKecil.stock_good + eceranHasil)}`,
+                  tebal: true,
+                },
+              ]
+            : []
+        }
+        labelKonfirmasi="Ya, buka eceran"
+        labelProses="Memproses…"
+        sibuk={busy}
+        onBatal={() => setKonfirmasi(null)}
+        onKonfirmasi={() => void simpanEceran()}
+      />
     </div>
   );
 }

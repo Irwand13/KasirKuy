@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ErrorBanner, PageHeader, SuccessBanner } from "@/components/AdminUi";
 import CustomerBadge from "@/components/CustomerBadge";
+import KonfirmasiDialog from "@/components/KonfirmasiDialog";
 import Spinner from "@/components/Spinner";
 import PrintModeToggle, { usePrintMode } from "@/components/PrintModeToggle";
 import Receipt, { type ReceiptData } from "@/components/Receipt";
@@ -81,6 +82,9 @@ export default function RiwayatClient({
   const [error, setError] = useState<string | null>(initialError);
   const [info, setInfo] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [konfirmasiVoid, setKonfirmasiVoid] = useState<Transaction | null>(
+    null,
+  );
   const printer = usePrintMode();
   const [printError, setPrintError] = useState<string | null>(null);
 
@@ -186,13 +190,6 @@ export default function RiwayatClient({
   }, [search, dari, sampai, muat]);
 
   async function voidTransaksi(tx: Transaction) {
-    if (
-      !window.confirm(
-        `Void transaksi ${tx.invoice_no ?? ""} senilai ${formatRupiah(tx.total)}? Stok akan dikembalikan.`,
-      )
-    ) {
-      return;
-    }
     setBusy(true);
     let err: { message: string } | null = null;
     try {
@@ -204,10 +201,12 @@ export default function RiwayatClient({
     }));
     } catch (err) {
       setBusy(false);
+      setKonfirmasiVoid(null);
       setError(pesanError(err));
       return;
     }
     setBusy(false);
+    setKonfirmasiVoid(null);
     if (err) {
       setError(err.message);
       return;
@@ -544,7 +543,7 @@ export default function RiwayatClient({
                 <button
                   type="button"
                   className="btn btn-danger"
-                  onClick={() => void voidTransaksi(selected)}
+                  onClick={() => setKonfirmasiVoid(selected)}
                   disabled={busy}
                 >
                   {busy ? (
@@ -560,6 +559,48 @@ export default function RiwayatClient({
           </div>
         </div>
       )}
+
+      <KonfirmasiDialog
+        terbuka={konfirmasiVoid !== null}
+        judul="Void transaksi ini?"
+        keterangan="Transaksi dibatalkan dan stok barangnya dikembalikan ke gudang."
+        baris={
+          konfirmasiVoid
+            ? [
+                {
+                  label: "Invoice",
+                  nilai: konfirmasiVoid.invoice_no ?? "-",
+                },
+                {
+                  label: "Pelanggan",
+                  nilai: konfirmasiVoid.customers?.name ?? "Umum",
+                },
+                {
+                  label: "Jumlah barang",
+                  nilai: `${formatAngka(
+                    (konfirmasiVoid.transaction_items ?? []).reduce(
+                      (sum, item) => sum + item.qty,
+                      0,
+                    ),
+                  )} item`,
+                },
+                {
+                  label: "Total",
+                  nilai: formatRupiah(konfirmasiVoid.total),
+                  tebal: true,
+                },
+              ]
+            : []
+        }
+        labelKonfirmasi="Ya, void transaksi"
+        labelProses="Memproses…"
+        bahaya
+        sibuk={busy}
+        onBatal={() => setKonfirmasiVoid(null)}
+        onKonfirmasi={() => {
+          if (konfirmasiVoid) void voidTransaksi(konfirmasiVoid);
+        }}
+      />
 
       {printJob && (
         <Receipt settings={settings} data={keReceiptData(printJob.tx)} />
