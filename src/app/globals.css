@@ -382,3 +382,39 @@ a:focus-visible {
     display: none !important;
   }
 }
+
+/* Empty state keranjang kosong: goyang halus seperti keranjang
+   didorong pelan, roda ikut berputar sedikit. */
+.keranjang-kosong-anim {
+  animation: keranjang-goyang 3.2s ease-in-out infinite;
+  transform-origin: 50% 88%;
+}
+@keyframes keranjang-goyang {
+  0%,
+  100% {
+    transform: translateX(-3px) rotate(-0.8deg);
+  }
+  50% {
+    transform: translateX(3px) rotate(0.8deg);
+  }
+}
+.keranjang-roda {
+  animation: keranjang-roda-putar 3.2s ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+@keyframes keranjang-roda-putar {
+  0%,
+  100% {
+    transform: rotate(-24deg);
+  }
+  50% {
+    transform: rotate(24deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .keranjang-kosong-anim,
+  .keranjang-roda {
+    animation: none;
+  }
+}

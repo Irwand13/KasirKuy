@@ -1,4 +1,6 @@
 import { requireOwner } from "@/lib/auth";
+import { hariIniWib } from "@/lib/format";
+import { hariBerikutnya } from "@/lib/tanggal";
 import { createClient } from "@/lib/supabase/server";
 import type { Product, StockMovement, StockReceipt, Supplier } from "@/lib/types";
 import BarangMasukClient from "./BarangMasukClient";
@@ -19,9 +21,11 @@ export default async function BarangMasukPage() {
       .order("name")
       .limit(2000),
     supabase.from("suppliers").select("*").order("name").limit(500),
+    // Riwayat pengiriman langsung per hari ini (WIB).
     supabase
       .from("stock_receipts")
       .select(SELECT_RECEIPTS)
+      .eq("receipt_date", hariIniWib())
       .order("receipt_date", { ascending: false })
       .order("created_at", { ascending: false })
       .limit(100),
@@ -30,6 +34,8 @@ export default async function BarangMasukPage() {
       .select(SELECT_LEGACY)
       .eq("type", "in")
       .is("receipt_id", null)
+      .gte("created_at", `${hariIniWib()}T00:00:00+07:00`)
+      .lt("created_at", `${hariBerikutnya(hariIniWib())}T00:00:00+07:00`)
       .order("created_at", { ascending: false })
       .limit(100),
   ]);

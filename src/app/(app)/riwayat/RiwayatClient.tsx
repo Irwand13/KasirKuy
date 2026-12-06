@@ -6,7 +6,13 @@ import CustomerBadge from "@/components/CustomerBadge";
 import Spinner from "@/components/Spinner";
 import PrintModeToggle, { usePrintMode } from "@/components/PrintModeToggle";
 import Receipt, { type ReceiptData } from "@/components/Receipt";
-import { formatAngka, formatRupiah, formatTanggalJam } from "@/lib/format";
+import {
+  formatAngka,
+  formatRupiah,
+  formatTanggalJam,
+  hariIniWib,
+} from "@/lib/format";
+import { hariBerikutnya } from "@/lib/tanggal";
 import { pesanError } from "@/lib/errors";
 import { createClient } from "@/lib/supabase/client";
 import type {
@@ -62,8 +68,9 @@ export default function RiwayatClient({
   const [total, setTotal] = useState(initialTotal);
   const [halaman, setHalaman] = useState(0);
   const [search, setSearch] = useState("");
-  const [dari, setDari] = useState("");
-  const [sampai, setSampai] = useState("");
+  // Langsung per hari ini; tombol Semua membuka seluruh riwayat.
+  const [dari, setDari] = useState(hariIniWib());
+  const [sampai, setSampai] = useState(hariIniWib());
   const [memuat, setMemuat] = useState(false);
   const filterTerakhir = useRef<string | null>(null);
   const [selected, setSelected] = useState<Transaction | null>(null);
@@ -122,7 +129,10 @@ export default function RiwayatClient({
           .in("status", ["completed", "void"]);
         if (tglDari) query = query.gte("created_at", `${tglDari}T00:00:00+07:00`);
         if (tglSampai)
-          query = query.lt("created_at", `${tglSampai}T23:59:59+07:00`);
+          query = query.lt(
+            "created_at",
+            `${hariBerikutnya(tglSampai)}T00:00:00+07:00`,
+          );
         const kata = q.trim();
         if (kata) {
           const { data: cust } = await supabase
@@ -250,14 +260,38 @@ export default function RiwayatClient({
             onChange={(e) => setSampai(e.target.value)}
           />
         </label>
-        {(search || dari || sampai) && (
+        <button
+          type="button"
+          className="btn"
+          onClick={() => {
+            const hariIni = hariIniWib();
+            setDari(hariIni);
+            setSampai(hariIni);
+          }}
+        >
+          Hari Ini
+        </button>
+        <button
+          type="button"
+          className="btn"
+          onClick={() => {
+            setDari("");
+            setSampai("");
+          }}
+        >
+          Semua
+        </button>
+        {(search ||
+          dari !== hariIniWib() ||
+          sampai !== hariIniWib()) && (
           <button
             type="button"
             className="btn"
             onClick={() => {
+              const hariIni = hariIniWib();
               setSearch("");
-              setDari("");
-              setSampai("");
+              setDari(hariIni);
+              setSampai(hariIni);
             }}
           >
             Reset filter

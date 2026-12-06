@@ -1,11 +1,11 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import {
   ErrorBanner,
   Field,
   PageHeader,
-  StatusBadge,
   SuccessBanner,
 } from "@/components/AdminUi";
 import Spinner from "@/components/Spinner";
@@ -31,7 +31,6 @@ interface Baris {
   key: number;
   product: Product | null;
   cari: string;
-  dropdownOpen: boolean;
   qty: string;
   hargaBeli: number;
 }
@@ -42,7 +41,6 @@ function barisKosong(): Baris {
     key: ++barisKey,
     product: null,
     cari: "",
-    dropdownOpen: false,
     qty: "",
     hargaBeli: 0,
   };
@@ -83,9 +81,41 @@ export default function BarangMasukClient({
   const [catatanSupplier, setCatatanSupplier] = useState("");
   const [editingSupplier, setEditingSupplier] = useState<Supplier | null>(null);
 
-  // Filter + detail riwayat
-  const [dari, setDari] = useState("");
-  const [sampai, setSampai] = useState("");
+  // Dropdown hasil pencarian produk dirender lewat portal dengan posisi
+  // fixed: dropdown absolute di dalam tabel terpotong wadah
+  // overflow-x-auto (overflow-y ikut jadi auto), pilihan tidak kelihatan.
+  const [dropdownKey, setDropdownKey] = useState<number | null>(null);
+  const [dropdownRect, setDropdownRect] = useState<DOMRect | null>(null);
+  const inputCariRefs = useRef(new Map<number, HTMLInputElement>());
+
+  function bukaDropdown(key: number) {
+    setDropdownKey(key);
+    const el = inputCariRefs.current.get(key);
+    if (el) setDropdownRect(el.getBoundingClientRect());
+  }
+
+  function tutupDropdown(key: number) {
+    setDropdownKey((prev) => (prev === key ? null : prev));
+  }
+
+  // Ikuti posisi input saat halaman/tabel digeser atau jendela berubah.
+  useEffect(() => {
+    if (dropdownKey === null) return;
+    const perbarui = () => {
+      const el = inputCariRefs.current.get(dropdownKey);
+      if (el) setDropdownRect(el.getBoundingClientRect());
+    };
+    window.addEventListener("scroll", perbarui, true);
+    window.addEventListener("resize", perbarui);
+    return () => {
+      window.removeEventListener("scroll", perbarui, true);
+      window.removeEventListener("resize", perbarui);
+    };
+  }, [dropdownKey]);
+
+  // Filter + detail riwayat: langsung per hari ini.
+  const [dari, setDari] = useState(hariIniWib());
+  const [sampai, setSampai] = useState(hariIniWib());
   const [filterSupplierId, setFilterSupplierId] = useState("");
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const filterRef = useRef(0);
@@ -122,9 +152,9 @@ export default function BarangMasukClient({
     ubahBaris(key, {
       product: p,
       cari: p.name,
-      dropdownOpen: false,
       hargaBeli: p.cost_price ?? 0,
     });
+    tutupDropdown(key);
   }
 
   async function muatProduk() {
@@ -195,8 +225,7 @@ export default function BarangMasukClient({
     else setLegacy((legacyRes.data ?? []) as StockMovement[]);
   }
 
-  async function simpanSupplier(e: React.FormEvent) {
-    e.preventDefault();
+  async function simpanSupplier() {
     const nama = namaSupplier.trim();
     if (!nama) {
       setError("Nama supplier wajib diisi.");
@@ -382,14 +411,15 @@ export default function BarangMasukClient({
   }
 
   async function resetFilter() {
-    setDari("");
-    setSampai("");
+    const hariIni = hariIniWib();
+    setDari(hariIni);
+    setSampai(hariIni);
     setFilterSupplierId("");
     setError(null);
     setAksi("filter");
     setBusy(true);
     try {
-      await muatRiwayat("", "", "");
+      await muatRiwayat(hariIni, hariIni, "");
     } catch (err) {
       setError(pesanError(err));
     } finally {
@@ -449,6 +479,51 @@ export default function BarangMasukClient({
                 Belum ada supplier aktif. Tambahkan lewat tombol Supplier Baru.
               </p>
             )}
+            {supplierId &&
+              (() => {
+                const terpilih = suppliers.find((x) => x.id === supplierId);
+                if (!terpilih) return null;
+                return (
+                  <p className="mt-1 flex gap-3 text-xs">
+                    <button
+                      type="button"
+                      className="font-semibold text-accent-dark hover:underline disabled:opacity-40"
+                      disabled={busy}
+                      onClick={() => bukaEditSupplier(terpilih)}
+                    >
+                      Edit supplier ini
+                    </button>
+                    <button
+                      type="button"
+                      className="font-semibold text-danger hover:underline disabled:opacity-40"
+                      disabled={busy}
+                      onClick={() => void toggleAktifSupplier(terpilih)}
+                    >
+                      Nonaktifkan
+                    </button>
+                  </p>
+                );
+              })()}
+            {suppliers.some((x) => !x.is_active) && (
+              <p className="mt-1 text-xs text-ink-soft">
+                Supplier nonaktif:{" "}
+                {suppliers
+                  .filter((x) => !x.is_active)
+                  .map((x) => (
+                    <span key={x.id} className="mr-2">
+                      {x.name}{" "}
+                      <button
+                        type="button"
+                        className="font-semibold text-accent-dark hover:underline disabled:opacity-40"
+                        disabled={busy}
+                        onClick={() => void toggleAktifSupplier(x)}
+                      >
+                        Aktifkan
+                      </button>
+                    </span>
+                  ))}
+              </p>
+            )}
           </Field>
           <Field label="Tanggal pengiriman">
             <input
@@ -470,6 +545,72 @@ export default function BarangMasukClient({
           </Field>
         </div>
 
+
+        {supplierFormOpen && (
+          <div
+            className="mt-3 grid grid-cols-1 gap-3 rounded-md border border-line px-3 py-3 sm:grid-cols-3"
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                void simpanSupplier();
+              }
+            }}
+          >
+            <Field label="Nama supplier">
+              <input
+                className="input"
+                value={namaSupplier}
+                onChange={(e) => setNamaSupplier(e.target.value)}
+                autoFocus
+              />
+            </Field>
+            <Field label="Telepon (opsional)">
+              <input
+                className="input"
+                value={telpSupplier}
+                onChange={(e) => setTelpSupplier(e.target.value)}
+              />
+            </Field>
+            <Field label="Catatan (opsional)">
+              <input
+                className="input"
+                value={catatanSupplier}
+                onChange={(e) => setCatatanSupplier(e.target.value)}
+                placeholder="Mis. alamat, jadwal kirim"
+              />
+            </Field>
+            <div className="flex gap-2 sm:col-span-3">
+              <button
+                type="button"
+                className="btn btn-primary"
+                disabled={busy}
+                onClick={() => void simpanSupplier()}
+              >
+                {aksi === "supplier" ? (
+                  <>
+                    <Spinner /> Menyimpan…
+                  </>
+                ) : editingSupplier ? (
+                  "Simpan Perubahan Supplier"
+                ) : (
+                  "Tambah Supplier"
+                )}
+              </button>
+              <button
+                type="button"
+                className="btn"
+                disabled={busy}
+                onClick={() => {
+                  setSupplierFormOpen(false);
+                  setEditingSupplier(null);
+                }}
+              >
+                Batal
+              </button>
+            </div>
+          </div>
+        )}
+
         <div className="mt-4 overflow-x-auto">
           <table className="tbl tbl-lebar">
             <thead>
@@ -489,67 +630,30 @@ export default function BarangMasukClient({
               <tr key={b.key}>
                 <td>{index + 1}</td>
                 <td>
-                  <div className="relative">
-                    <input
-                      className="input"
-                      placeholder="Ketik nama produk, lalu klik untuk memilih..."
-                      value={b.cari}
-                      onChange={(e) =>
-                        ubahBaris(b.key, {
-                          cari: e.target.value,
-                          product: null,
-                          dropdownOpen: true,
-                        })
-                      }
-                      onFocus={() => ubahBaris(b.key, { dropdownOpen: true })}
-                      onBlur={() =>
-                        setTimeout(
-                          () => ubahBaris(b.key, { dropdownOpen: false }),
-                          120,
-                        )
-                      }
-                      autoComplete="off"
-                    />
-                    {b.dropdownOpen && (
-                      <div className="absolute inset-x-0 top-full z-30 mt-1 max-h-72 overflow-y-auto rounded-md border border-line bg-panel shadow-lg">
-                        {hasilCari(b.cari).length === 0 ? (
-                          <p className="px-3 py-2 text-sm text-ink-soft">
-                            Produk tidak ditemukan.
-                          </p>
-                        ) : (
-                          hasilCari(b.cari).map((p) => (
-                            <button
-                              key={p.id}
-                              type="button"
-                              className="flex w-full items-center gap-3 px-3 py-2 text-left text-sm hover:bg-paper"
-                              onMouseDown={(e) => {
-                                e.preventDefault();
-                                pilihProduk(b.key, p);
-                              }}
-                            >
-                              <span className="min-w-0 flex-1">
-                                <span className="block truncate font-semibold">
-                                  {p.name}
-                                </span>
-                                <span className="block text-xs text-ink-soft">
-                                  {[
-                                    p.categories?.name,
-                                    p.merk,
-                                    `Stok baik ${formatAngka(p.stock_good)}`,
-                                    p.cost_price > 0
-                                      ? `Harga beli ${formatRupiah(p.cost_price)}`
-                                      : null,
-                                  ]
-                                    .filter(Boolean)
-                                    .join(" · ")}
-                                </span>
-                              </span>
-                            </button>
-                          ))
-                        )}
-                      </div>
-                    )}
-                  </div>
+                  <input
+                    ref={(el) => {
+                      if (el) inputCariRefs.current.set(b.key, el);
+                      else inputCariRefs.current.delete(b.key);
+                    }}
+                    className="input"
+                    placeholder="Ketik nama produk, lalu klik untuk memilih..."
+                    value={b.cari}
+                    onChange={(e) => {
+                      ubahBaris(b.key, {
+                        cari: e.target.value,
+                        product: null,
+                      });
+                      bukaDropdown(b.key);
+                    }}
+                    onFocus={() => bukaDropdown(b.key)}
+                    onBlur={() =>
+                      setTimeout(() => tutupDropdown(b.key), 120)
+                    }
+                    onKeyDown={(e) => {
+                      if (e.key === "Escape") tutupDropdown(b.key);
+                    }}
+                    autoComplete="off"
+                  />
                   {b.product && (
                     <p className="mt-1 text-xs text-ink-soft">
                       Stok baik saat ini {formatAngka(b.product.stock_good)}
@@ -642,142 +746,6 @@ export default function BarangMasukClient({
         </p>
       </form>
 
-      <section className="sheet mb-5 px-4 py-4">
-        <div className="section-head">
-          <h2>
-            Supplier{" "}
-            <span className="font-medium text-ink-soft">
-              ({formatAngka(suppliers.length)})
-            </span>
-          </h2>
-          <button
-            type="button"
-            className="btn"
-            disabled={busy}
-            onClick={() => {
-              setEditingSupplier(null);
-              setNamaSupplier("");
-              setTelpSupplier("");
-              setCatatanSupplier("");
-              setSupplierFormOpen((open) => !open);
-            }}
-          >
-            Tambah Supplier
-          </button>
-        </div>
-
-        {supplierFormOpen && (
-          <form
-            onSubmit={simpanSupplier}
-            className="mb-4 grid grid-cols-1 gap-3 rounded-md border border-line px-3 py-3 sm:grid-cols-3"
-          >
-            <Field label="Nama supplier">
-              <input
-                className="input"
-                value={namaSupplier}
-                onChange={(e) => setNamaSupplier(e.target.value)}
-                required
-                autoFocus
-              />
-            </Field>
-            <Field label="Telepon (opsional)">
-              <input
-                className="input"
-                value={telpSupplier}
-                onChange={(e) => setTelpSupplier(e.target.value)}
-              />
-            </Field>
-            <Field label="Catatan (opsional)">
-              <input
-                className="input"
-                value={catatanSupplier}
-                onChange={(e) => setCatatanSupplier(e.target.value)}
-                placeholder="Mis. alamat, jadwal kirim"
-              />
-            </Field>
-            <div className="flex gap-2 sm:col-span-3">
-              <button
-                type="submit"
-                className="btn btn-primary"
-                disabled={busy}
-              >
-                {aksi === "supplier" ? (
-                  <>
-                    <Spinner /> Menyimpan…
-                  </>
-                ) : editingSupplier ? (
-                  "Simpan Perubahan Supplier"
-                ) : (
-                  "Tambah Supplier"
-                )}
-              </button>
-              <button
-                type="button"
-                className="btn"
-                disabled={busy}
-                onClick={() => {
-                  setSupplierFormOpen(false);
-                  setEditingSupplier(null);
-                }}
-              >
-                Batal
-              </button>
-            </div>
-          </form>
-        )}
-
-        {suppliers.length === 0 ? (
-          <p className="text-sm text-ink-soft">
-            Belum ada supplier. Tambahkan supplier pertama lewat tombol di
-            atas.
-          </p>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="tbl tbl-lebar">
-              <thead>
-                <tr>
-                  <th>Nama</th>
-                  <th>Telepon</th>
-                  <th>Catatan</th>
-                  <th>Status</th>
-                  <th className="num">Aksi</th>
-                </tr>
-              </thead>
-              <tbody>
-                {suppliers.map((s) => (
-                  <tr key={s.id} className={s.is_active ? "" : "opacity-55"}>
-                    <td className="font-medium">{s.name}</td>
-                    <td>{s.phone ?? "—"}</td>
-                    <td>{s.note ?? "—"}</td>
-                    <td>
-                      <StatusBadge aktif={s.is_active} />
-                    </td>
-                    <td className="num whitespace-nowrap">
-                      <button
-                        type="button"
-                        className="btn btn-kecil mr-1"
-                        disabled={busy}
-                        onClick={() => bukaEditSupplier(s)}
-                      >
-                        Edit
-                      </button>
-                      <button
-                        type="button"
-                        className={`btn btn-kecil ${s.is_active ? "text-danger" : ""}`}
-                        disabled={busy}
-                        onClick={() => void toggleAktifSupplier(s)}
-                      >
-                        {s.is_active ? "Nonaktifkan" : "Aktifkan"}
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </section>
-
       <div className="mb-3 flex flex-wrap items-end gap-3 border-b-[3px] border-pine pb-2.5">
         <h2 className="mr-2 pb-1 text-[1.05rem] font-extrabold">Riwayat Pengiriman</h2>
         <Field label="Dari tanggal">
@@ -810,6 +778,29 @@ export default function BarangMasukClient({
             ))}
           </select>
         </Field>
+        <button
+          type="button"
+          className="btn"
+          disabled={busy}
+          onClick={() => {
+            const hariIni = hariIniWib();
+            setDari(hariIni);
+            setSampai(hariIni);
+          }}
+        >
+          Hari Ini
+        </button>
+        <button
+          type="button"
+          className="btn"
+          disabled={busy}
+          onClick={() => {
+            setDari("");
+            setSampai("");
+          }}
+        >
+          Semua
+        </button>
         <button
           type="button"
           className="btn"
@@ -970,6 +961,76 @@ export default function BarangMasukClient({
           </div>
         </>
       )}
+
+      {dropdownKey !== null &&
+        dropdownRect &&
+        (() => {
+          const barisAktif = baris.find((b) => b.key === dropdownKey);
+          if (!barisAktif) return null;
+          const hasil = hasilCari(barisAktif.cari);
+          const ruangBawah = window.innerHeight - dropdownRect.bottom;
+          const bukaKeAtas = ruangBawah < 200 && dropdownRect.top > ruangBawah;
+          const lebar = Math.min(dropdownRect.width, window.innerWidth - 16);
+          const kiri = Math.max(
+            8,
+            Math.min(dropdownRect.left, window.innerWidth - lebar - 8),
+          );
+          return createPortal(
+            <div
+              className="fixed z-50 overflow-y-auto rounded-md border border-line bg-panel shadow-lg"
+              style={{
+                left: kiri,
+                width: lebar,
+                maxHeight: Math.max(
+                  120,
+                  Math.min(288, (bukaKeAtas ? dropdownRect.top : ruangBawah) - 12),
+                ),
+                ...(bukaKeAtas
+                  ? { bottom: window.innerHeight - dropdownRect.top + 4 }
+                  : { top: dropdownRect.bottom + 4 }),
+              }}
+              role="listbox"
+              aria-label="Hasil pencarian produk"
+            >
+              {hasil.length === 0 ? (
+                <p className="px-3 py-2 text-sm text-ink-soft">
+                  Produk tidak ditemukan.
+                </p>
+              ) : (
+                hasil.map((prod) => (
+                  <button
+                    key={prod.id}
+                    type="button"
+                    className="flex min-h-11 w-full items-center gap-3 px-3 py-2 text-left text-sm hover:bg-paper"
+                    onMouseDown={(e) => {
+                      e.preventDefault();
+                      pilihProduk(barisAktif.key, prod);
+                    }}
+                  >
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate font-semibold">
+                        {prod.name}
+                      </span>
+                      <span className="block text-xs text-ink-soft">
+                        {[
+                          prod.categories?.name,
+                          prod.merk,
+                          `Stok baik ${formatAngka(prod.stock_good)}`,
+                          prod.cost_price > 0
+                            ? `Harga beli ${formatRupiah(prod.cost_price)}`
+                            : null,
+                        ]
+                          .filter(Boolean)
+                          .join(" · ")}
+                      </span>
+                    </span>
+                  </button>
+                ))
+              )}
+            </div>,
+            document.body,
+          );
+        })()}
     </div>
   );
 }

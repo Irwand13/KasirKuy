@@ -21,6 +21,20 @@ import type { Product, StockMovement } from "@/lib/types";
 
 type AksiStok = "in" | "to_bad" | "correction";
 
+// Daftar mutasi di Stok Gudang hanya barang masuk + buka eceran;
+// mutasi penjualan sudah ada di Riwayat Transaksi.
+type FilterMutasi = "semua" | "masuk" | "eceran";
+const TIPE_MUTASI: Record<FilterMutasi, StockMovement["type"][]> = {
+  semua: ["in", "buka_eceran_keluar", "buka_eceran_masuk"],
+  masuk: ["in"],
+  eceran: ["buka_eceran_keluar", "buka_eceran_masuk"],
+};
+const LABEL_FILTER_MUTASI: Record<FilterMutasi, string> = {
+  semua: "Semua",
+  masuk: "Barang Masuk",
+  eceran: "Buka Eceran",
+};
+
 const LABEL_AKSI: Record<AksiStok, string> = {
   in: "Stok Masuk",
   to_bad: "Pindah ke Rusak",
@@ -28,7 +42,7 @@ const LABEL_AKSI: Record<AksiStok, string> = {
 };
 
 const LABEL_MUTASI: Record<StockMovement["type"], string> = {
-  in: "Masuk",
+  in: "Barang masuk",
   to_bad: "Pindah ke rusak",
   correction: "Koreksi",
   sale: "Penjualan",
@@ -72,6 +86,8 @@ export default function StokClient({
   const [catatan, setCatatan] = useState("");
   const [eceranId, setEceranId] = useState("");
   const [eceranQty, setEceranQty] = useState("1");
+  const [filterMutasi, setFilterMutasi] = useState<FilterMutasi>("semua");
+  const [mutasiMemuat, setMutasiMemuat] = useState(false);
 
   const tampil = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -111,6 +127,30 @@ export default function StokClient({
       ? Math.round(eceranBesar.cost_price / eceranBesar.retail_qty_per_unit)
       : 0;
 
+  async function muatMutasi(filter: FilterMutasi) {
+    const supabase = createClient();
+    return supabase
+      .from("stock_movements")
+      .select("*, products(name), profiles:profiles!stock_movements_user_id_fkey(name)")
+      .in("type", TIPE_MUTASI[filter])
+      .order("created_at", { ascending: false })
+      .limit(50);
+  }
+
+  async function gantiFilterMutasi(filter: FilterMutasi) {
+    setFilterMutasi(filter);
+    setMutasiMemuat(true);
+    try {
+      const mutasiRes = await muatMutasi(filter);
+      if (mutasiRes.error) setError(pesanError(mutasiRes.error));
+      else setMovements((mutasiRes.data ?? []) as StockMovement[]);
+    } catch (err) {
+      setError(pesanError(err));
+    } finally {
+      setMutasiMemuat(false);
+    }
+  }
+
   async function muatUlang() {
     try {
     const supabase = createClient();
@@ -120,11 +160,7 @@ export default function StokClient({
         .select("*, categories(name)")
         .eq("is_active", true)
         .order("name"),
-      supabase
-        .from("stock_movements")
-        .select("*, products(name), profiles:profiles!stock_movements_user_id_fkey(name)")
-        .order("created_at", { ascending: false })
-        .limit(50),
+      muatMutasi(filterMutasi),
     ]);
     if (produkRes.error) setError(produkRes.error.message);
     else setProducts((produkRes.data ?? []) as Product[]);
@@ -634,7 +670,30 @@ export default function StokClient({
         </table>
       </div>
 
-      <h2 className="mb-2 text-base font-bold">Riwayat Mutasi Terakhir</h2>
+      <div className="mb-2 flex flex-wrap items-center gap-2">
+        <h2 className="mr-1 text-base font-bold">Riwayat Mutasi Terakhir</h2>
+        {(Object.keys(LABEL_FILTER_MUTASI) as FilterMutasi[]).map((f) => (
+          <button
+            key={f}
+            type="button"
+            aria-pressed={filterMutasi === f}
+            className={`btn btn-kecil ${filterMutasi === f ? "btn-primary" : ""}`}
+            disabled={mutasiMemuat}
+            onClick={() => void gantiFilterMutasi(f)}
+          >
+            {LABEL_FILTER_MUTASI[f]}
+          </button>
+        ))}
+        {mutasiMemuat && (
+          <span className="flex items-center gap-2 text-sm text-ink-soft" role="status">
+            <Spinner /> Memuat…
+          </span>
+        )}
+        <span className="text-xs text-ink-soft">
+          Hanya barang masuk dan buka eceran; penjualan ada di Riwayat
+          Transaksi.
+        </span>
+      </div>
       <div className="sheet overflow-x-auto">
         <table className="tbl tbl-lebar">
           <thead>
@@ -665,7 +724,11 @@ export default function StokClient({
             {movements.length === 0 && (
               <tr>
                 <td colSpan={6} className="py-6 text-center text-ink-soft">
-                  Belum ada mutasi stok.
+                  {filterMutasi === "masuk"
+                    ? "Belum ada mutasi barang masuk."
+                    : filterMutasi === "eceran"
+                      ? "Belum ada mutasi buka eceran."
+                      : "Belum ada mutasi barang masuk atau buka eceran."}
                 </td>
               </tr>
             )}

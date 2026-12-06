@@ -1,4 +1,6 @@
 import { requireProfile } from "@/lib/auth";
+import { hariIniWib } from "@/lib/format";
+import { hariBerikutnya } from "@/lib/tanggal";
 import { getSettings } from "@/lib/settings";
 import { createClient } from "@/lib/supabase/server";
 import type { Transaction } from "@/lib/types";
@@ -12,6 +14,9 @@ export default async function RiwayatPage() {
       .from("transactions")
       .select("*, customers(name, type), profiles:profiles!transactions_user_id_fkey(name), transaction_items(*)", { count: "exact" })
       .in("status", ["completed", "void"])
+      // Langsung per hari ini (WIB), sama dengan filter awal klien.
+      .gte("created_at", `${hariIniWib()}T00:00:00+07:00`)
+      .lt("created_at", `${hariBerikutnya(hariIniWib())}T00:00:00+07:00`)
       .order("created_at", { ascending: false })
       .range(0, 24),
     getSettings(),

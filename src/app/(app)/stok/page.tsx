@@ -13,9 +13,11 @@ export default async function StokPage() {
       .eq("is_active", true)
       .order("name")
       .limit(2000),
+    // Mutasi hanya barang masuk + buka eceran (penjualan di Riwayat).
     supabase
       .from("stock_movements")
       .select("*, products(name), profiles:profiles!stock_movements_user_id_fkey(name)")
+      .in("type", ["in", "buka_eceran_keluar", "buka_eceran_masuk"])
       .order("created_at", { ascending: false })
       .limit(50),
   ]);

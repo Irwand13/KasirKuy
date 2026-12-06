@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import CustomerBadge from "@/components/CustomerBadge";
+import KeranjangKosong from "@/components/KeranjangKosong";
 import PrintModeToggle, { usePrintMode } from "@/components/PrintModeToggle";
 import Spinner from "@/components/Spinner";
 import Receipt, { type ReceiptData } from "@/components/Receipt";
@@ -1058,16 +1059,7 @@ export default function KasirClient({
               yang harus digeser. */}
           <div className="desktop-hidden mt-1 flex-1">
             {items.length === 0 ? (
-              <div className="py-8 text-center text-ink-soft">
-                <span className="block text-base font-bold text-ink">
-                  Keranjang masih kosong
-                </span>
-                <span className="mt-1 block text-sm">
-                  Ketik nama produk di kotak pencarian di atas, lalu ketuk
-                  produknya untuk menambahkan. Harga jual bisa dinego per
-                  baris.
-                </span>
-              </div>
+              <KeranjangKosong petunjuk="Ketik nama produk di kotak pencarian di atas, lalu ketuk produknya untuk menambahkan. Harga jual bisa dinego per baris." />
             ) : (
               <ul>
                 {items.map((item, i) => {
@@ -1286,14 +1278,7 @@ export default function KasirClient({
                       className="py-8 text-center text-ink-soft"
                       style={{ textAlign: "center" }}
                     >
-                      <span className="block text-base font-bold text-ink">
-                        Keranjang masih kosong
-                      </span>
-                      <span className="mt-1 block">
-                        Ketik nama produk di kotak pencarian di atas, lalu
-                        klik produknya untuk menambahkan. Harga jual bisa
-                        dinego per baris.
-                      </span>
+                      <KeranjangKosong petunjuk="Ketik nama produk di kotak pencarian di atas, lalu klik produknya untuk menambahkan. Harga jual bisa dinego per baris." />
                     </td>
                   </tr>
                 ) : (
