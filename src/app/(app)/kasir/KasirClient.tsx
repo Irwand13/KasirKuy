@@ -182,6 +182,7 @@ export default function KasirClient({
   const sel =
     items.length === 0 ? -1 : Math.min(Math.max(selected, 0), items.length - 1);
   const change = changeAmount(paid, total);
+  const nominalCepat = quickCashAmounts(total);
 
   const isReseller = customer.type === "reseller";
   const validationError = validateCart(items, discountTotal, customer.type);
@@ -841,28 +842,32 @@ export default function KasirClient({
             Melanjutkan transaksi pending
           </span>
         )}
-        <div className="ml-auto flex flex-wrap gap-2">
-          {/* Di HP pencarian selalu terlihat dan kolom diskon ada di
-              tiap baris keranjang, jadi dua tombol ini tidak perlu. */}
+        <div className="ml-auto flex flex-wrap items-center gap-x-1">
+          {/* Aksi sekunder jadi tombol teks berikon: prioritas visual
+              milik keranjang dan Bayar, bukan barisan kotak sama besar
+              (pola ticket panel Loyverse/Square). Di HP pencarian
+              selalu terlihat dan diskon ada di tiap baris. */}
           <button
             type="button"
-            className="btn mobile-hidden"
+            className="aksi-teks mobile-hidden"
             onClick={focusSearch}
           >
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m21 21-4.3-4.3" /></svg>
             Cari
           </button>
           <button
             type="button"
-            className="btn mobile-hidden"
+            className="aksi-teks mobile-hidden"
             disabled={!isReseller}
             title={isReseller ? undefined : "Diskon khusus reseller"}
             onClick={() => focusRowInput(discountRefs.current)}
           >
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M19 5 5 19" /><circle cx="6.5" cy="6.5" r="2.5" /><circle cx="17.5" cy="17.5" r="2.5" /></svg>
             Diskon
           </button>
           <button
             type="button"
-            className="btn"
+            className="aksi-teks"
             disabled={savingPending}
             onClick={() => void openPending()}
           >
@@ -871,10 +876,14 @@ export default function KasirClient({
                 <Spinner /> Menyimpan…
               </>
             ) : (
-              "Pending"
+              <>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>
+                Pending
+              </>
             )}
           </button>
-          <button type="button" className="btn" onClick={openCustomer}>
+          <button type="button" className="aksi-teks" onClick={openCustomer}>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4" /><path d="M4 21c0-4 3.6-6 8-6s8 2 8 6" /></svg>
             Pelanggan
           </button>
         </div>
@@ -925,22 +934,14 @@ export default function KasirClient({
             </svg>
           </button>
         </p>
-        {/* Mode cetak diatur sekali lalu dilupakan: di HP menyingkir
-            ke dalam lipatan kecil, di desktop tampil seperti biasa. */}
-        <div className="mobile-hidden ml-auto">
-          <PrintModeToggle
-            mode={printer.mode}
-            onChange={printer.setMode}
-            deviceName={printer.deviceName}
-            pairing={printer.pairing}
-            onPair={() => {
-              void printer.pair().then((err) => setPrintError(err));
-            }}
-          />
-        </div>
-        <details className="desktop-hidden relative ml-auto">
-          <summary className="btn cursor-pointer list-none [&::-webkit-details-marker]:hidden">
+        {/* Mode cetak diatur sekali lalu dilupakan: menyingkir ke
+            lipatan kecil di semua ukuran layar, bukan segmented
+            menonjol yang berebut perhatian dengan Bayar. */}
+        <details className="relative ml-auto">
+          <summary className="aksi-teks cursor-pointer list-none text-ink-soft [&::-webkit-details-marker]:hidden">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 9V3h12v6" /><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" /><rect x="6" y="14" width="12" height="7" /></svg>
             Cetak: {printer.mode === "usb" ? "USB langsung" : "Browser"}
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
           </summary>
           <div className="sheet absolute top-full right-0 z-30 mt-1 w-72 max-w-[calc(100vw-2rem)] p-3">
             <PrintModeToggle
@@ -1505,135 +1506,171 @@ export default function KasirClient({
           </div>
         </section>
 
-        {/* Kanan: ringkasan */}
-        <aside className="space-y-4 lg:sticky lg:top-5">
-          <section className="sheet space-y-3 p-4">
-            <div className="flex items-center justify-between gap-2">
-              <div>
-                <p className="text-xs font-bold tracking-wide text-ink-soft uppercase">
-                  Pelanggan
-                </p>
-                <p className="flex flex-wrap items-center gap-2 text-base font-extrabold">
-                  {customer.name}
+        {/* Kanan: ringkasan sebagai lembar nota. Pelanggan di kop,
+            rincian bergaris pemimpin titik, total bergaris ganda di
+            atas kertas — bukan blok hijau tempelan. Nominal ikut di
+            tombol Bayar (pola Charge Square/Loyverse). */}
+        <aside className="lg:sticky lg:top-5">
+          <section className="sheet">
+            <div className="flex items-center gap-3 px-4 pt-4 pb-3">
+              <span
+                aria-hidden="true"
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-pine text-base font-extrabold text-white"
+              >
+                {customer.name.trim().charAt(0).toUpperCase() || "U"}
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="text-xs text-ink-soft">Pelanggan</p>
+                <p className="flex flex-wrap items-center gap-2 leading-tight font-extrabold">
+                  <span className="truncate">{customer.name}</span>
                   <CustomerBadge type={customer.type} />
                 </p>
               </div>
-              <button type="button" className="btn" onClick={openCustomer}>
+              <button
+                type="button"
+                className="aksi-teks shrink-0 text-accent-dark"
+                onClick={openCustomer}
+              >
                 Ganti
               </button>
             </div>
 
-            <div className="space-y-1.5 border-t border-line pt-3 text-sm">
-              <div className="flex justify-between">
+            <div className="space-y-2 border-t border-dashed border-line px-4 py-3 text-sm">
+              <div className="flex items-baseline">
                 <span className="text-ink-soft">Subtotal</span>
+                <span className="nota-leader" aria-hidden="true" />
                 <span className="font-semibold">{formatRupiah(subtotal)}</span>
               </div>
-              <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2">
                 <label htmlFor="diskon-total" className="text-ink-soft">
                   Diskon total
                   {!isReseller && (
                     <span className="block text-xs">
-                      Diskon khusus reseller
+                      khusus reseller
                     </span>
                   )}
                 </label>
-                <input
-                  id="diskon-total"
-                  className="input"
-                  style={{ width: 130, textAlign: "right" }}
-                  inputMode="numeric"
-                  placeholder="0"
-                  disabled={!isReseller}
-                  title={isReseller ? undefined : "Diskon khusus reseller"}
-                  value={moneyValue(discountTotal)}
-                  onFocus={(e) => e.target.select()}
-                  onChange={(e) =>
-                    setDiscountTotal(parseRupiahInput(e.target.value))
-                  }
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" || e.key === "Escape") {
-                      e.preventDefault();
-                      focusSearch();
+                <span className="nota-leader" aria-hidden="true" />
+                <span className="flex items-center gap-1">
+                  {discountTotal > 0 && (
+                    <span className="font-semibold text-danger">−</span>
+                  )}
+                  <input
+                    id="diskon-total"
+                    className="input"
+                    style={{ width: 112, textAlign: "right" }}
+                    inputMode="numeric"
+                    placeholder="0"
+                    disabled={!isReseller}
+                    title={isReseller ? undefined : "Diskon khusus reseller"}
+                    value={moneyValue(discountTotal)}
+                    onFocus={(e) => e.target.select()}
+                    onChange={(e) =>
+                      setDiscountTotal(parseRupiahInput(e.target.value))
                     }
-                  }}
-                />
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === "Escape") {
+                        e.preventDefault();
+                        focusSearch();
+                      }
+                    }}
+                  />
+                </span>
               </div>
-              <div className="flex justify-between">
-                <span className="text-ink-soft">Tot qty</span>
-                <span className="font-semibold">{formatAngka(totQty)}</span>
+              <div className="flex items-baseline">
+                <span className="text-ink-soft">Jumlah barang</span>
+                <span className="nota-leader" aria-hidden="true" />
+                <span className="font-semibold">
+                  {formatAngka(totQty)} item
+                </span>
               </div>
             </div>
 
             {/* Di HP total + Bayar tampil di bar lengket bawah layar. */}
-            <div className="mobile-hidden rounded-md bg-pine px-4 py-3 text-white">
-              <p className="text-xs font-bold tracking-wide text-white/70 uppercase">
-                Total bayar
-              </p>
-              <p className="text-4xl font-extrabold tracking-tight">
-                {formatRupiah(total)}
-              </p>
-              <p className="mt-0.5 text-xs text-white/70">
-                {formatAngka(totQty)} item · {customer.name}
-              </p>
+            <div className="mobile-hidden px-4">
+              <div className="total-line flex items-baseline justify-between gap-3 pt-3">
+                <span className="text-sm font-bold">Total bayar</span>
+                <span
+                  className={`text-[2rem] leading-none font-extrabold tracking-tight ${
+                    items.length === 0 ? "text-ink-soft" : "text-pine"
+                  }`}
+                >
+                  {formatRupiah(total)}
+                </span>
+              </div>
+              <div className="pb-3" />
             </div>
 
             {items.length > 0 && validationError && (
-              <p className="rounded-md border border-danger/40 bg-danger/10 px-3 py-2 text-sm font-medium text-danger">
+              <p className="mx-4 mb-3 rounded-md border border-danger/40 bg-danger/10 px-3 py-2 text-sm font-medium text-danger">
                 {validationError}
               </p>
             )}
 
-            <button
-              type="button"
-              className="btn btn-primary mobile-hidden w-full"
-              style={{ padding: "0.9rem 1rem", fontSize: "1.05rem" }}
-              onClick={openPay}
-            >
-              Bayar
-            </button>
+            <div className="mobile-hidden px-4 pb-4">
+              <button
+                type="button"
+                className={`btn btn-primary w-full ${items.length === 0 ? "opacity-55" : ""}`}
+                style={{ padding: "0.95rem 1rem", fontSize: "1.05rem" }}
+                onClick={openPay}
+              >
+                {items.length === 0
+                  ? "Bayar"
+                  : `Bayar · ${formatRupiah(total)}`}
+              </button>
+            </div>
           </section>
         </aside>
       </div>
 
-      {/* Bar Total + Bayar HP: lengket di atas navigasi bawah,
-          selalu terlihat tanpa scroll. */}
+      {/* Bar Total + Bayar HP: lembar kertas bergaris ganda lengket
+          di atas navigasi bawah, selalu terlihat tanpa scroll. */}
       <div
-        className="desktop-hidden fixed inset-x-0 z-40 flex items-center gap-3 border-t-2 border-accent bg-pine px-4 py-2.5 text-white"
+        className="desktop-hidden fixed inset-x-0 z-40 bg-panel px-4 py-2.5 shadow-[0_-2px_10px_rgb(16_38_29/0.14)]"
         style={{
           bottom: "calc(3.75rem + env(safe-area-inset-bottom))",
+          borderTop: "3px double var(--color-pine)",
         }}
       >
-        <div className="min-w-0 flex-1">
-          <p className="text-[0.68rem] font-bold tracking-wide text-white/70 uppercase">
-            Total bayar · {formatAngka(totQty)} item · {customer.name}
-          </p>
-          <p className="truncate text-2xl leading-tight font-extrabold tracking-tight">
-            {formatRupiah(total)}
-          </p>
-          {items.length > 0 && validationError && (
-            <p className="text-xs font-semibold text-amber-200">
-              {validationError}
+        <div className="flex items-center gap-3">
+          <div className="min-w-0 flex-1">
+            <p className="text-xs text-ink-soft">
+              Total bayar · {formatAngka(totQty)} item · {customer.name}
             </p>
-          )}
+            <p
+              className={`truncate text-2xl leading-tight font-extrabold tracking-tight ${
+                items.length === 0 ? "text-ink-soft" : "text-pine"
+              }`}
+            >
+              {formatRupiah(total)}
+            </p>
+            {items.length > 0 && validationError && (
+              <p className="text-xs font-semibold text-danger">
+                {validationError}
+              </p>
+            )}
+          </div>
+          <button
+            type="button"
+            className={`btn btn-primary shrink-0 ${items.length === 0 ? "opacity-55" : ""}`}
+            style={{
+              minHeight: 52,
+              padding: "0.7rem 1.5rem",
+              fontSize: "1.05rem",
+            }}
+            onClick={openPay}
+          >
+            Bayar
+          </button>
         </div>
-        <button
-          type="button"
-          className="btn btn-primary shrink-0"
-          style={{
-            minHeight: 52,
-            padding: "0.7rem 1.6rem",
-            fontSize: "1.05rem",
-          }}
-          onClick={openPay}
-        >
-          Bayar
-        </button>
       </div>
 
-      {/* Modal bayar */}
+      {/* Modal bayar: lembar nota yang sama — kop pelanggan, total
+          bergaris ganda, metode satu grup segmented, nominal cepat
+          papan register, kembalian baris nota, Bayar beranominal. */}
       {modal === "pay" && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4"
+          className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 md:items-center md:p-4"
           onMouseDown={(e) => {
             if (e.target === e.currentTarget && !paying) closeModal();
           }}
@@ -1642,29 +1679,56 @@ export default function KasirClient({
             role="dialog"
             aria-modal="true"
             aria-label="Pembayaran"
-            className="card w-full max-w-md space-y-4 p-5"
+            className="sheet w-full max-w-md rounded-b-none p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] md:rounded-b-[7px] md:pb-5"
           >
-            <div className="flex items-start justify-between">
+            <div className="flex items-start justify-between gap-3">
               <div>
-                <h2 className="text-lg font-extrabold">Pembayaran</h2>
-                <p className="flex flex-wrap items-center gap-2 text-sm text-ink-soft">
+                <h2 className="text-lg leading-tight font-extrabold">
+                  Pembayaran
+                </h2>
+                <p className="flex flex-wrap items-center gap-2 pt-0.5 text-sm text-ink-soft">
                   <span>
                     {customer.name} · {formatAngka(totQty)} item
                   </span>
                   <CustomerBadge type={customer.type} />
                 </p>
               </div>
-              <p className="text-2xl font-extrabold text-pine">
-                {formatRupiah(total)}
-              </p>
+              <button
+                type="button"
+                aria-label="Tutup pembayaran"
+                className="aksi-teks -mt-1 -mr-2 text-ink-soft"
+                disabled={paying}
+                onClick={closeModal}
+              >
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+              </button>
             </div>
 
-            <div className="grid grid-cols-3 gap-2">
-              {METHOD_LABELS.map((m) => (
+            <div className="total-line mt-3 flex items-baseline pt-3">
+              <span className="text-sm font-bold">Total tagihan</span>
+              <span className="nota-leader" aria-hidden="true" />
+              <span className="text-3xl font-extrabold tracking-tight text-pine">
+                {formatRupiah(total)}
+              </span>
+            </div>
+
+            <div
+              role="group"
+              aria-label="Metode bayar"
+              className="mt-4 grid grid-cols-3 overflow-hidden rounded-md border border-line"
+            >
+              {METHOD_LABELS.map((m, i) => (
                 <button
                   key={m.value}
                   type="button"
-                  className={method === m.value ? "btn btn-primary" : "btn"}
+                  aria-pressed={method === m.value}
+                  className={`flex min-h-11 items-center justify-center gap-1.5 px-2 text-sm font-bold transition-colors ${
+                    i > 0 ? "border-l border-line" : ""
+                  } ${
+                    method === m.value
+                      ? "bg-pine text-white"
+                      : "bg-white text-ink-soft hover:bg-paper"
+                  }`}
                   onClick={() => {
                     setMethod(m.value);
                     if (m.value !== "tunai") {
@@ -1675,61 +1739,120 @@ export default function KasirClient({
                     }
                   }}
                 >
+                  {m.value === "tunai" && (
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><rect x="2" y="6" width="20" height="12" rx="2" /><circle cx="12" cy="12" r="2.6" /></svg>
+                  )}
+                  {m.value === "transfer" && (
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 7h13M13 3l4 4-4 4" /><path d="M20 17H7M11 13l-4 4 4 4" /></svg>
+                  )}
+                  {m.value === "edc" && (
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2" /><path d="M2 10h20" /></svg>
+                  )}
                   {m.label}
                 </button>
               ))}
             </div>
 
-            <div>
+            <div className="mt-4">
               <label
                 htmlFor="uang-diterima"
                 className="mb-1 block text-sm font-semibold"
               >
                 Uang diterima
               </label>
-              <input
-                ref={paidRef}
-                id="uang-diterima"
-                className="input"
-                style={{
-                  fontSize: "1.25rem",
-                  fontWeight: 700,
-                  textAlign: "right",
-                  padding: "0.6rem 0.75rem",
-                }}
-                inputMode="numeric"
-                placeholder="0"
-                autoFocus
-                disabled={method !== "tunai"}
-                value={moneyValue(paid)}
-                onFocus={(e) => e.target.select()}
-                onChange={(e) => setPaid(parseRupiahInput(e.target.value))}
-              />
+              <div className="relative">
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-lg font-bold text-ink-soft"
+                >
+                  Rp
+                </span>
+                <input
+                  ref={paidRef}
+                  id="uang-diterima"
+                  className="input"
+                  style={{
+                    fontSize: "1.35rem",
+                    fontWeight: 800,
+                    textAlign: "right",
+                    padding: "0.65rem 0.75rem 0.65rem 2.6rem",
+                  }}
+                  inputMode="numeric"
+                  placeholder="0"
+                  autoFocus
+                  disabled={method !== "tunai"}
+                  value={moneyValue(paid)}
+                  onFocus={(e) => e.target.select()}
+                  onChange={(e) => setPaid(parseRupiahInput(e.target.value))}
+                />
+              </div>
               {method === "tunai" && (
-                <div className="mt-2 flex flex-wrap gap-2">
-                  {quickCashAmounts(total).map((amount) => (
-                    <button
-                      key={amount}
-                      type="button"
-                      className="btn"
-                      onClick={() => {
-                        setPaid(amount);
-                        paidRef.current?.focus();
-                      }}
-                    >
-                      {amount === total
-                        ? `Pas ${formatAngka(amount)}`
-                        : formatAngka(amount)}
-                    </button>
-                  ))}
-                </div>
+                <>
+                  <div className="mt-3 flex items-baseline" aria-hidden="true">
+                    <span className="text-[0.68rem] font-extrabold tracking-[0.08em] text-ink-soft uppercase">
+                      Nominal cepat
+                    </span>
+                    <span className="nota-leader" />
+                    <span className="text-xs text-ink-soft">
+                      pilih untuk mengisi
+                    </span>
+                  </div>
+                  <div
+                    role="group"
+                    aria-label="Nominal cepat"
+                    className="nominal-cepat mt-1.5 grid grid-cols-2"
+                  >
+                    {nominalCepat.map((amount, index) => {
+                      const pas = amount === total;
+                      const terpilih = paid === amount;
+                      return (
+                        <button
+                          key={amount}
+                          type="button"
+                          aria-pressed={terpilih}
+                          aria-label={
+                            pas
+                              ? `Uang pas ${formatRupiah(amount)}`
+                              : `Uang diterima ${formatRupiah(amount)}`
+                          }
+                          className={`nominal-cepat__tombol ${
+                            pas ? "nominal-cepat__tombol--pas" : ""
+                          } ${
+                            !pas &&
+                            index === nominalCepat.length - 1 &&
+                            (nominalCepat.length - 1) % 2 === 1
+                              ? "nominal-cepat__tombol--penuh"
+                              : ""
+                          } ${terpilih ? "nominal-cepat__tombol--terpilih" : ""}`}
+                          onClick={() => {
+                            setPaid(amount);
+                            paidRef.current?.focus();
+                          }}
+                        >
+                          {pas ? (
+                            <>
+                              <span className="nominal-cepat__label">
+                                Uang pas
+                              </span>
+                              <span className="nota-leader" aria-hidden="true" />
+                              <span>{formatAngka(amount)}</span>
+                            </>
+                          ) : (
+                            formatAngka(amount)
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </>
               )}
             </div>
 
-            <div className="flex items-end justify-between border-t border-line pt-3">
+            <div className="mt-4 flex items-baseline border-t border-dashed border-line pt-3">
               <span className="text-sm font-semibold text-ink-soft">
                 {change < 0 ? "Kurang" : "Kembalian"}
               </span>
+              <span className="nota-leader" aria-hidden="true" />
               <span
                 className={`text-3xl font-extrabold tracking-tight ${
                   change < 0 ? "text-danger" : "text-accent-dark"
@@ -1742,16 +1865,16 @@ export default function KasirClient({
             {payError && (
               <p
                 role="alert"
-                className="rounded-md border border-danger/40 bg-danger/10 px-3 py-2 text-sm font-semibold text-danger"
+                className="mt-3 rounded-md border border-danger/40 bg-danger/10 px-3 py-2 text-sm font-semibold text-danger"
               >
                 {payError}
               </p>
             )}
 
-            <div className="flex gap-2">
+            <div className="mt-4 flex items-center gap-2">
               <button
                 type="button"
-                className="btn flex-1"
+                className="aksi-teks px-3"
                 disabled={paying}
                 onClick={closeModal}
               >
@@ -1761,7 +1884,11 @@ export default function KasirClient({
                 ref={bayarRef}
                 type="button"
                 className="btn btn-primary flex-1"
-                style={{ padding: "0.7rem 1rem", fontSize: "1rem" }}
+                style={{
+                  minHeight: 52,
+                  padding: "0.8rem 1rem",
+                  fontSize: "1.05rem",
+                }}
                 disabled={paying || !isPaidEnough(paid, total)}
                 onClick={() => void doCheckout()}
               >
@@ -1770,7 +1897,7 @@ export default function KasirClient({
                     <Spinner /> Memproses…
                   </>
                 ) : (
-                  "Bayar"
+                  `Bayar · ${formatRupiah(total)}`
                 )}
               </button>
             </div>
