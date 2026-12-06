@@ -1,0 +1,98 @@
+export type Role = "owner" | "kasir";
+export type PaymentMethod = "tunai" | "transfer" | "edc";
+export type TxStatus = "pending" | "completed" | "void";
+
+export interface Profile {
+  id: string;
+  name: string;
+  role: Role;
+}
+
+export interface Category {
+  id: string;
+  name: string;
+}
+
+export interface Product {
+  id: string;
+  category_id: string | null;
+  name: string;
+  merk: string | null;
+  barcode: string | null;
+  price: number;
+  stock_good: number;
+  stock_bad: number;
+  is_active: boolean;
+  categories?: { name: string } | null;
+}
+
+export interface Customer {
+  id: string;
+  name: string;
+  phone: string | null;
+  address: string | null;
+}
+
+export interface TransactionItem {
+  id: string;
+  transaction_id: string;
+  product_id: string;
+  product_name: string;
+  price_master: number;
+  price_sold: number;
+  qty: number;
+  discount: number;
+  subtotal: number;
+}
+
+export interface Transaction {
+  id: string;
+  invoice_no: string | null;
+  user_id: string;
+  customer_id: string | null;
+  status: TxStatus;
+  subtotal: number;
+  discount_total: number;
+  total: number;
+  paid: number;
+  change_amount: number;
+  payment_method: PaymentMethod | null;
+  created_at: string;
+  completed_at: string | null;
+  customers?: { name: string } | null;
+  profiles?: { name: string } | null;
+  transaction_items?: TransactionItem[];
+}
+
+export interface StockMovement {
+  id: string;
+  product_id: string;
+  type: "in" | "to_bad" | "correction" | "sale" | "void_in";
+  qty: number;
+  note: string | null;
+  created_at: string;
+  products?: { name: string } | null;
+  profiles?: { name: string } | null;
+}
+
+export interface StoreSettings {
+  store_name: string;
+  store_address: string;
+  store_phone: string;
+  receipt_footer_1: string;
+  receipt_footer_2: string;
+  paper_width_mm: number;
+  receipt_columns: number;
+}
+
+export const DEFAULT_SETTINGS: StoreSettings = {
+  store_name: "ELSEA GROSIR",
+  store_address: "Jl Balai Desa Kepuharjo Ds. Ngijo Karangploso Malang",
+  store_phone: "085854634726",
+  receipt_footer_1: "Terimakasih Atas Kunjungan Anda",
+  receipt_footer_2: "Brg Yg Sdh Dibeli Tdk Dpt Dikembalikan",
+  // Printer toko: Epson TM-U220B dot matrix, kertas roll 76mm,
+  // area cetak ±63mm = 40 kolom karakter Font A.
+  paper_width_mm: 76,
+  receipt_columns: 40,
+};

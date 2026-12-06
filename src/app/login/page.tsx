@@ -1,0 +1,90 @@
+"use client";
+
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { createClient, supabaseConfigured } from "@/lib/supabase/client";
+
+export default function LoginPage() {
+  const router = useRouter();
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
+  const configured = supabaseConfigured();
+
+  async function onSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setError(null);
+    setLoading(true);
+    const supabase = createClient();
+    const { error } = await supabase.auth.signInWithPassword({
+      email: email.trim(),
+      password,
+    });
+    setLoading(false);
+    if (error) {
+      setError("Email atau kata sandi salah. Coba lagi.");
+      return;
+    }
+    router.push("/kasir");
+    router.refresh();
+  }
+
+  return (
+    <main className="flex min-h-screen items-center justify-center px-4">
+      <div className="card w-full max-w-sm p-6">
+        <h1 className="text-2xl font-extrabold tracking-tight">KasirKuy</h1>
+        <p className="mt-1 text-sm text-ink-soft">
+          Kasir online ELSEA GROSIR. Masuk untuk mulai.
+        </p>
+
+        {!configured && (
+          <p className="mt-4 rounded-md border border-amber-warn/40 bg-amber-50 p-3 text-sm text-amber-warn">
+            Supabase belum terhubung. Isi NEXT_PUBLIC_SUPABASE_URL dan
+            NEXT_PUBLIC_SUPABASE_ANON_KEY (lihat README), lalu muat ulang
+            halaman ini.
+          </p>
+        )}
+
+        <form onSubmit={onSubmit} className="mt-5 space-y-3">
+          <label className="block">
+            <span className="mb-1 block text-sm font-semibold">Email</span>
+            <input
+              className="input"
+              type="email"
+              autoComplete="email"
+              required
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+            />
+          </label>
+          <label className="block">
+            <span className="mb-1 block text-sm font-semibold">
+              Kata sandi
+            </span>
+            <input
+              className="input"
+              type="password"
+              autoComplete="current-password"
+              required
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+            />
+          </label>
+          {error && (
+            <p role="alert" className="text-sm font-medium text-danger">
+              {error}
+            </p>
+          )}
+          <button
+            type="submit"
+            disabled={loading || !configured}
+            className="btn btn-primary w-full py-2.5"
+          >
+            {loading ? "Memeriksa…" : "Masuk"}
+          </button>
+        </form>
+      </div>
+    </main>
+  );
+}

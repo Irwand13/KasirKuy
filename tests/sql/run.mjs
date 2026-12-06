@@ -1,0 +1,232 @@
+// Uji migrations + RPC terhadap Postgres lokal WASM (PGlite).
+// Bagian khusus Supabase (auth.users, auth.uid(), role anon/authenticated)
+// di-stub minimal di sini; file migration produksi tidak diubah.
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { PGlite } from "@electric-sql/pglite";
+import { pg_trgm } from "@electric-sql/pglite/contrib/pg_trgm";
+
+const root = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
+const sql = (p) => readFileSync(join(root, p), "utf8");
+
+const OWNER = "11111111-1111-1111-1111-111111111111";
+const KASIR = "22222222-2222-2222-2222-222222222222";
+
+let passed = 0;
+let failed = 0;
+function check(name, cond, extra = "") {
+  if (cond) {
+    passed++;
+    console.log(`  PASS ${name}`);
+  } else {
+    failed++;
+    console.log(`  FAIL ${name} ${extra}`);
+  }
+}
+
+const db = new PGlite({ extensions: { pg_trgm } });
+
+async function asUser(uid) {
+  await db.query(`select set_config('test.uid', $1, false)`, [uid]);
+}
+async function one(query, params = []) {
+  const r = await db.query(query, params);
+  return r.rows[0];
+}
+async function expectError(name, fn, pattern) {
+  try {
+    await fn();
+    check(name, false, "(tidak error)");
+  } catch (e) {
+    check(name, pattern.test(e.message), `(${e.message})`);
+  }
+}
+
+console.log("Stub auth Supabase + migrations + seed");
+await db.exec(`
+  create schema auth;
+  create table auth.users (id uuid primary key, email text);
+  create function auth.uid() returns uuid language sql stable as
+    $$ select nullif(current_setting('test.uid', true), '')::uuid $$;
+  create role anon;
+  create role authenticated;
+  insert into auth.users values
+    ('${OWNER}', 'owner@elseagrosir.local'),
+    ('${KASIR}', 'kasir@elseagrosir.local');
+`);
+await db.exec(sql("supabase/migrations/0001_schema.sql"));
+await db.exec(sql("supabase/migrations/0002_rls.sql"));
+await db.exec(sql("supabase/migrations/0003_functions.sql"));
+await db.exec(sql("supabase/seed.sql"));
+await db.exec(`
+  insert into public.profiles (id, name, role) values
+    ('${OWNER}', 'Owner', 'owner'),
+    ('${KASIR}', 'ADMIN', 'kasir');
+`);
+
+const biru5 = await one(
+  `select id, stock_good from products where name = 'WAROK BIRU 5KG'`,
+);
+const hijau25 = await one(
+  `select id, stock_good from products where name = 'WAROK HIJAU 25KG'`,
+);
+const umum = await one(`select id from customers where name = 'UMUM'`);
+check("seed produk WAROK BIRU 5KG stok 924", biru5.stock_good === 924);
+check(
+  "seed settings nama toko",
+  (await one(`select value from settings where key='store_name'`)).value ===
+    "ELSEA GROSIR",
+);
+
+console.log("Checkout kasir: harga nego + diskon item + diskon total");
+await asUser(KASIR);
+const items = JSON.stringify([
+  { product_id: biru5.id, price_sold: 78000, qty: 10, discount: 0 },
+  { product_id: hijau25.id, price_sold: 363000, qty: 2, discount: 2000 },
+]);
+const subtotal = 78000 * 10 + (363000 * 2 - 2000);
+const total = subtotal - 4000;
+const r1 = (
+  await one(`select checkout($1, $2::jsonb, 4000, $3, 'tunai', null) as r`, [
+    umum.id,
+    items,
+    total + 100000,
+  ])
+).r;
+check("invoice format PJF1-YYMMDD-00001", /^PJF1-\d{6}-00001$/.test(r1.invoice_no), r1.invoice_no);
+check("total benar", Number(r1.total) === total, `${r1.total} vs ${total}`);
+check("kembalian benar", Number(r1.change_amount) === 100000);
+check(
+  "stok berkurang",
+  (await one(`select stock_good from products where id=$1`, [biru5.id]))
+    .stock_good === 914,
+);
+const sold = await one(
+  `select price_master, price_sold from transaction_items
+   where transaction_id=$1 and product_id=$2`,
+  [r1.transaction_id, biru5.id],
+);
+check(
+  "harga master & nego tersimpan terpisah",
+  Number(sold.price_master) === 79000 && Number(sold.price_sold) === 78000,
+);
+
+console.log("Invoice urut di hari yang sama");
+const r2 = (
+  await one(
+    `select checkout(null, $1::jsonb, 0, 79000, 'transfer', null) as r`,
+    [JSON.stringify([{ product_id: biru5.id, price_sold: 79000, qty: 1, discount: 0 }])],
+  )
+).r;
+check("invoice kedua 00002", /-00002$/.test(r2.invoice_no), r2.invoice_no);
+
+console.log("Stok tidak cukup ditolak, stok utuh");
+await expectError(
+  "checkout melebihi stok error menyebut produk",
+  () =>
+    db.query(`select checkout(null, $1::jsonb, 0, 999999999, 'tunai', null)`, [
+      JSON.stringify([
+        { product_id: hijau25.id, price_sold: 363000, qty: 9999, discount: 0 },
+      ]),
+    ]),
+  /Stok WAROK HIJAU 25KG tidak cukup/,
+);
+check(
+  "stok tidak berubah setelah gagal",
+  (await one(`select stock_good from products where id=$1`, [hijau25.id]))
+    .stock_good === 62,
+);
+
+console.log("Pending tidak mengurangi stok, lalu diselesaikan");
+const stockBefore = (
+  await one(`select stock_good from products where id=$1`, [biru5.id])
+).stock_good;
+const pend = (
+  await one(`select save_pending($1, $2::jsonb, 0, null) as r`, [
+    umum.id,
+    JSON.stringify([{ product_id: biru5.id, price_sold: 77500, qty: 5, discount: 0 }]),
+  ])
+).r;
+check(
+  "pending tanpa nomor invoice",
+  (await one(`select invoice_no, status from transactions where id=$1`, [
+    pend.transaction_id,
+  ])).invoice_no === null,
+);
+check(
+  "stok utuh selama pending",
+  (await one(`select stock_good from products where id=$1`, [biru5.id]))
+    .stock_good === stockBefore,
+);
+const r3 = (
+  await one(`select checkout($1, $2::jsonb, 0, $3, 'edc', $4) as r`, [
+    umum.id,
+    JSON.stringify([{ product_id: biru5.id, price_sold: 77500, qty: 5, discount: 0 }]),
+    77500 * 5,
+    pend.transaction_id,
+  ])
+).r;
+check("pending selesai jadi invoice 00003", /-00003$/.test(r3.invoice_no), r3.invoice_no);
+check(
+  "stok berkurang setelah pending dibayar",
+  (await one(`select stock_good from products where id=$1`, [biru5.id]))
+    .stock_good === stockBefore - 5,
+);
+
+console.log("Void: kasir ditolak, owner bisa, stok kembali");
+await expectError(
+  "kasir void ditolak",
+  () => db.query(`select void_transaction($1)`, [r1.transaction_id]),
+  /Hanya owner/,
+);
+await asUser(OWNER);
+await db.query(`select void_transaction($1)`, [r1.transaction_id]);
+check(
+  "status void",
+  (await one(`select status from transactions where id=$1`, [r1.transaction_id]))
+    .status === "void",
+);
+check(
+  "stok kembali setelah void",
+  (await one(`select stock_good from products where id=$1`, [biru5.id]))
+    .stock_good === stockBefore - 5 + 10,
+);
+await expectError(
+  "void dua kali ditolak",
+  () => db.query(`select void_transaction($1)`, [r1.transaction_id]),
+  /Hanya transaksi selesai/,
+);
+
+console.log("Adjust stock owner saja");
+const adj = (
+  await one(`select adjust_stock($1, 'in', 100, 'Kulakan') as r`, [biru5.id])
+).r;
+check("stok masuk bertambah", adj.stock_good === stockBefore - 5 + 10 + 100);
+const adj2 = (
+  await one(`select adjust_stock($1, 'to_bad', 3, 'Karung sobek') as r`, [biru5.id])
+).r;
+check("pindah ke bad", adj2.stock_bad === 3);
+await asUser(KASIR);
+await expectError(
+  "kasir adjust stok ditolak",
+  () => db.query(`select adjust_stock($1, 'in', 1, null)`, [biru5.id]),
+  /Hanya owner/,
+);
+
+console.log("RLS: kasir hanya lihat transaksi sendiri, completed terkunci");
+await db.exec(`grant usage on schema public to authenticated;`);
+await db.query(`select set_config('test.uid', $1, false)`, [KASIR]);
+await db.exec(`set role authenticated;`);
+const visible = await one(`select count(*)::int as n from transactions`);
+check("kasir melihat transaksinya (3)", visible.n === 3, `n=${visible.n}`);
+const upd = await db.query(
+  `update transactions set total = 1 where id = $1`,
+  [r2.transaction_id],
+);
+check("update langsung transaksi completed tidak kena baris", upd.affectedRows === 0);
+await db.exec(`reset role;`);
+
+console.log(`\nHasil: ${passed} lulus, ${failed} gagal`);
+await db.close();
+process.exit(failed === 0 ? 0 : 1);

@@ -1,0 +1,163 @@
+@import "tailwindcss";
+
+@theme {
+  --color-ink: #1c2b26;
+  --color-ink-soft: #4b5b54;
+  --color-paper: #eef1ef;
+  --color-panel: #ffffff;
+  --color-line: #d5dcd8;
+  --color-pine: #17352a;
+  --color-pine-deep: #10261d;
+  --color-accent: #177245;
+  --color-accent-dark: #0f5a35;
+  --color-amber-warn: #b45309;
+  --color-danger: #b3261e;
+  --font-sans: ui-sans-system, system-ui, "Segoe UI", Roboto, Helvetica, Arial,
+    sans-serif;
+}
+
+html {
+  font-family: var(--font-sans);
+}
+
+body {
+  background: var(--color-paper);
+  color: var(--color-ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.input {
+  width: 100%;
+  border: 1px solid var(--color-line);
+  border-radius: 6px;
+  background: #fff;
+  padding: 0.45rem 0.6rem;
+  font-size: 0.875rem;
+  outline: none;
+}
+.input:focus {
+  border-color: var(--color-accent);
+  box-shadow: 0 0 0 3px rgb(23 114 69 / 0.18);
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  border: 1px solid var(--color-line);
+  border-radius: 6px;
+  background: #fff;
+  padding: 0.45rem 0.85rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.btn:hover {
+  background: #f2f5f3;
+}
+.btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.btn-primary {
+  background: var(--color-accent);
+  border-color: var(--color-accent);
+  color: #fff;
+}
+.btn-primary:hover {
+  background: var(--color-accent-dark);
+}
+.btn-danger {
+  background: var(--color-danger);
+  border-color: var(--color-danger);
+  color: #fff;
+}
+.btn-danger:hover {
+  background: #8f1d17;
+}
+
+.card {
+  background: var(--color-panel);
+  border: 1px solid var(--color-line);
+  border-radius: 10px;
+}
+
+.tbl {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.875rem;
+}
+.tbl th {
+  text-align: left;
+  font-size: 0.72rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--color-ink-soft);
+  border-bottom: 2px solid var(--color-line);
+  padding: 0.5rem 0.6rem;
+}
+.tbl td {
+  border-bottom: 1px solid var(--color-line);
+  padding: 0.45rem 0.6rem;
+  vertical-align: middle;
+}
+.tbl .num {
+  text-align: right;
+}
+
+.kbd {
+  display: inline-block;
+  border: 1px solid var(--color-line);
+  border-bottom-width: 2px;
+  border-radius: 4px;
+  background: #fff;
+  padding: 0 0.3rem;
+  font-size: 0.72rem;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+/* Struk: hanya tampil saat print. Printer toko Epson TM-U220B dot
+   matrix: kertas roll 76mm, area cetak ±63mm, 40 kolom Font A.
+   Lebar kertas/kolom dari settings (lihat komponen Receipt). */
+.receipt-print {
+  display: none;
+}
+
+@media print {
+  body * {
+    visibility: hidden;
+  }
+  .receipt-print,
+  .receipt-print * {
+    visibility: visible;
+  }
+  .receipt-print {
+    display: block;
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: var(--paper-width, 76mm);
+    /* Bawah lebih longgar supaya autocutter tidak memotong footer. */
+    padding: 2mm 0 8mm;
+    font-family: "Courier New", ui-monospace, monospace;
+    /* Courier New: lebar 1 karakter = 0,6em. Ukuran huruf dihitung
+       supaya tepat --receipt-columns karakter muat selebar area cetak
+       (63mm / 40 kolom / 0,6 = 2,625mm ≈ 9,9px) tanpa wrap. */
+    font-size: calc(
+      var(--receipt-content, 63mm) / var(--receipt-columns, 40) / 0.6
+    );
+    line-height: 1.45;
+    color: #000;
+  }
+  .receipt-print > div {
+    width: var(--receipt-content, 63mm);
+    margin: 0 auto;
+  }
+  @page {
+    size: 76mm auto;
+    margin: 0;
+  }
+}

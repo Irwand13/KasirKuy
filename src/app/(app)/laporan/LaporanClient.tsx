@@ -1,0 +1,408 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import { ErrorBanner, PageHeader } from "@/components/AdminUi";
+import { buatWorkbook, tebalkanHeader, unduhExcel } from "@/lib/excel";
+import {
+  formatAngka,
+  formatRupiah,
+  formatTanggal,
+  formatTanggalJam,
+} from "@/lib/format";
+import { createClient } from "@/lib/supabase/client";
+import { rentangHariWib } from "@/lib/tanggal";
+import type { PaymentMethod, Transaction } from "@/lib/types";
+
+const LABEL_METODE: Record<PaymentMethod, string> = {
+  tunai: "Tunai",
+  transfer: "Transfer",
+  edc: "EDC",
+};
+
+const METODE: PaymentMethod[] = ["tunai", "transfer", "edc"];
+
+interface Agregat {
+  jumlah: number;
+  nilai: number;
+}
+
+export default function LaporanClient({
+  initialTanggal,
+  initialTransactions,
+  initialError,
+}: {
+  initialTanggal: string;
+  initialTransactions: Transaction[];
+  initialError: string | null;
+}) {
+  const [tanggal, setTanggal] = useState(initialTanggal);
+  const [transactions, setTransactions] = useState(initialTransactions);
+  const [error, setError] = useState<string | null>(initialError);
+  const [busy, setBusy] = useState(false);
+
+  const selesai = useMemo(
+    () => transactions.filter((tx) => tx.status === "completed"),
+    [transactions],
+  );
+  const voids = useMemo(
+    () => transactions.filter((tx) => tx.status === "void"),
+    [transactions],
+  );
+
+  const ringkasan = useMemo(() => {
+    const omzet = selesai.reduce((s, tx) => s + tx.total, 0);
+    const totQty = selesai.reduce(
+      (s, tx) =>
+        s + (tx.transaction_items ?? []).reduce((a, i) => a + i.qty, 0),
+      0,
+    );
+    const perMetode = new Map<PaymentMethod, Agregat>(
+      METODE.map((m) => [m, { jumlah: 0, nilai: 0 }]),
+    );
+    const perKasir = new Map<string, Agregat>();
+    const perProduk = new Map<string, { qty: number; nilai: number }>();
+    for (const tx of selesai) {
+      if (tx.payment_method) {
+        const agg = perMetode.get(tx.payment_method);
+        if (agg) {
+          agg.jumlah += 1;
+          agg.nilai += tx.total;
+        }
+      }
+      const kasir = tx.profiles?.name ?? "—";
+      const aggKasir = perKasir.get(kasir) ?? { jumlah: 0, nilai: 0 };
+      aggKasir.jumlah += 1;
+      aggKasir.nilai += tx.total;
+      perKasir.set(kasir, aggKasir);
+      for (const item of tx.transaction_items ?? []) {
+        const agg = perProduk.get(item.product_name) ?? { qty: 0, nilai: 0 };
+        agg.qty += item.qty;
+        agg.nilai += item.subtotal;
+        perProduk.set(item.product_name, agg);
+      }
+    }
+    const terlaris = [...perProduk.entries()]
+      .map(([nama, agg]) => ({ nama, ...agg }))
+      .sort((a, b) => b.qty - a.qty || b.nilai - a.nilai)
+      .slice(0, 10);
+    return {
+      omzet,
+      totQty,
+      perMetode,
+      perKasir: [...perKasir.entries()].sort((a, b) => b[1].nilai - a[1].nilai),
+      terlaris,
+      nilaiVoid: voids.reduce((s, tx) => s + tx.total, 0),
+    };
+  }, [selesai, voids]);
+
+  async function gantiTanggal(tgl: string) {
+    setTanggal(tgl);
+    if (!tgl) return;
+    setBusy(true);
+    setError(null);
+    const { mulai, selesai: akhir } = rentangHariWib(tgl);
+    const supabase = createClient();
+    const { data, error: err } = await supabase
+      .from("transactions")
+      .select("*, customers(name), profiles(name), transaction_items(*)")
+      .in("status", ["completed", "void"])
+      .gte("completed_at", mulai)
+      .lt("completed_at", akhir)
+      .order("completed_at", { ascending: true });
+    setBusy(false);
+    if (err) {
+      setError(err.message);
+      return;
+    }
+    setTransactions((data ?? []) as Transaction[]);
+  }
+
+  async function exportExcel() {
+    setBusy(true);
+    setError(null);
+    try {
+      const wb = await buatWorkbook();
+
+      const wsRingkasan = wb.addWorksheet("Ringkasan");
+      wsRingkasan.columns = [
+        { header: "keterangan", key: "keterangan", width: 36 },
+        { header: "jumlah_transaksi", key: "jumlah", width: 18 },
+        { header: "nilai", key: "nilai", width: 18 },
+      ];
+      tebalkanHeader(wsRingkasan, 3);
+      const barisRingkasan: (string | number)[][] = [
+        ["Tanggal", "", tanggal],
+        ["Omzet", selesai.length, ringkasan.omzet],
+        ["Total qty terjual", "", ringkasan.totQty],
+        ...METODE.map((m) => {
+          const agg = ringkasan.perMetode.get(m) ?? { jumlah: 0, nilai: 0 };
+          return [`Metode ${LABEL_METODE[m]}`, agg.jumlah, agg.nilai];
+        }),
+        ...ringkasan.perKasir.map(([kasir, agg]) => [
+          `Kasir ${kasir}`,
+          agg.jumlah,
+          agg.nilai,
+        ]),
+        ["Transaksi void (tidak masuk omzet)", voids.length, ringkasan.nilaiVoid],
+      ];
+      for (const baris of barisRingkasan) {
+        const row = wsRingkasan.addRow(baris);
+        row.getCell(3).numFmt = "#,##0";
+      }
+
+      const wsTx = wb.addWorksheet("Transaksi");
+      wsTx.columns = [
+        { header: "invoice", key: "invoice", width: 20 },
+        { header: "waktu", key: "waktu", width: 22 },
+        { header: "pelanggan", key: "pelanggan", width: 24 },
+        { header: "kasir", key: "kasir", width: 18 },
+        { header: "metode", key: "metode", width: 12 },
+        { header: "subtotal", key: "subtotal", width: 14 },
+        { header: "diskon", key: "diskon", width: 14 },
+        { header: "total", key: "total", width: 14 },
+        { header: "bayar", key: "bayar", width: 14 },
+        { header: "kembali", key: "kembali", width: 14 },
+      ];
+      tebalkanHeader(wsTx, 10);
+      for (const tx of selesai) {
+        const row = wsTx.addRow([
+          tx.invoice_no ?? "",
+          tx.completed_at ? formatTanggalJam(tx.completed_at) : "",
+          tx.customers?.name ?? "Umum",
+          tx.profiles?.name ?? "",
+          tx.payment_method ? LABEL_METODE[tx.payment_method] : "",
+          tx.subtotal,
+          tx.discount_total,
+          tx.total,
+          tx.paid,
+          tx.change_amount,
+        ]);
+        for (let c = 6; c <= 10; c++) row.getCell(c).numFmt = "#,##0";
+      }
+
+      const wsTerlaris = wb.addWorksheet("Produk Terlaris");
+      wsTerlaris.columns = [
+        { header: "produk", key: "produk", width: 36 },
+        { header: "qty", key: "qty", width: 12 },
+        { header: "nilai", key: "nilai", width: 18 },
+      ];
+      tebalkanHeader(wsTerlaris, 3);
+      for (const p of ringkasan.terlaris) {
+        const row = wsTerlaris.addRow([p.nama, p.qty, p.nilai]);
+        row.getCell(3).numFmt = "#,##0";
+      }
+
+      unduhExcel(await wb.xlsx.writeBuffer(), `laporan-${tanggal}.xlsx`);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div>
+      <PageHeader
+        title="Laporan Harian"
+        description={
+          tanggal
+            ? `Transaksi selesai pada ${formatTanggal(`${tanggal}T00:00:00+07:00`)} (WIB)`
+            : "Pilih tanggal laporan"
+        }
+      >
+        <input
+          type="date"
+          className="input w-auto"
+          value={tanggal}
+          onChange={(e) => void gantiTanggal(e.target.value)}
+          disabled={busy}
+        />
+        <button
+          type="button"
+          className="btn btn-primary"
+          onClick={exportExcel}
+          disabled={busy}
+        >
+          Export Excel
+        </button>
+      </PageHeader>
+
+      <ErrorBanner message={error} />
+
+      <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <div className="card px-4 py-3">
+          <p className="text-xs font-semibold tracking-wide text-ink-soft uppercase">
+            Omzet
+          </p>
+          <p className="mt-1 text-xl font-extrabold">
+            {formatRupiah(ringkasan.omzet)}
+          </p>
+        </div>
+        <div className="card px-4 py-3">
+          <p className="text-xs font-semibold tracking-wide text-ink-soft uppercase">
+            Jumlah Transaksi
+          </p>
+          <p className="mt-1 text-xl font-extrabold">
+            {formatAngka(selesai.length)}
+          </p>
+        </div>
+        <div className="card px-4 py-3">
+          <p className="text-xs font-semibold tracking-wide text-ink-soft uppercase">
+            Total Qty Terjual
+          </p>
+          <p className="mt-1 text-xl font-extrabold">
+            {formatAngka(ringkasan.totQty)}
+          </p>
+        </div>
+        <div className="card px-4 py-3">
+          <p className="text-xs font-semibold tracking-wide text-ink-soft uppercase">
+            Transaksi Void
+          </p>
+          <p className="mt-1 text-xl font-extrabold text-danger">
+            {formatAngka(voids.length)}
+            {voids.length > 0 && (
+              <span className="ml-2 text-sm font-semibold">
+                ({formatRupiah(ringkasan.nilaiVoid)})
+              </span>
+            )}
+          </p>
+        </div>
+      </div>
+
+      <div className="mb-6 grid grid-cols-1 gap-4 lg:grid-cols-3">
+        <div className="card overflow-x-auto">
+          <h2 className="px-4 pt-3 pb-1 text-sm font-bold">Per Metode Bayar</h2>
+          <table className="tbl">
+            <thead>
+              <tr>
+                <th>Metode</th>
+                <th className="num">Transaksi</th>
+                <th className="num">Nilai</th>
+              </tr>
+            </thead>
+            <tbody>
+              {METODE.map((m) => {
+                const agg = ringkasan.perMetode.get(m) ?? {
+                  jumlah: 0,
+                  nilai: 0,
+                };
+                return (
+                  <tr key={m}>
+                    <td className="font-medium">{LABEL_METODE[m]}</td>
+                    <td className="num">{formatAngka(agg.jumlah)}</td>
+                    <td className="num">{formatRupiah(agg.nilai)}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+
+        <div className="card overflow-x-auto">
+          <h2 className="px-4 pt-3 pb-1 text-sm font-bold">Per Kasir</h2>
+          <table className="tbl">
+            <thead>
+              <tr>
+                <th>Kasir</th>
+                <th className="num">Transaksi</th>
+                <th className="num">Nilai</th>
+              </tr>
+            </thead>
+            <tbody>
+              {ringkasan.perKasir.map(([kasir, agg]) => (
+                <tr key={kasir}>
+                  <td className="font-medium">{kasir}</td>
+                  <td className="num">{formatAngka(agg.jumlah)}</td>
+                  <td className="num">{formatRupiah(agg.nilai)}</td>
+                </tr>
+              ))}
+              {ringkasan.perKasir.length === 0 && (
+                <tr>
+                  <td colSpan={3} className="py-4 text-center text-ink-soft">
+                    Belum ada transaksi.
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+
+        <div className="card overflow-x-auto">
+          <h2 className="px-4 pt-3 pb-1 text-sm font-bold">
+            Produk Terlaris (10 besar)
+          </h2>
+          <table className="tbl">
+            <thead>
+              <tr>
+                <th>Produk</th>
+                <th className="num">Qty</th>
+                <th className="num">Nilai</th>
+              </tr>
+            </thead>
+            <tbody>
+              {ringkasan.terlaris.map((p) => (
+                <tr key={p.nama}>
+                  <td className="font-medium">{p.nama}</td>
+                  <td className="num">{formatAngka(p.qty)}</td>
+                  <td className="num">{formatRupiah(p.nilai)}</td>
+                </tr>
+              ))}
+              {ringkasan.terlaris.length === 0 && (
+                <tr>
+                  <td colSpan={3} className="py-4 text-center text-ink-soft">
+                    Belum ada penjualan.
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <h2 className="mb-2 text-base font-bold">Transaksi Hari Ini</h2>
+      <div className="card overflow-x-auto">
+        <table className="tbl">
+          <thead>
+            <tr>
+              <th>Invoice</th>
+              <th>Waktu</th>
+              <th>Pelanggan</th>
+              <th>Kasir</th>
+              <th>Metode</th>
+              <th className="num">Diskon</th>
+              <th className="num">Total</th>
+            </tr>
+          </thead>
+          <tbody>
+            {selesai.map((tx) => (
+              <tr key={tx.id}>
+                <td className="font-medium">{tx.invoice_no ?? "—"}</td>
+                <td className="whitespace-nowrap">
+                  {tx.completed_at ? formatTanggalJam(tx.completed_at) : "—"}
+                </td>
+                <td>{tx.customers?.name ?? "Umum"}</td>
+                <td>{tx.profiles?.name ?? "—"}</td>
+                <td>
+                  {tx.payment_method ? LABEL_METODE[tx.payment_method] : "—"}
+                </td>
+                <td className="num">
+                  {tx.discount_total > 0
+                    ? formatRupiah(tx.discount_total)
+                    : "—"}
+                </td>
+                <td className="num font-semibold">{formatRupiah(tx.total)}</td>
+              </tr>
+            ))}
+            {selesai.length === 0 && (
+              <tr>
+                <td colSpan={7} className="py-6 text-center text-ink-soft">
+                  Tidak ada transaksi selesai pada tanggal ini.
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
