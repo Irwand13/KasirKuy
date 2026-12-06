@@ -25,6 +25,8 @@ function produk(
     stock_good,
     stock_bad,
     is_active: true,
+    retail_product_id: null,
+    retail_qty_per_unit: null,
   };
 }
 

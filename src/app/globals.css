@@ -2,10 +2,10 @@
 
 @theme {
   --color-ink: #1c2b26;
-  --color-ink-soft: #4b5b54;
+  --color-ink-soft: #43554d;
   --color-paper: #eef1ef;
   --color-panel: #ffffff;
-  --color-line: #d5dcd8;
+  --color-line: #ccd6d0;
   --color-pine: #17352a;
   --color-pine-deep: #10261d;
   --color-accent: #177245;
@@ -24,15 +24,21 @@ body {
   background: var(--color-paper);
   color: var(--color-ink);
   font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+::selection {
+  background: rgb(23 114 69 / 0.22);
 }
 
 .input {
   width: 100%;
-  min-height: 2.5rem;
+  min-height: 2.75rem;
   border: 1px solid var(--color-line);
-  border-radius: 6px;
+  border-radius: 8px;
   background: #fff;
-  padding: 0.45rem 0.6rem;
+  padding: 0.55rem 0.7rem;
   font-size: 0.875rem;
   outline: none;
 }
@@ -43,21 +49,26 @@ body {
 
 .btn {
   display: inline-flex;
-  min-height: 2.5rem;
+  min-height: 2.75rem;
   align-items: center;
   justify-content: center;
   gap: 0.4rem;
   border: 1px solid var(--color-line);
-  border-radius: 6px;
+  border-radius: 8px;
   background: #fff;
-  padding: 0.45rem 0.85rem;
+  padding: 0.55rem 0.95rem;
+  transition: background-color 120ms ease, border-color 120ms ease;
   font-size: 0.875rem;
   font-weight: 600;
   cursor: pointer;
   white-space: nowrap;
 }
 .btn:hover {
-  background: #f2f5f3;
+  background: #eef4f0;
+  border-color: #b9c8bf;
+}
+.btn:active {
+  transform: translateY(1px);
 }
 .btn:disabled {
   opacity: 0.5;
@@ -88,7 +99,8 @@ a:focus-visible {
 .card {
   background: var(--color-panel);
   border: 1px solid var(--color-line);
-  border-radius: 10px;
+  border-radius: 12px;
+  box-shadow: 0 1px 2px rgb(16 38 29 / 0.05);
 }
 
 .tbl {
@@ -99,7 +111,7 @@ a:focus-visible {
 .tbl thead th {
   position: sticky;
   top: 0;
-  background: var(--color-panel);
+  background: #f4f7f5;
   z-index: 1;
 }
 .tbl th {
@@ -109,11 +121,11 @@ a:focus-visible {
   text-transform: uppercase;
   color: var(--color-ink-soft);
   border-bottom: 2px solid var(--color-line);
-  padding: 0.5rem 0.6rem;
+  padding: 0.55rem 0.65rem;
 }
 .tbl td {
   border-bottom: 1px solid var(--color-line);
-  padding: 0.45rem 0.6rem;
+  padding: 0.55rem 0.65rem;
   vertical-align: middle;
 }
 .tbl tbody tr:hover {

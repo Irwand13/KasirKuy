@@ -11,9 +11,9 @@ export function PageHeader({
   children?: ReactNode;
 }) {
   return (
-    <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
+    <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
       <div>
-        <h1 className="text-xl font-extrabold tracking-tight">{title}</h1>
+        <h1 className="text-2xl font-extrabold tracking-tight">{title}</h1>
         {description && (
           <p className="mt-0.5 text-sm text-ink-soft">{description}</p>
         )}
@@ -28,7 +28,7 @@ export function ErrorBanner({ message }: { message: string | null }) {
   return (
     <div
       role="alert"
-      className="mb-4 rounded-md border border-danger/40 bg-danger/5 px-3 py-2 text-sm font-medium text-danger"
+      className="mb-4 rounded-lg border border-danger/40 bg-danger/5 px-3.5 py-2.5 text-sm font-medium text-danger"
     >
       {pesanError(message)}
     </div>
@@ -40,7 +40,7 @@ export function SuccessBanner({ message }: { message: string | null }) {
   return (
     <div
       role="status"
-      className="mb-4 rounded-md border border-accent/40 bg-accent/5 px-3 py-2 text-sm font-medium text-accent-dark"
+      className="mb-4 rounded-lg border border-accent/40 bg-accent/5 px-3.5 py-2.5 text-sm font-medium text-accent-dark"
     >
       {message}
     </div>
@@ -58,7 +58,7 @@ export function Field({
 }) {
   return (
     <label className={`block ${className}`}>
-      <span className="mb-1 block text-xs font-semibold tracking-wide text-ink-soft uppercase">
+      <span className="mb-1.5 block text-sm font-semibold text-ink">
         {label}
       </span>
       {children}

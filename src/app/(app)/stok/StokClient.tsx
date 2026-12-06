@@ -33,6 +33,8 @@ const LABEL_MUTASI: Record<StockMovement["type"], string> = {
   correction: "Koreksi",
   sale: "Penjualan",
   void_in: "Void",
+  buka_eceran_keluar: "Buka eceran (keluar)",
+  buka_eceran_masuk: "Buka eceran (masuk)",
 };
 
 // Qty bertanda: "-5" -> -5, "12" -> 12, "" -> 0.
@@ -68,6 +70,8 @@ export default function StokClient({
   const [opnameKonfirmasi, setOpnameKonfirmasi] = useState(false);
   const [qty, setQty] = useState("");
   const [catatan, setCatatan] = useState("");
+  const [eceranId, setEceranId] = useState("");
+  const [eceranQty, setEceranQty] = useState("1");
 
   const tampil = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -84,6 +88,28 @@ export default function StokClient({
     opnameProduk && opnameFisikAngka !== null
       ? selisihOpname(opnameProduk.stock_good, opnameFisikAngka)
       : null;
+
+  const produkKemasan = useMemo(
+    () =>
+      products.filter(
+        (p) => p.retail_product_id && p.retail_qty_per_unit,
+      ),
+    [products],
+  );
+  const eceranBesar = products.find((p) => p.id === eceranId) ?? null;
+  const eceranKecil = eceranBesar?.retail_product_id
+    ? (products.find((p) => p.id === eceranBesar.retail_product_id) ?? null)
+    : null;
+  const eceranQtyAngka =
+    eceranQty === "" ? 0 : Number(eceranQty.replace(/[^\d]/g, ""));
+  const eceranHasil =
+    eceranBesar?.retail_qty_per_unit && eceranQtyAngka > 0
+      ? eceranQtyAngka * eceranBesar.retail_qty_per_unit
+      : 0;
+  const eceranHargaBeli =
+    eceranBesar && eceranBesar.cost_price > 0 && eceranBesar.retail_qty_per_unit
+      ? Math.round(eceranBesar.cost_price / eceranBesar.retail_qty_per_unit)
+      : 0;
 
   async function muatUlang() {
     try {
@@ -203,6 +229,45 @@ export default function StokClient({
     setOpnameId("");
     setOpnameFisik("");
     setOpnameKonfirmasi(false);
+    await muatUlang();
+  }
+
+  async function simpanEceran(e: React.FormEvent) {
+    e.preventDefault();
+    if (!eceranBesar || !eceranKecil) {
+      setError("Pilih produk kemasan yang terhubung ke produk eceran dulu.");
+      return;
+    }
+    if (eceranQtyAngka <= 0) {
+      setError("Qty kemasan yang dibuka harus lebih dari 0.");
+      return;
+    }
+    if (eceranQtyAngka > eceranBesar.stock_good) {
+      setError(
+        `Stok ${eceranBesar.name} tidak cukup: tersedia ${formatAngka(eceranBesar.stock_good)}, diminta ${formatAngka(eceranQtyAngka)}.`,
+      );
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    setInfo(null);
+    try {
+      const supabase = createClient();
+      const { error: err } = await supabase.rpc("buka_eceran", {
+        p_product_id: eceranBesar.id,
+        p_qty: eceranQtyAngka,
+      });
+      if (err) throw err;
+    } catch (err) {
+      setBusy(false);
+      setError(pesanError(err));
+      return;
+    }
+    setBusy(false);
+    setInfo(
+      `Buka eceran tercatat: ${formatAngka(eceranQtyAngka)} ${eceranBesar.name} menjadi ${formatAngka(eceranHasil)} ${eceranKecil.name}.`,
+    );
+    setEceranQty("1");
     await muatUlang();
   }
 
@@ -366,6 +431,95 @@ export default function StokClient({
           </div>
         </form>
       </div>
+
+      <form onSubmit={simpanEceran} className="card mb-4 px-4 py-4">
+        <h2 className="mb-1 text-sm font-bold">Buka Eceran</h2>
+        <p className="mb-3 text-sm text-ink-soft">
+          Buka kemasan besar menjadi eceran, mis. 1 dus Indomie menjadi 40
+          pcs. Stok kemasan berkurang, stok eceran bertambah, harga beli
+          eceran terhitung dari kemasan. Hubungan kemasan diatur di halaman
+          Produk.
+        </p>
+        {produkKemasan.length === 0 ? (
+          <p className="text-sm text-ink-soft">
+            Belum ada produk kemasan yang terhubung ke produk eceran. Buka
+            halaman Produk, edit produk kemasan besar, lalu pilih produk
+            eceran dan isi per kemasannya.
+          </p>
+        ) : (
+          <>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <Field label="Produk kemasan">
+                <select
+                  className="input"
+                  value={eceranId}
+                  onChange={(e) => setEceranId(e.target.value)}
+                  required
+                >
+                  <option value="">Pilih kemasan...</option>
+                  {produkKemasan.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.name} (stok {formatAngka(p.stock_good)})
+                    </option>
+                  ))}
+                </select>
+              </Field>
+              <Field label="Qty kemasan dibuka">
+                <input
+                  className="input text-right"
+                  inputMode="numeric"
+                  placeholder="1"
+                  value={eceranQty}
+                  onChange={(e) =>
+                    setEceranQty(e.target.value.replace(/[^\d]/g, ""))
+                  }
+                  required
+                />
+              </Field>
+              <div className="flex items-end">
+                <button
+                  type="submit"
+                  className="btn btn-primary w-full"
+                  disabled={busy || !eceranBesar || eceranQtyAngka <= 0}
+                >
+                  {busy ? <><Spinner /> Memproses…</> : "Buka Eceran"}
+                </button>
+              </div>
+            </div>
+            {eceranBesar && eceranKecil && eceranQtyAngka > 0 && (
+              <div className="mt-3 grid grid-cols-1 gap-2 rounded-lg bg-paper px-3 py-2 text-sm sm:grid-cols-3">
+                <p>
+                  {eceranBesar.name}:{" "}
+                  <span className="font-bold">
+                    {formatAngka(eceranBesar.stock_good)} menjadi{" "}
+                    {formatAngka(eceranBesar.stock_good - eceranQtyAngka)}
+                  </span>
+                  {eceranQtyAngka > eceranBesar.stock_good && (
+                    <span className="block font-bold text-danger">
+                      Stok kemasan tidak cukup
+                    </span>
+                  )}
+                </p>
+                <p>
+                  {eceranKecil.name}:{" "}
+                  <span className="font-bold">
+                    {formatAngka(eceranKecil.stock_good)} menjadi{" "}
+                    {formatAngka(eceranKecil.stock_good + eceranHasil)}
+                  </span>
+                </p>
+                <p>
+                  Harga beli eceran:{" "}
+                  <span className="font-bold">
+                    {eceranHargaBeli > 0
+                      ? formatRupiah(eceranHargaBeli)
+                      : "mengikuti data lama"}
+                  </span>
+                </p>
+              </div>
+            )}
+          </>
+        )}
+      </form>
 
       {aksi && (
         <form onSubmit={simpanAksi} className="card mb-4 px-4 py-4">

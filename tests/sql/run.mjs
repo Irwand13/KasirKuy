@@ -61,6 +61,7 @@ await db.exec(sql("supabase/migrations/0003_functions.sql"));
 await db.exec(sql("supabase/migrations/0004_adjust_stock_tanggal.sql"));
 await db.exec(sql("supabase/migrations/0005_pelanggan_reseller.sql"));
 await db.exec(sql("supabase/migrations/0006_harga_beli_supplier.sql"));
+await db.exec(sql("supabase/migrations/0007_buka_eceran.sql"));
 await db.exec(sql("supabase/seed.sql"));
 await db.exec(`
   insert into public.profiles (id, name, role) values
@@ -492,6 +493,84 @@ check(
       )
     ).cost_price,
   ) === 70000,
+);
+
+console.log("Buka eceran: konversi kemasan dus ke pcs");
+await asUser(OWNER);
+const dus = (
+  await one(
+    `insert into products (name, merk, price, cost_price, stock_good, stock_bad, is_active)
+     values ('INDOMIE GORENG DUS', 'Indomie', 118000, 110000, 10, 0, true)
+     returning id`,
+  )
+).id;
+const pcs = (
+  await one(
+    `insert into products (name, merk, price, cost_price, stock_good, stock_bad, is_active)
+     values ('INDOMIE GORENG PCS', 'Indomie', 3200, 0, 5, 0, true)
+     returning id`,
+  )
+).id;
+await db.query(
+  `update products set retail_product_id = $1, retail_qty_per_unit = 40 where id = $2`,
+  [pcs, dus],
+);
+const buka = (
+  await one(`select buka_eceran($1, 1) as r`, [dus])
+).r;
+check(
+  "buka eceran hasil konversi benar",
+  Number(buka.qty_eceran) === 40 &&
+    Number(buka.stock_good) === 9 &&
+    Number(buka.retail_stock_good) === 45,
+  JSON.stringify(buka),
+);
+check(
+  "stok dus berkurang, stok pcs bertambah",
+  (await one(`select stock_good from products where id=$1`, [dus]))
+    .stock_good === 9 &&
+    (await one(`select stock_good from products where id=$1`, [pcs]))
+      .stock_good === 45,
+);
+check(
+  "harga beli pcs = harga beli dus / isi",
+  Number(
+    (await one(`select cost_price from products where id=$1`, [pcs]))
+      .cost_price,
+  ) === 2750,
+);
+const mutasiEceran = await one(
+  `select count(*)::int as n from stock_movements
+   where type in ('buka_eceran_keluar', 'buka_eceran_masuk')`,
+);
+check("dua mutasi konversi tercatat", mutasiEceran.n === 2);
+await expectError(
+  "buka eceran stok kemasan kurang ditolak",
+  () => db.query(`select buka_eceran($1, 99)`, [dus]),
+  /tidak cukup/,
+);
+await expectError(
+  "buka eceran qty 0 ditolak",
+  () => db.query(`select buka_eceran($1, 0)`, [dus]),
+  /lebih dari 0/,
+);
+await expectError(
+  "buka eceran produk tanpa hubungan ditolak",
+  () => db.query(`select buka_eceran($1, 1)`, [pcs]),
+  /belum terhubung/,
+);
+check(
+  "stok utuh sesudah buka eceran gagal",
+  (await one(`select stock_good from products where id=$1`, [dus]))
+    .stock_good === 9 &&
+    (await one(`select stock_good from products where id=$1`, [pcs]))
+      .stock_good === 45,
+);
+await asUser(KASIR);
+await expectError(
+  "kasir buka eceran ditolak",
+  () => db.query(`select buka_eceran($1, 1)`, [dus]),
+  /Hanya owner/,
 );
 
 console.log(`\nHasil: ${passed} lulus, ${failed} gagal`);

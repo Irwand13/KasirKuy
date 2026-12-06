@@ -25,6 +25,10 @@ export interface Product {
   stock_good: number;
   stock_bad: number;
   is_active: boolean;
+  // Hubungan buka eceran: 1 unit produk ini = retail_qty_per_unit
+  // unit produk retail_product_id. Keduanya null bila tidak terhubung.
+  retail_product_id: string | null;
+  retail_qty_per_unit: number | null;
   categories?: { name: string } | null;
 }
 
@@ -94,7 +98,14 @@ export interface StockReceipt {
 export interface StockMovement {
   id: string;
   product_id: string;
-  type: "in" | "to_bad" | "correction" | "sale" | "void_in";
+  type:
+    | "in"
+    | "to_bad"
+    | "correction"
+    | "sale"
+    | "void_in"
+    | "buka_eceran_keluar"
+    | "buka_eceran_masuk";
   qty: number;
   note: string | null;
   receipt_id: string | null;

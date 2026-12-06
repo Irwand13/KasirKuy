@@ -15,7 +15,12 @@ menipis, stok opname), master produk (kategori dikelola dari card di
 halaman Produk, bukan menu terpisah) dan pelanggan, harga beli +
 harga jual per produk dengan margin, import & export Excel, riwayat
 transaksi + cetak ulang struk, laporan penjualan harian dengan laba
-hari ini dan laba per produk, void transaksi khusus owner.
+hari ini dan laba per produk, void transaksi khusus owner, buka
+eceran (kemasan besar dibuka menjadi eceran, mis. 1 dus = 40 pcs,
+stok dan harga beli eceran terhitung otomatis), dan cache katalog
+lokal di browser supaya pencarian kasir instan di internet lambat
+(transaksi tetap online; stok di cache hanya tampilan, keputusan
+stok tetap server saat checkout).
 
 Laba dihitung dari snapshot harga beli saat checkout:
 (harga jual nego − harga beli) × qty − diskon item − diskon total.
@@ -55,7 +60,11 @@ isi file, Run, tunggu sukses, lanjut berikutnya):
    supplier + pengiriman, RPC `receive_stock`. Jalankan migrasi ini
    SEBELUM deploy versi aplikasi yang memakainya, karena halaman
    Produk/Barang Masuk/Laporan membaca kolom barunya
-7. `supabase/seed.sql` — data awal ELSEA GROSIR (5 produk WAROK,
+7. `supabase/migrations/0007_buka_eceran.sql` — hubungan produk
+   kemasan besar ke produk eceran + RPC `buka_eceran`. Jalankan
+   SEBELUM deploy versi aplikasi yang memakainya, karena halaman
+   Produk/Stok Gudang membaca kolom barunya
+8. `supabase/seed.sql` — data awal ELSEA GROSIR (5 produk WAROK,
    pelanggan UMUM + BERKAH JAYA, pengaturan toko)
 
 ### 3. Buat user owner & kasir
@@ -184,6 +193,9 @@ npm run build
   per supplier, stok gudang, pelanggan, riwayat, laporan,
   pengaturan; route `/kategori` lama redirect ke `/produk`
 - `src/lib/cart.ts` — logika keranjang murni (teruji unit test)
+- `src/lib/katalog-cache.ts` — cache katalog kasir di localStorage
+  (pencarian lokal instan, penyegaran berkala/manual; teruji unit
+  test)
 - `src/lib/receipt.ts` — format struk teks 40 kolom TM-U220B (teruji
   unit test)
 - `supabase/migrations/` — skema, RLS, RPC checkout/pending/void/stok

@@ -100,6 +100,8 @@ export default function ProdukClient({
   const [harga, setHarga] = useState(0);
   const [hargaBeli, setHargaBeli] = useState(0);
   const [stokGood, setStokGood] = useState("0");
+  const [retailId, setRetailId] = useState("");
+  const [retailQty, setRetailQty] = useState("");
   // Card kategori (pengganti halaman Kategori terpisah)
   const [namaKategoriBaru, setNamaKategoriBaru] = useState("");
   const [editingKategoriId, setEditingKategoriId] = useState<string | null>(null);
@@ -149,6 +151,8 @@ export default function ProdukClient({
     setBarcode("");
     setHarga(0);
     setHargaBeli(0);
+    setRetailId("");
+    setRetailQty("");
     setStokGood("0");
     setStokBad("0");
     setFormOpen(true);
@@ -162,6 +166,10 @@ export default function ProdukClient({
     setBarcode(p.barcode ?? "");
     setHarga(p.price);
     setHargaBeli(p.cost_price ?? 0);
+    setRetailId(p.retail_product_id ?? "");
+    setRetailQty(
+      p.retail_qty_per_unit ? String(p.retail_qty_per_unit) : "",
+    );
     setFormOpen(true);
   }
 
@@ -169,6 +177,19 @@ export default function ProdukClient({
     e.preventDefault();
     if (!nama.trim()) {
       setError("Nama produk wajib diisi.");
+      return;
+    }
+    const isiEceran = parseRupiahInput(retailQty);
+    if (retailId && isiEceran <= 0) {
+      setError("Isi per kemasan harus lebih dari 0 bila produk eceran dipilih.");
+      return;
+    }
+    if (!retailId && isiEceran > 0) {
+      setError("Pilih produk ecerannya dulu, atau kosongkan isi per kemasan.");
+      return;
+    }
+    if (editing && retailId === editing.id) {
+      setError("Produk tidak bisa terhubung ke dirinya sendiri.");
       return;
     }
     setBusy(true);
@@ -184,6 +205,8 @@ export default function ProdukClient({
       barcode: barcode.trim() || null,
       price: harga,
       cost_price: hargaBeli,
+      retail_product_id: retailId || null,
+      retail_qty_per_unit: retailId ? isiEceran : null,
     };
     ({ error: err } = editing
       ? await supabase.from("products").update(payload).eq("id", editing.id)
@@ -727,6 +750,47 @@ export default function ProdukClient({
                 </p>
               )}
             </Field>
+            <Field label="Produk eceran terhubung (opsional)">
+              <select
+                className="input"
+                value={retailId}
+                onChange={(e) => setRetailId(e.target.value)}
+              >
+                <option value="">— Tidak dibuka eceran —</option>
+                {products
+                  .filter((p) => p.is_active && p.id !== editing?.id)
+                  .map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.name}
+                    </option>
+                  ))}
+              </select>
+              <p className="mt-1 text-xs text-ink-soft">
+                Untuk kemasan besar yang dibuka jadi eceran, mis. 1 dus
+                menjadi 40 pcs.
+              </p>
+            </Field>
+            <Field label="Isi per kemasan">
+              <input
+                className="input text-right"
+                inputMode="numeric"
+                placeholder="40"
+                value={retailQty}
+                disabled={!retailId}
+                onChange={(e) =>
+                  setRetailQty(e.target.value.replace(/[^\d]/g, ""))
+                }
+              />
+              {retailId && parseRupiahInput(retailQty) > 0 && (
+                <p className="mt-1 text-xs text-ink-soft">
+                  1 unit produk ini = {formatAngka(parseRupiahInput(retailQty))}{" "}
+                  unit{" "}
+                  {products.find((p) => p.id === retailId)?.name ?? "eceran"}
+                  {hargaBeli > 0 &&
+                    ` · harga beli eceran ${formatRupiah(Math.round(hargaBeli / parseRupiahInput(retailQty)))}`}
+                </p>
+              )}
+            </Field>
             {!editing && (
               <>
                 <Field label="Stok awal baik">
@@ -925,7 +989,16 @@ export default function ProdukClient({
           <tbody>
             {tampil.map((p) => (
               <tr key={p.id} className={p.is_active ? "" : "opacity-55"}>
-                <td className="font-medium">{p.name}</td>
+                <td className="font-medium">
+                  {p.name}
+                  {p.retail_product_id && p.retail_qty_per_unit && (
+                    <span className="block text-xs font-semibold text-accent-dark">
+                      1 kemasan = {formatAngka(p.retail_qty_per_unit)} ×{" "}
+                      {products.find((x) => x.id === p.retail_product_id)
+                        ?.name ?? "produk eceran"}
+                    </span>
+                  )}
+                </td>
                 <td>{p.categories?.name ?? "—"}</td>
                 <td>{p.merk ?? "—"}</td>
                 <td className="num">{formatRupiah(p.price)}</td>

@@ -24,12 +24,21 @@ import {
   parseRupiahInput,
 } from "@/lib/format";
 import { pesanError } from "@/lib/errors";
+import {
+  bacaCacheKatalog,
+  cariPelangganKatalog,
+  cariProdukKatalog,
+  INTERVAL_SEGARKAN_MS,
+  segarkanKatalog,
+  simpanCacheKatalog,
+  type Katalog,
+  type KatalogPelanggan,
+  type KatalogProduk,
+} from "@/lib/katalog-cache";
 import { createClient } from "@/lib/supabase/client";
 import type {
-  Customer,
   CustomerType,
   PaymentMethod,
-  Product,
   Profile,
   StoreSettings,
   Transaction,
@@ -52,8 +61,30 @@ interface Notice {
   text: string;
 }
 
+// Hanya untuk jalur cadangan saat cache katalog belum tersedia
+// (mis. kunjungan pertama dan penyegaran gagal).
 const PRODUCT_COLUMNS =
-  "id, category_id, name, merk, barcode, price, stock_good, stock_bad, is_active, categories(name)";
+  "id, name, merk, price, stock_good, categories(name)";
+
+interface BarisProdukServer {
+  id: string;
+  name: string;
+  merk: string | null;
+  price: number;
+  stock_good: number;
+  categories: { name: string } | null;
+}
+
+function keKatalogProduk(row: BarisProdukServer): KatalogProduk {
+  return {
+    id: row.id,
+    name: row.name,
+    merk: row.merk,
+    category: row.categories?.name ?? null,
+    price: Number(row.price) || 0,
+    stock_good: Number(row.stock_good) || 0,
+  };
+}
 
 const METHOD_LABELS: { value: PaymentMethod; label: string }[] = [
   { value: "tunai", label: "Tunai" },
@@ -94,9 +125,14 @@ export default function KasirClient({
   const [printError, setPrintError] = useState<string | null>(null);
   const [modal, setModal] = useState<ModalKind>("none");
 
+  // Cache katalog lokal: pencarian produk/pelanggan berjalan dari sini.
+  const [katalog, setKatalog] = useState<Katalog | null>(null);
+  const [menyegarkan, setMenyegarkan] = useState(false);
+  const menyegarkanRef = useRef(false);
+
   // Pencarian produk
   const [query, setQuery] = useState("");
-  const [results, setResults] = useState<Product[]>([]);
+  const [results, setResults] = useState<KatalogProduk[]>([]);
   const [highlight, setHighlight] = useState(0);
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const [searching, setSearching] = useState(false);
@@ -109,7 +145,7 @@ export default function KasirClient({
 
   // Modal pelanggan
   const [custQuery, setCustQuery] = useState("");
-  const [custResults, setCustResults] = useState<Customer[]>([]);
+  const [custResults, setCustResults] = useState<KatalogPelanggan[]>([]);
   const [custHighlight, setCustHighlight] = useState(0);
   const [custLoading, setCustLoading] = useState(false);
 
@@ -150,33 +186,67 @@ export default function KasirClient({
     setTimeout(() => focusSearch(), 0);
   }
 
-  // Pelanggan default UMUM + fokus awal ke pencarian.
+  // Segarkan cache katalog dari server di latar belakang. Gagal tidak
+  // masalah: cache lama tetap dipakai, kasir tidak macet.
+  async function segarkan(manual = false) {
+    if (menyegarkanRef.current) return;
+    menyegarkanRef.current = true;
+    setMenyegarkan(true);
+    try {
+      const segar = await segarkanKatalog(supabase);
+      setKatalog(segar);
+      const umumSegar = segar.customers.find((c) => c.name === "UMUM");
+      if (umumSegar) {
+        const found = {
+          id: umumSegar.id,
+          name: umumSegar.name,
+          type: umumSegar.type,
+        };
+        setUmum(found);
+        if (!customerTouchedRef.current) setCustomer(found);
+      }
+      if (manual) {
+        setNotice({ kind: "ok", text: "Katalog produk dan pelanggan disegarkan." });
+      }
+    } catch (err) {
+      if (manual) {
+        setNotice({
+          kind: "error",
+          text: `Menyegarkan katalog gagal: ${pesanError(err)} Data cache lama tetap dipakai.`,
+        });
+      }
+    } finally {
+      menyegarkanRef.current = false;
+      setMenyegarkan(false);
+    }
+  }
+
+  // Muat cache lokal seketika, lalu segarkan dari server; ulangi
+  // berkala selama halaman kasir terbuka.
   useEffect(() => {
     focusSearch();
-    let cancelled = false;
-    (async () => {
-      const { data } = await supabase
-        .from("customers")
-        .select("id, name, phone, address, type")
-        .eq("name", "UMUM")
-        .limit(1)
-        .maybeSingle();
-      if (cancelled || !data) return;
-      const found = {
-        id: (data as Customer).id,
-        name: (data as Customer).name,
-        type: ((data as Customer).type ?? "umum") as CustomerType,
-      };
-      setUmum(found);
-      if (!customerTouchedRef.current) setCustomer(found);
-    })();
-    return () => {
-      cancelled = true;
-    };
+    const cache = bacaCacheKatalog();
+    if (cache) {
+      setKatalog(cache);
+      const umumCache = cache.customers.find((c) => c.name === "UMUM");
+      if (umumCache) {
+        const found = {
+          id: umumCache.id,
+          name: umumCache.name,
+          type: umumCache.type,
+        };
+        setUmum(found);
+        if (!customerTouchedRef.current) setCustomer(found);
+      }
+    }
+    void segarkan();
+    const timer = setInterval(() => void segarkan(), INTERVAL_SEGARKAN_MS);
+    return () => clearInterval(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [supabase]);
 
-  // Pencarian produk, debounce ~200ms.
+  // Pencarian produk: lokal dari cache bila tersedia (instan), query
+  // server hanya sebagai cadangan saat cache belum ada.
   useEffect(() => {
     const q = query.trim();
     if (q === "") {
@@ -185,27 +255,41 @@ export default function KasirClient({
       setSearching(false);
       return;
     }
+    if (katalog) {
+      setResults(cariProdukKatalog(katalog.products, q));
+      setHighlight(0);
+      setDropdownOpen(true);
+      setSearching(false);
+      return;
+    }
     setSearching(true);
     let cancelled = false;
     const timer = setTimeout(async () => {
       try {
-      const { data, error } = await supabase
-        .from("products")
-        .select(PRODUCT_COLUMNS)
-        .eq("is_active", true)
-        .ilike("name", `%${escapeIlike(q)}%`)
-        .order("name")
-        .limit(30);
-      if (cancelled) return;
-      setSearching(false);
-      if (error) {
-        setResults([]);
-        setNotice({ kind: "error", text: `Pencarian gagal: ${pesanError(error)}` });
-        return;
-      }
-      setResults((data ?? []) as unknown as Product[]);
-      setHighlight(0);
-      setDropdownOpen(true);
+        const { data, error } = await supabase
+          .from("products")
+          .select(PRODUCT_COLUMNS)
+          .eq("is_active", true)
+          .ilike("name", `%${escapeIlike(q)}%`)
+          .order("name")
+          .limit(30);
+        if (cancelled) return;
+        setSearching(false);
+        if (error) {
+          setResults([]);
+          setNotice({
+            kind: "error",
+            text: `Pencarian gagal: ${pesanError(error)}`,
+          });
+          return;
+        }
+        setResults(
+          ((data ?? []) as unknown as BarisProdukServer[]).map(
+            keKatalogProduk,
+          ),
+        );
+        setHighlight(0);
+        setDropdownOpen(true);
       } catch (err) {
         if (cancelled) return;
         setSearching(false);
@@ -217,35 +301,46 @@ export default function KasirClient({
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [query, supabase]);
+  }, [query, katalog, supabase]);
 
-  // Daftar pelanggan di modal, debounce ~200ms.
+  // Daftar pelanggan di modal: lokal dari cache, cadangan query server.
   useEffect(() => {
     if (modal !== "customer") return;
+    if (katalog) {
+      setCustResults(cariPelangganKatalog(katalog.customers, custQuery));
+      setCustHighlight(0);
+      setCustLoading(false);
+      return;
+    }
     let cancelled = false;
     setCustLoading(true);
     const timer = setTimeout(async () => {
       try {
-      let request = supabase
-        .from("customers")
-        .select("id, name, phone, address, type")
-        .order("name")
-        .limit(50);
-      const q = custQuery.trim();
-      if (q !== "") request = request.ilike("name", `%${escapeIlike(q)}%`);
-      const { data, error } = await request;
-      if (cancelled) return;
-      setCustLoading(false);
-      if (error) {
-        setCustResults([]);
-        setNotice({
-          kind: "error",
-          text: `Memuat pelanggan gagal: ${pesanError(error)}`,
-        });
-        return;
-      }
-      setCustResults((data ?? []) as unknown as Customer[]);
-      setCustHighlight(0);
+        let request = supabase
+          .from("customers")
+          .select("id, name, phone, address, type")
+          .order("name")
+          .limit(50);
+        const q = custQuery.trim();
+        if (q !== "") request = request.ilike("name", `%${escapeIlike(q)}%`);
+        const { data, error } = await request;
+        if (cancelled) return;
+        setCustLoading(false);
+        if (error) {
+          setCustResults([]);
+          setNotice({
+            kind: "error",
+            text: `Memuat pelanggan gagal: ${pesanError(error)}`,
+          });
+          return;
+        }
+        setCustResults(
+          ((data ?? []) as unknown as KatalogPelanggan[]).map((c) => ({
+            ...c,
+            type: c.type === "reseller" ? "reseller" : "umum",
+          })),
+        );
+        setCustHighlight(0);
       } catch (err) {
         if (cancelled) return;
         setCustLoading(false);
@@ -260,14 +355,14 @@ export default function KasirClient({
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [modal, custQuery, supabase]);
+  }, [modal, custQuery, katalog, supabase]);
 
   // Baris terpilih selalu terlihat.
   useEffect(() => {
     if (sel >= 0) rowRefs.current[sel]?.scrollIntoView({ block: "nearest" });
   }, [sel, items.length]);
 
-  function addProduct(product: Product) {
+  function addProduct(product: KatalogProduk) {
     const existingIndex = items.findIndex(
       (item) =>
         item.productId === product.id && item.priceSold === product.price,
@@ -358,7 +453,7 @@ export default function KasirClient({
     setModal("customer");
   }
 
-  function chooseCustomer(c: Customer) {
+  function chooseCustomer(c: KatalogPelanggan) {
     customerTouchedRef.current = true;
     const type = c.type ?? "umum";
     setCustomer({ id: c.id, name: c.name, type });
@@ -437,6 +532,7 @@ export default function KasirClient({
         kind: "ok",
         text: "Keranjang disimpan sebagai transaksi pending.",
       });
+      void segarkan();
     }
     setConfirmDeleteId(null);
     setModal("pending");
@@ -447,25 +543,32 @@ export default function KasirClient({
     const txItems = tx.transaction_items ?? [];
     setPendingBusyId(tx.id);
     setPendingError(null);
-    // Harga master & stok diambil ulang agar segar.
+    // Harga master & stok dari cache katalog; produk yang tidak ada di
+    // cache (mis. baru ditambah) diambil dari server.
     const ids = [...new Set(txItems.map((item) => item.product_id))];
-    let data: unknown = null;
-    try {
-      const res = await supabase
-        .from("products")
-        .select(PRODUCT_COLUMNS)
-        .in("id", ids);
-      if (res.error) throw res.error;
-      data = res.data;
-    } catch (err) {
-      setPendingBusyId(null);
-      setPendingError(`Memuat produk pending gagal: ${pesanError(err)}`);
-      return;
+    const fresh = new Map<string, KatalogProduk>(
+      (katalog?.products ?? [])
+        .filter((p) => ids.includes(p.id))
+        .map((p) => [p.id, p]),
+    );
+    const hilang = ids.filter((id) => !fresh.has(id));
+    if (hilang.length > 0) {
+      try {
+        const res = await supabase
+          .from("products")
+          .select(PRODUCT_COLUMNS)
+          .in("id", hilang);
+        if (res.error) throw res.error;
+        for (const row of (res.data ?? []) as unknown as BarisProdukServer[]) {
+          fresh.set(row.id, keKatalogProduk(row));
+        }
+      } catch (err) {
+        setPendingBusyId(null);
+        setPendingError(`Memuat produk pending gagal: ${pesanError(err)}`);
+        return;
+      }
     }
     setPendingBusyId(null);
-    const fresh = new Map(
-      ((data ?? []) as unknown as Product[]).map((p) => [p.id, p]),
-    );
     const loaded: CartItem[] = txItems.map((item) => {
       const product = fresh.get(item.product_id);
       return {
@@ -601,6 +704,26 @@ export default function KasirClient({
     };
     setReceipt(receiptData);
     setModal("none");
+    // Stok tampilan cache langsung dikurangi supaya pencarian berikutnya
+    // tidak menampilkan stok lama; penyegaran server menyusul di latar.
+    setKatalog((prev) => {
+      if (!prev) return prev;
+      const kurang = new Map<string, number>();
+      for (const item of cartSnapshot) {
+        kurang.set(item.productId, (kurang.get(item.productId) ?? 0) + item.qty);
+      }
+      const next: Katalog = {
+        ...prev,
+        products: prev.products.map((p) =>
+          kurang.has(p.id)
+            ? { ...p, stock_good: Math.max(0, p.stock_good - kurang.get(p.id)!) }
+            : p,
+        ),
+      };
+      simpanCacheKatalog(next);
+      return next;
+    });
+    void segarkan();
     resetCart();
     setNotice({
       kind: "ok",
@@ -745,16 +868,42 @@ export default function KasirClient({
         </div>
       </div>
 
-      <div className="flex justify-end">
-        <PrintModeToggle
+      <div className="flex flex-wrap items-center gap-3">
+        <p className="flex items-center gap-2 text-xs text-ink-soft" role="status">
+          {katalog ? (
+            <>
+              Katalog per{" "}
+              {new Intl.DateTimeFormat("id-ID", {
+                hour: "2-digit",
+                minute: "2-digit",
+                hour12: false,
+                timeZone: "Asia/Jakarta",
+              }).format(new Date(katalog.savedAt))}{" "}
+              · {formatAngka(katalog.products.length)} produk tersimpan lokal
+            </>
+          ) : (
+            "Katalog lokal belum tersedia, pencarian lewat server"
+          )}
+          <button
+            type="button"
+            className="font-semibold text-accent-dark hover:underline disabled:opacity-50"
+            disabled={menyegarkan}
+            onClick={() => void segarkan(true)}
+          >
+            {menyegarkan ? "Menyegarkan…" : "Segarkan"}
+          </button>
+        </p>
+        <div className="ml-auto">
+          <PrintModeToggle
           mode={printer.mode}
           onChange={printer.setMode}
           deviceName={printer.deviceName}
           pairing={printer.pairing}
-          onPair={() => {
-            void printer.pair().then((err) => setPrintError(err));
-          }}
-        />
+            onPair={() => {
+              void printer.pair().then((err) => setPrintError(err));
+            }}
+          />
+        </div>
       </div>
 
       {notice && (
@@ -847,13 +996,24 @@ export default function KasirClient({
                           {product.name}
                         </span>
                         <span className="block text-xs text-ink-soft">
-                          {[
-                            product.categories?.name,
-                            product.merk,
-                            `Stok ${formatAngka(product.stock_good)}`,
-                          ]
+                          {[product.category, product.merk]
                             .filter(Boolean)
                             .join(" · ")}
+                          {[product.category, product.merk].some(Boolean)
+                            ? " · "
+                            : ""}
+                          <span
+                            className={
+                              product.stock_good <= 0
+                                ? "font-bold text-danger"
+                                : product.stock_good <= 10
+                                  ? "font-bold text-amber-warn"
+                                  : ""
+                            }
+                          >
+                            Stok {formatAngka(product.stock_good)}
+                            {product.stock_good <= 0 ? " (habis)" : ""}
+                          </span>
                         </span>
                       </span>
                       <span className="font-bold">
@@ -903,7 +1063,14 @@ export default function KasirClient({
                       className="py-8 text-center text-ink-soft"
                       style={{ textAlign: "center" }}
                     >
-                      Keranjang kosong. Ketik nama produk di kotak pencarian di atas, lalu klik produknya untuk menambahkan.
+                      <span className="block text-base font-bold text-ink">
+                        Keranjang masih kosong
+                      </span>
+                      <span className="mt-1 block">
+                        Ketik nama produk di kotak pencarian di atas, lalu
+                        klik produknya untuk menambahkan. Harga jual bisa
+                        dinego per baris.
+                      </span>
                     </td>
                   </tr>
                 ) : (
@@ -1101,7 +1268,7 @@ export default function KasirClient({
         </section>
 
         {/* Kanan: ringkasan */}
-        <aside className="space-y-4">
+        <aside className="space-y-4 lg:sticky lg:top-5">
           <section className="card space-y-3 p-4">
             <div className="flex items-center justify-between gap-2">
               <div>
@@ -1159,12 +1326,15 @@ export default function KasirClient({
               </div>
             </div>
 
-            <div className="border-t border-line pt-3">
-              <p className="text-xs font-bold tracking-wide text-ink-soft uppercase">
-                Total
+            <div className="rounded-lg bg-pine px-4 py-3 text-white">
+              <p className="text-xs font-bold tracking-wide text-white/70 uppercase">
+                Total bayar
               </p>
-              <p className="text-4xl font-extrabold tracking-tight text-pine">
+              <p className="text-4xl font-extrabold tracking-tight">
                 {formatRupiah(total)}
+              </p>
+              <p className="mt-0.5 text-xs text-white/70">
+                {formatAngka(totQty)} item · {customer.name}
               </p>
             </div>
 
@@ -1177,7 +1347,7 @@ export default function KasirClient({
             <button
               type="button"
               className="btn btn-primary w-full"
-              style={{ padding: "0.75rem 1rem", fontSize: "1rem" }}
+              style={{ padding: "0.9rem 1rem", fontSize: "1.05rem" }}
               onClick={openPay}
             >
               Bayar

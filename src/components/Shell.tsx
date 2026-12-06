@@ -6,18 +6,39 @@ import { usePathname } from "next/navigation";
 import LogoutButton from "@/components/LogoutButton";
 import type { Profile } from "@/lib/types";
 
-const MENU_KASIR = [
-  { href: "/kasir", label: "Kasir" },
-  { href: "/riwayat", label: "Riwayat Transaksi" },
+interface MenuItem {
+  href: string;
+  label: string;
+}
+
+const GRUP_KASIR: { judul: string; items: MenuItem[] }[] = [
+  {
+    judul: "Transaksi",
+    items: [
+      { href: "/kasir", label: "Kasir" },
+      { href: "/riwayat", label: "Riwayat Transaksi" },
+    ],
+  },
 ];
 
-const MENU_OWNER = [
-  { href: "/produk", label: "Produk" },
-  { href: "/barang-masuk", label: "Barang Masuk" },
-  { href: "/stok", label: "Stok Gudang" },
-  { href: "/pelanggan", label: "Pelanggan" },
-  { href: "/laporan", label: "Laporan Harian" },
-  { href: "/pengaturan", label: "Pengaturan" },
+const GRUP_OWNER: { judul: string; items: MenuItem[] }[] = [
+  ...GRUP_KASIR,
+  {
+    judul: "Gudang & Data",
+    items: [
+      { href: "/produk", label: "Produk" },
+      { href: "/barang-masuk", label: "Barang Masuk" },
+      { href: "/stok", label: "Stok Gudang" },
+      { href: "/pelanggan", label: "Pelanggan" },
+    ],
+  },
+  {
+    judul: "Laporan",
+    items: [
+      { href: "/laporan", label: "Laporan Harian" },
+      { href: "/pengaturan", label: "Pengaturan" },
+    ],
+  },
 ];
 
 export default function Shell({
@@ -35,8 +56,7 @@ export default function Shell({
   useEffect(() => {
     setPendingHref(null);
   }, [pathname]);
-  const menu =
-    profile.role === "owner" ? [...MENU_KASIR, ...MENU_OWNER] : MENU_KASIR;
+  const grup = profile.role === "owner" ? GRUP_OWNER : GRUP_KASIR;
   return (
     <div className="flex min-h-screen">
       {pendingHref && pendingHref !== pathname && (
@@ -47,8 +67,14 @@ export default function Shell({
           <p className="text-lg font-extrabold tracking-tight">KasirKuy</p>
           <p className="truncate text-xs text-white/60">{storeName}</p>
         </div>
-        <nav aria-label="Menu utama" className="flex-1 space-y-0.5 overflow-y-auto px-2 py-3">
-          {menu.map((item) => {
+        <nav aria-label="Menu utama" className="flex-1 overflow-y-auto px-2 py-3">
+          {grup.map((g) => (
+            <div key={g.judul} className="mb-4 last:mb-0">
+              <p className="px-3 pt-1 pb-1.5 text-[0.68rem] font-bold tracking-[0.14em] text-white/45 uppercase">
+                {g.judul}
+              </p>
+              <div className="space-y-0.5">
+          {g.items.map((item) => {
             const aktif =
               pathname === item.href ||
               pathname.startsWith(`${item.href}/`) ||
@@ -64,14 +90,17 @@ export default function Shell({
                 aria-current={aktif ? "page" : undefined}
                 className={
                   aktif
-                    ? "block rounded-md bg-white/15 px-3 py-2 text-sm font-bold text-white"
-                    : "block rounded-md px-3 py-2 text-sm font-medium text-white/85 hover:bg-white/10 hover:text-white"
+                    ? "block rounded-lg bg-white/15 px-3 py-2.5 text-sm font-bold text-white shadow-[inset_3px_0_0_var(--color-accent)]"
+                    : "block rounded-lg px-3 py-2.5 text-sm font-medium text-white/85 hover:bg-white/10 hover:text-white"
                 }
               >
                 {item.label}
               </Link>
             );
           })}
+              </div>
+            </div>
+          ))}
         </nav>
         <div className="border-t border-white/10 px-2 py-3">
           <p className="truncate px-3 pb-1 text-sm font-semibold">
@@ -83,7 +112,7 @@ export default function Shell({
           <LogoutButton />
         </div>
       </aside>
-      <main className="min-w-0 flex-1 px-4 py-5 sm:px-5">{children}</main>
+      <main className="min-w-0 flex-1 px-4 py-6 sm:px-6">{children}</main>
     </div>
   );
 }
