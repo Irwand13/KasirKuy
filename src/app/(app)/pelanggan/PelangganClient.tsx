@@ -8,6 +8,7 @@ import {
   SuccessBanner,
 } from "@/components/AdminUi";
 import { formatAngka } from "@/lib/format";
+import { pesanError } from "@/lib/errors";
 import { createClient } from "@/lib/supabase/client";
 import type { Customer } from "@/lib/types";
 
@@ -41,6 +42,7 @@ export default function PelangganClient({
   }, [customers, search]);
 
   async function muatUlang() {
+    try {
     const supabase = createClient();
     const { data, error: err } = await supabase
       .from("customers")
@@ -48,6 +50,9 @@ export default function PelangganClient({
       .order("name");
     if (err) setError(err.message);
     else setCustomers((data ?? []) as Customer[]);
+    } catch (err) {
+      setError(pesanError(err));
+    }
   }
 
   function bukaTambah() {
@@ -73,6 +78,8 @@ export default function PelangganClient({
       return;
     }
     setBusy(true);
+    let err: { message: string } | null = null;
+    try {
     setError(null);
     setInfo(null);
     const supabase = createClient();
@@ -81,9 +88,14 @@ export default function PelangganClient({
       phone: telepon.trim() || null,
       address: alamat.trim() || null,
     };
-    const { error: err } = editing
+    ({ error: err } = editing
       ? await supabase.from("customers").update(payload).eq("id", editing.id)
-      : await supabase.from("customers").insert(payload);
+      : await supabase.from("customers").insert(payload));
+    } catch (err) {
+      setBusy(false);
+      setError(pesanError(err));
+      return;
+    }
     setBusy(false);
     if (err) {
       setError(err.message);
@@ -97,13 +109,20 @@ export default function PelangganClient({
   async function hapus(c: Customer) {
     if (!window.confirm(`Hapus pelanggan "${c.name}"?`)) return;
     setBusy(true);
+    let err: { message: string } | null = null;
+    try {
     setError(null);
     setInfo(null);
     const supabase = createClient();
-    const { error: err } = await supabase
+    ({ error: err } = await supabase
       .from("customers")
       .delete()
-      .eq("id", c.id);
+      .eq("id", c.id));
+    } catch (err) {
+      setBusy(false);
+      setError(pesanError(err));
+      return;
+    }
     setBusy(false);
     if (err) {
       setError(err.message);

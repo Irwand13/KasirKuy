@@ -9,13 +9,19 @@ import {
   StatusBadge,
   SuccessBanner,
 } from "@/components/AdminUi";
-import { buatWorkbook, tebalkanHeader, unduhExcel } from "@/lib/excel";
+import {
+  buatWorkbook,
+  tebalkanHeader,
+  teksAmanExcel,
+  unduhExcel,
+} from "@/lib/excel";
 import {
   formatAngka,
   formatRupiah,
   hariIniWib,
   parseRupiahInput,
 } from "@/lib/format";
+import { pesanError } from "@/lib/errors";
 import { createClient } from "@/lib/supabase/client";
 import type { Category, Product } from "@/lib/types";
 
@@ -102,6 +108,7 @@ export default function ProdukClient({
   }, [products, search, filterKategori]);
 
   async function muatUlang() {
+    try {
     const supabase = createClient();
     const [produkRes, kategoriRes] = await Promise.all([
       supabase.from("products").select("*, categories(name)").order("name"),
@@ -111,6 +118,9 @@ export default function ProdukClient({
     else setProducts((produkRes.data ?? []) as Product[]);
     if (kategoriRes.error) setError(kategoriRes.error.message);
     else setCategories((kategoriRes.data ?? []) as Category[]);
+    } catch (err) {
+      setError(pesanError(err));
+    }
   }
 
   function bukaTambah() {
@@ -142,6 +152,8 @@ export default function ProdukClient({
       return;
     }
     setBusy(true);
+    let err: { message: string } | null = null;
+    try {
     setError(null);
     setInfo(null);
     const supabase = createClient();
@@ -152,14 +164,19 @@ export default function ProdukClient({
       barcode: barcode.trim() || null,
       price: harga,
     };
-    const { error: err } = editing
+    ({ error: err } = editing
       ? await supabase.from("products").update(payload).eq("id", editing.id)
       : await supabase.from("products").insert({
           ...payload,
           stock_good: parseRupiahInput(stokGood),
           stock_bad: parseRupiahInput(stokBad),
           is_active: true,
-        });
+        }));
+    } catch (err) {
+      setBusy(false);
+      setError(pesanError(err));
+      return;
+    }
     setBusy(false);
     if (err) {
       setError(err.message);
@@ -172,13 +189,20 @@ export default function ProdukClient({
 
   async function toggleAktif(p: Product) {
     setBusy(true);
+    let err: { message: string } | null = null;
+    try {
     setError(null);
     setInfo(null);
     const supabase = createClient();
-    const { error: err } = await supabase
+    ({ error: err } = await supabase
       .from("products")
       .update({ is_active: !p.is_active })
-      .eq("id", p.id);
+      .eq("id", p.id));
+    } catch (err) {
+      setBusy(false);
+      setError(pesanError(err));
+      return;
+    }
     setBusy(false);
     if (err) {
       setError(err.message);
@@ -202,9 +226,9 @@ export default function ProdukClient({
       tebalkanHeader(ws, KOLOM_EXCEL.length);
       for (const p of products) {
         const row = ws.addRow([
-          p.name,
-          p.categories?.name ?? "",
-          p.merk ?? "",
+          teksAmanExcel(p.name),
+          teksAmanExcel(p.categories?.name ?? ""),
+          teksAmanExcel(p.merk ?? ""),
           p.price,
           p.stock_good,
           p.stock_bad,
@@ -254,6 +278,11 @@ export default function ProdukClient({
       await wb.xlsx.load(await file.arrayBuffer());
       const ws = wb.worksheets[0];
       if (!ws) throw new Error("File tidak memiliki sheet.");
+      if (ws.rowCount > 2001) {
+        throw new Error(
+          "File terlalu besar (maksimal 2.000 baris produk per impor). Pecah file menjadi beberapa bagian.",
+        );
+      }
 
       const header = ws.getRow(1);
       const kolom = new Map<string, number>();

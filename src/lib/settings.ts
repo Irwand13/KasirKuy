@@ -1,7 +1,15 @@
+import { cache } from "react";
 import { createClient } from "@/lib/supabase/server";
 import { DEFAULT_SETTINGS, type StoreSettings } from "@/lib/types";
 
-export async function getSettings(): Promise<StoreSettings> {
+// cache(): layout + halaman berbagi satu query settings per request.
+export const getSettings = cache(async (): Promise<StoreSettings> => {
+  if (
+    !process.env.NEXT_PUBLIC_SUPABASE_URL ||
+    !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
+  ) {
+    return DEFAULT_SETTINGS;
+  }
   const supabase = await createClient();
   const { data } = await supabase.from("settings").select("key, value");
   const map = new Map((data ?? []).map((row) => [row.key, row.value]));
@@ -18,4 +26,4 @@ export async function getSettings(): Promise<StoreSettings> {
     receipt_columns:
       Number(map.get("receipt_columns")) || DEFAULT_SETTINGS.receipt_columns,
   };
-}
+});

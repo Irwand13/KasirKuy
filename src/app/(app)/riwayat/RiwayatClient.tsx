@@ -5,6 +5,7 @@ import { ErrorBanner, PageHeader, SuccessBanner } from "@/components/AdminUi";
 import PrintModeToggle, { usePrintMode } from "@/components/PrintModeToggle";
 import Receipt, { type ReceiptData } from "@/components/Receipt";
 import { formatAngka, formatRupiah, formatTanggalJam } from "@/lib/format";
+import { pesanError } from "@/lib/errors";
 import { createClient } from "@/lib/supabase/client";
 import type {
   PaymentMethod,
@@ -98,6 +99,7 @@ export default function RiwayatClient({
   }, [transactions, search]);
 
   async function muatUlang(): Promise<Transaction[]> {
+    try {
     const supabase = createClient();
     const { data, error: err } = await supabase
       .from("transactions")
@@ -112,6 +114,10 @@ export default function RiwayatClient({
     const list = (data ?? []) as Transaction[];
     setTransactions(list);
     return list;
+    } catch (err) {
+      setError(pesanError(err));
+      return transactions;
+    }
   }
 
   async function voidTransaksi(tx: Transaction) {
@@ -123,12 +129,19 @@ export default function RiwayatClient({
       return;
     }
     setBusy(true);
+    let err: { message: string } | null = null;
+    try {
     setError(null);
     setInfo(null);
     const supabase = createClient();
-    const { error: err } = await supabase.rpc("void_transaction", {
+    ({ error: err } = await supabase.rpc("void_transaction", {
       p_transaction_id: tx.id,
-    });
+    }));
+    } catch (err) {
+      setBusy(false);
+      setError(pesanError(err));
+      return;
+    }
     setBusy(false);
     if (err) {
       setError(err.message);

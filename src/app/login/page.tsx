@@ -1,7 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { pesanError } from "@/lib/errors";
 import { createClient, supabaseConfigured } from "@/lib/supabase/client";
 
 export default function LoginPage() {
@@ -10,21 +11,35 @@ export default function LoginPage() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const submittingRef = useRef(false);
   const configured = supabaseConfigured();
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (submittingRef.current) return;
+    submittingRef.current = true;
     setError(null);
     setLoading(true);
-    const supabase = createClient();
-    const { error } = await supabase.auth.signInWithPassword({
-      email: email.trim(),
-      password,
-    });
-    setLoading(false);
-    if (error) {
-      setError("Email atau kata sandi salah. Coba lagi.");
+    try {
+      const supabase = createClient();
+      const { error } = await supabase.auth.signInWithPassword({
+        email: email.trim(),
+        password,
+      });
+      if (error) {
+        setError(
+          /invalid login credentials/i.test(error.message)
+            ? "Email atau kata sandi salah. Coba lagi."
+            : pesanError(error),
+        );
+        return;
+      }
+    } catch (err) {
+      setError(pesanError(err));
       return;
+    } finally {
+      submittingRef.current = false;
+      setLoading(false);
     }
     router.push("/kasir");
     router.refresh();

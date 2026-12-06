@@ -7,8 +7,8 @@ export default async function KategoriPage() {
   await requireOwner();
   const supabase = await createClient();
   const [kategoriRes, produkRes] = await Promise.all([
-    supabase.from("categories").select("*").order("name"),
-    supabase.from("products").select("category_id"),
+    supabase.from("categories").select("*").order("name").limit(500),
+    supabase.from("products").select("category_id").limit(5000),
   ]);
   const jumlah = new Map<string, number>();
   for (const p of produkRes.data ?? []) {

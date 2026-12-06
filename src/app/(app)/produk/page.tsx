@@ -7,8 +7,12 @@ export default async function ProdukPage() {
   await requireOwner();
   const supabase = await createClient();
   const [produkRes, kategoriRes] = await Promise.all([
-    supabase.from("products").select("*, categories(name)").order("name"),
-    supabase.from("categories").select("*").order("name"),
+    supabase
+      .from("products")
+      .select("*, categories(name)")
+      .order("name")
+      .limit(2000),
+    supabase.from("categories").select("*").order("name").limit(500),
   ]);
   return (
     <ProdukClient

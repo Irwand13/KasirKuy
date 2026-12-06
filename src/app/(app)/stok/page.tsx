@@ -11,7 +11,8 @@ export default async function StokPage() {
       .from("products")
       .select("*, categories(name)")
       .eq("is_active", true)
-      .order("name"),
+      .order("name")
+      .limit(2000),
     supabase
       .from("stock_movements")
       .select("*, products(name), profiles(name)")

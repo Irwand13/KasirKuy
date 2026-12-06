@@ -12,6 +12,7 @@ import {
   lineSubtotal,
   quickCashAmounts,
   toRpcItems,
+  validateCart,
   type CartItem,
 } from "@/lib/cart";
 import {
@@ -20,6 +21,7 @@ import {
   formatTanggalJam,
   parseRupiahInput,
 } from "@/lib/format";
+import { pesanError } from "@/lib/errors";
 import { createClient } from "@/lib/supabase/client";
 import type {
   Customer,
@@ -130,15 +132,7 @@ export default function KasirClient({
     items.length === 0 ? -1 : Math.min(Math.max(selected, 0), items.length - 1);
   const change = changeAmount(paid, total);
 
-  const validationError = ((): string | null => {
-    for (const item of items) {
-      if (item.qty < 1) return `Qty ${item.name} harus minimal 1.`;
-      if (item.discount > item.priceSold * item.qty)
-        return `Diskon ${item.name} melebihi nilai item (${formatRupiah(item.priceSold * item.qty)}).`;
-    }
-    if (discountTotal > subtotal) return "Diskon total melebihi subtotal.";
-    return null;
-  })();
+  const validationError = validateCart(items, discountTotal);
 
   function focusSearch() {
     searchRef.current?.focus();
@@ -183,6 +177,7 @@ export default function KasirClient({
     setSearching(true);
     let cancelled = false;
     const timer = setTimeout(async () => {
+      try {
       const { data, error } = await supabase
         .from("products")
         .select(PRODUCT_COLUMNS)
@@ -200,6 +195,12 @@ export default function KasirClient({
       setResults((data ?? []) as unknown as Product[]);
       setHighlight(0);
       setDropdownOpen(true);
+      } catch (err) {
+        if (cancelled) return;
+        setSearching(false);
+        setResults([]);
+        setNotice({ kind: "error", text: `Pencarian gagal: ${pesanError(err)}` });
+      }
     }, 200);
     return () => {
       cancelled = true;
@@ -213,6 +214,7 @@ export default function KasirClient({
     let cancelled = false;
     setCustLoading(true);
     const timer = setTimeout(async () => {
+      try {
       let request = supabase
         .from("customers")
         .select("id, name, phone, address")
@@ -233,6 +235,15 @@ export default function KasirClient({
       }
       setCustResults((data ?? []) as unknown as Customer[]);
       setCustHighlight(0);
+      } catch (err) {
+        if (cancelled) return;
+        setCustLoading(false);
+        setCustResults([]);
+        setNotice({
+          kind: "error",
+          text: `Memuat pelanggan gagal: ${pesanError(err)}`,
+        });
+      }
     }, 200);
     return () => {
       cancelled = true;
@@ -345,20 +356,27 @@ export default function KasirClient({
   async function loadPendingList() {
     setPendingLoading(true);
     setPendingError(null);
+    try {
     const { data, error } = await supabase
       .from("transactions")
       .select(
         "id, invoice_no, user_id, customer_id, status, subtotal, discount_total, total, paid, change_amount, payment_method, created_at, completed_at, customers(name), profiles(name), transaction_items(*)",
       )
       .eq("status", "pending")
-      .order("created_at", { ascending: false });
-    setPendingLoading(false);
+      .order("created_at", { ascending: false })
+      .limit(100);
     if (error) {
       setPendingList([]);
       setPendingError(`Memuat daftar pending gagal: ${error.message}`);
       return;
     }
     setPendingList((data ?? []) as unknown as Transaction[]);
+    } catch (err) {
+      setPendingList([]);
+      setPendingError(`Memuat daftar pending gagal: ${pesanError(err)}`);
+    } finally {
+      setPendingLoading(false);
+    }
   }
 
   // Simpan keranjang saat ini sebagai pending (bila ada isi), lalu buka daftar.
@@ -370,17 +388,24 @@ export default function KasirClient({
         return;
       }
       setSavingPending(true);
-      const { error } = await supabase.rpc("save_pending", {
-        p_customer_id: customer.id,
-        p_items: toRpcItems(items),
-        p_discount_total: discountTotal,
-        p_pending_id: pendingId,
-      });
-      setSavingPending(false);
-      if (error) {
+      let saveError: string | null = null;
+      try {
+        const { error } = await supabase.rpc("save_pending", {
+          p_customer_id: customer.id,
+          p_items: toRpcItems(items),
+          p_discount_total: discountTotal,
+          p_pending_id: pendingId,
+        });
+        if (error) saveError = pesanError(error);
+      } catch (err) {
+        saveError = pesanError(err);
+      } finally {
+        setSavingPending(false);
+      }
+      if (saveError) {
         setNotice({
           kind: "error",
-          text: `Gagal menyimpan pending: ${error.message}`,
+          text: `Gagal menyimpan pending: ${saveError}`,
         });
         return;
       }
@@ -401,15 +426,20 @@ export default function KasirClient({
     setPendingError(null);
     // Harga master & stok diambil ulang agar segar.
     const ids = [...new Set(txItems.map((item) => item.product_id))];
-    const { data, error } = await supabase
-      .from("products")
-      .select(PRODUCT_COLUMNS)
-      .in("id", ids);
-    setPendingBusyId(null);
-    if (error) {
-      setPendingError(`Memuat produk pending gagal: ${error.message}`);
+    let data: unknown = null;
+    try {
+      const res = await supabase
+        .from("products")
+        .select(PRODUCT_COLUMNS)
+        .in("id", ids);
+      if (res.error) throw res.error;
+      data = res.data;
+    } catch (err) {
+      setPendingBusyId(null);
+      setPendingError(`Memuat produk pending gagal: ${pesanError(err)}`);
       return;
     }
+    setPendingBusyId(null);
     const fresh = new Map(
       ((data ?? []) as unknown as Product[]).map((p) => [p.id, p]),
     );
@@ -444,17 +474,26 @@ export default function KasirClient({
   async function deletePending(tx: Transaction) {
     setPendingBusyId(tx.id);
     setPendingError(null);
-    const { error } = await supabase
-      .from("transactions")
-      .delete()
-      .eq("id", tx.id);
-    setPendingBusyId(null);
-    setConfirmDeleteId(null);
-    if (error) {
-      setPendingError(`Gagal menghapus pending: ${error.message}`);
-      return;
+    try {
+      const { data, error } = await supabase
+        .from("transactions")
+        .delete()
+        .eq("id", tx.id)
+        .select("id");
+      if (error) throw error;
+      if (!data || data.length === 0) {
+        setPendingError(
+          "Pending tidak terhapus (mungkin milik kasir lain atau sudah berubah). Muat ulang daftar.",
+        );
+        return;
+      }
+      setPendingList(pendingList.filter((row) => row.id !== tx.id));
+    } catch (err) {
+      setPendingError(`Gagal menghapus pending: ${pesanError(err)}`);
+    } finally {
+      setPendingBusyId(null);
+      setConfirmDeleteId(null);
     }
-    setPendingList(pendingList.filter((row) => row.id !== tx.id));
   }
 
   async function doCheckout() {
@@ -472,19 +511,34 @@ export default function KasirClient({
     setPayError(null);
     const cartSnapshot = items;
     const customerSnapshot = customer;
-    const { data, error } = await supabase.rpc("checkout", {
-      p_customer_id: customer.id,
-      p_items: toRpcItems(items),
-      p_discount_total: discountTotal,
-      p_paid: paid,
-      p_payment_method: method,
-      p_pending_id: pendingId,
-    });
-    payingRef.current = false;
-    setPaying(false);
-    if (error) {
-      // Keranjang tidak hilang, modal tetap terbuka.
-      setPayError(error.message);
+    let data: unknown = null;
+    try {
+      const res = await supabase.rpc("checkout", {
+        p_customer_id: customer.id,
+        p_items: toRpcItems(items),
+        p_discount_total: discountTotal,
+        p_paid: paid,
+        p_payment_method: method,
+        p_pending_id: pendingId,
+      });
+      if (res.error) throw res.error;
+      data = res.data;
+    } catch (err) {
+      // Keranjang tidak hilang, modal tetap terbuka. Catatan: bila jaringan
+      // putus tepat sesudah server menyimpan, cek Riwayat sebelum bayar ulang
+      // agar tidak terjadi transaksi ganda.
+      setPayError(
+        `${pesanError(err)} Bila ragu apakah transaksi sudah tersimpan, cek menu Riwayat dulu sebelum membayar ulang.`,
+      );
+      return;
+    } finally {
+      payingRef.current = false;
+      setPaying(false);
+    }
+    if (!data) {
+      setPayError(
+        "Server tidak mengembalikan hasil transaksi. Cek menu Riwayat sebelum membayar ulang.",
+      );
       return;
     }
     const result = data as unknown as CheckoutResult;
@@ -659,6 +713,7 @@ export default function KasirClient({
       {notice && (
         <div
           role="status"
+          aria-live="polite"
           className={
             notice.kind === "ok"
               ? "rounded-md border border-accent/40 bg-accent/10 px-3 py-2 text-sm font-medium text-accent-dark"
@@ -878,7 +933,7 @@ export default function KasirClient({
                           <div className="flex items-center justify-end gap-1">
                             <button
                               type="button"
-                              className="btn px-2 py-1 text-sm font-bold"
+                              className="btn min-h-9 min-w-9 px-2 py-1 text-base font-bold"
                               aria-label={`Kurangi qty ${item.name}`}
                               onClick={(e) => {
                                 e.stopPropagation();
@@ -917,7 +972,7 @@ export default function KasirClient({
                             />
                             <button
                               type="button"
-                              className="btn px-2 py-1 text-sm font-bold"
+                              className="btn min-h-9 min-w-9 px-2 py-1 text-base font-bold"
                               aria-label={`Tambah qty ${item.name}`}
                               onClick={(e) => {
                                 e.stopPropagation();
@@ -1065,7 +1120,12 @@ export default function KasirClient({
             if (e.target === e.currentTarget && !paying) closeModal();
           }}
         >
-          <div className="card w-full max-w-md space-y-4 p-5">
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Pembayaran"
+            className="card w-full max-w-md space-y-4 p-5"
+          >
             <div className="flex items-start justify-between">
               <div>
                 <h2 className="text-lg font-extrabold">Pembayaran</h2>
@@ -1199,7 +1259,12 @@ export default function KasirClient({
             if (e.target === e.currentTarget) closeModal();
           }}
         >
-          <div className="card w-full max-w-md space-y-3 p-5">
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Pilih pelanggan"
+            className="card w-full max-w-md space-y-3 p-5"
+          >
             <h2 className="text-lg font-extrabold">Pilih pelanggan</h2>
             <input
               className="input"
@@ -1250,7 +1315,12 @@ export default function KasirClient({
             if (e.target === e.currentTarget) closeModal();
           }}
         >
-          <div className="card w-full max-w-2xl space-y-3 p-5">
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Transaksi pending"
+            className="card w-full max-w-2xl space-y-3 p-5"
+          >
             <div className="flex items-center justify-between">
               <h2 className="text-lg font-extrabold">Transaksi pending</h2>
               <button type="button" className="btn" onClick={closeModal}>

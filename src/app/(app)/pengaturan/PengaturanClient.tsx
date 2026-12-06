@@ -7,6 +7,7 @@ import {
   PageHeader,
   SuccessBanner,
 } from "@/components/AdminUi";
+import { pesanError } from "@/lib/errors";
 import { createClient } from "@/lib/supabase/client";
 import type { StoreSettings } from "@/lib/types";
 
@@ -48,6 +49,8 @@ export default function PengaturanClient({
       return;
     }
     setBusy(true);
+    let err: { message: string } | null = null;
+    try {
     setError(null);
     setInfo(null);
     const supabase = createClient();
@@ -60,9 +63,14 @@ export default function PengaturanClient({
       { key: "paper_width_mm", value: String(form.paper_width_mm) },
       { key: "receipt_columns", value: String(form.receipt_columns) },
     ];
-    const { error: err } = await supabase
+    ({ error: err } = await supabase
       .from("settings")
-      .upsert(rows, { onConflict: "key" });
+      .upsert(rows, { onConflict: "key" }));
+    } catch (err) {
+      setBusy(false);
+      setError(pesanError(err));
+      return;
+    }
     setBusy(false);
     if (err) {
       setError(err.message);

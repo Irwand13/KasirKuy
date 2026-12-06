@@ -14,6 +14,7 @@ import {
   selisihOpname,
   stokMenipis,
 } from "@/lib/gudang";
+import { pesanError } from "@/lib/errors";
 import { createClient } from "@/lib/supabase/client";
 import type { Product, StockMovement } from "@/lib/types";
 
@@ -84,6 +85,7 @@ export default function StokClient({
       : null;
 
   async function muatUlang() {
+    try {
     const supabase = createClient();
     const [produkRes, mutasiRes] = await Promise.all([
       supabase
@@ -101,6 +103,9 @@ export default function StokClient({
     else setProducts((produkRes.data ?? []) as Product[]);
     if (mutasiRes.error) setError(mutasiRes.error.message);
     else setMovements((mutasiRes.data ?? []) as StockMovement[]);
+    } catch (err) {
+      setError(pesanError(err));
+    }
   }
 
   function bukaAksi(product: Product, type: AksiStok) {
@@ -124,15 +129,22 @@ export default function StokClient({
       return;
     }
     setBusy(true);
+    let err: { message: string } | null = null;
+    try {
     setError(null);
     setInfo(null);
     const supabase = createClient();
-    const { error: err } = await supabase.rpc("adjust_stock", {
+    ({ error: err } = await supabase.rpc("adjust_stock", {
       p_product_id: aksi.product.id,
       p_type: aksi.type,
       p_qty: jumlah,
       p_note: catatan.trim() || null,
-    });
+    }));
+    } catch (err) {
+      setBusy(false);
+      setError(pesanError(err));
+      return;
+    }
     setBusy(false);
     if (err) {
       setError(err.message);
@@ -163,15 +175,22 @@ export default function StokClient({
       return;
     }
     setBusy(true);
+    let err: { message: string } | null = null;
+    try {
     setError(null);
     setInfo(null);
     const supabase = createClient();
-    const { error: err } = await supabase.rpc("adjust_stock", {
+    ({ error: err } = await supabase.rpc("adjust_stock", {
       p_product_id: opnameProduk.id,
       p_type: "correction",
       p_qty: opnameSelisih,
       p_note: `Opname: sistem ${opnameProduk.stock_good} \u2192 fisik ${opnameFisikAngka}`,
-    });
+    }));
+    } catch (err) {
+      setBusy(false);
+      setError(pesanError(err));
+      return;
+    }
     setBusy(false);
     if (err) {
       setError(err.message);

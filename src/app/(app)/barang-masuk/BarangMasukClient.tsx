@@ -8,6 +8,7 @@ import {
   SuccessBanner,
 } from "@/components/AdminUi";
 import { formatAngka, formatTanggalJam, hariIniWib } from "@/lib/format";
+import { pesanError } from "@/lib/errors";
 import { createClient } from "@/lib/supabase/client";
 import { hariBerikutnya } from "@/lib/tanggal";
 import type { Product, StockMovement } from "@/lib/types";
@@ -49,6 +50,7 @@ export default function BarangMasukClient({
   }, [products, cari]);
 
   async function muatRiwayat(dariTgl: string, sampaiTgl: string) {
+    try {
     const supabase = createClient();
     let request = supabase
       .from("stock_movements")
@@ -68,9 +70,13 @@ export default function BarangMasukClient({
       return;
     }
     setRiwayat((data ?? []) as StockMovement[]);
+    } catch (err) {
+      setError(pesanError(err));
+    }
   }
 
   async function muatProduk() {
+    try {
     const supabase = createClient();
     const { data, error: err } = await supabase
       .from("products")
@@ -82,6 +88,9 @@ export default function BarangMasukClient({
       return;
     }
     setProducts((data ?? []) as Product[]);
+    } catch (err) {
+      setError(pesanError(err));
+    }
   }
 
   function pilihProduk(p: Product) {
@@ -110,12 +119,15 @@ export default function BarangMasukClient({
       return;
     }
     setBusy(true);
+    let err: { message: string } | null = null;
+    let args: Record<string, unknown> = {};
+    try {
     setError(null);
     setInfo(null);
     const supabase = createClient();
     // Tanggal hari ini: panggil RPC seperti biasa. Tanggal lain memakai
     // parameter p_created_at dari migrasi 0004.
-    const args: Record<string, unknown> = {
+    args = {
       p_product_id: terpilih.id,
       p_type: "in",
       p_qty: jumlah,
@@ -124,7 +136,12 @@ export default function BarangMasukClient({
     if (tanggal !== hariIniWib()) {
       args.p_created_at = `${tanggal}T12:00:00+07:00`;
     }
-    const { error: err } = await supabase.rpc("adjust_stock", args);
+    ({ error: err } = await supabase.rpc("adjust_stock", args));
+    } catch (err) {
+      setBusy(false);
+      setError(pesanError(err));
+      return;
+    }
     setBusy(false);
     if (err) {
       setError(
@@ -152,8 +169,11 @@ export default function BarangMasukClient({
     }
     setError(null);
     setFilterBusy(true);
-    await muatRiwayat(dari, sampai);
-    setFilterBusy(false);
+    try {
+      await muatRiwayat(dari, sampai);
+    } finally {
+      setFilterBusy(false);
+    }
   }
 
   async function resetFilter() {
@@ -161,8 +181,11 @@ export default function BarangMasukClient({
     setSampai("");
     setError(null);
     setFilterBusy(true);
-    await muatRiwayat("", "");
-    setFilterBusy(false);
+    try {
+      await muatRiwayat("", "");
+    } finally {
+      setFilterBusy(false);
+    }
   }
 
   return (

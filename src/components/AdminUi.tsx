@@ -25,7 +25,10 @@ export function PageHeader({
 export function ErrorBanner({ message }: { message: string | null }) {
   if (!message) return null;
   return (
-    <div className="mb-4 rounded-md border border-danger/40 bg-danger/5 px-3 py-2 text-sm font-medium text-danger">
+    <div
+      role="alert"
+      className="mb-4 rounded-md border border-danger/40 bg-danger/5 px-3 py-2 text-sm font-medium text-danger"
+    >
       {message}
     </div>
   );
@@ -34,7 +37,10 @@ export function ErrorBanner({ message }: { message: string | null }) {
 export function SuccessBanner({ message }: { message: string | null }) {
   if (!message) return null;
   return (
-    <div className="mb-4 rounded-md border border-accent/40 bg-accent/5 px-3 py-2 text-sm font-medium text-accent-dark">
+    <div
+      role="status"
+      className="mb-4 rounded-md border border-accent/40 bg-accent/5 px-3 py-2 text-sm font-medium text-accent-dark"
+    >
       {message}
     </div>
   );

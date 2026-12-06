@@ -1,8 +1,14 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { ErrorBanner, PageHeader } from "@/components/AdminUi";
-import { buatWorkbook, tebalkanHeader, unduhExcel } from "@/lib/excel";
+import {
+  buatWorkbook,
+  tebalkanHeader,
+  teksAmanExcel,
+  unduhExcel,
+} from "@/lib/excel";
+import { pesanError } from "@/lib/errors";
 import {
   formatAngka,
   formatRupiah,
@@ -39,6 +45,7 @@ export default function LaporanClient({
   const [transactions, setTransactions] = useState(initialTransactions);
   const [error, setError] = useState<string | null>(initialError);
   const [busy, setBusy] = useState(false);
+  const requestRef = useRef(0);
 
   const selesai = useMemo(
     () => transactions.filter((tx) => tx.status === "completed"),
@@ -98,23 +105,39 @@ export default function LaporanClient({
   async function gantiTanggal(tgl: string) {
     setTanggal(tgl);
     if (!tgl) return;
+    const requestId = ++requestRef.current;
     setBusy(true);
     setError(null);
-    const { mulai, selesai: akhir } = rentangHariWib(tgl);
-    const supabase = createClient();
-    const { data, error: err } = await supabase
-      .from("transactions")
-      .select("*, customers(name), profiles(name), transaction_items(*)")
-      .in("status", ["completed", "void"])
-      .gte("completed_at", mulai)
-      .lt("completed_at", akhir)
-      .order("completed_at", { ascending: true });
-    setBusy(false);
-    if (err) {
-      setError(err.message);
-      return;
+    try {
+      const { mulai, selesai: akhir } = rentangHariWib(tgl);
+      const supabase = createClient();
+      const { data, error: err } = await supabase
+        .from("transactions")
+        .select(
+          "id, invoice_no, user_id, customer_id, status, subtotal, discount_total, total, paid, change_amount, payment_method, created_at, completed_at, customers(name), profiles(name), transaction_items(id, transaction_id, product_id, product_name, price_master, price_sold, qty, discount, subtotal)",
+        )
+        .in("status", ["completed", "void"])
+        .gte("completed_at", mulai)
+        .lt("completed_at", akhir)
+        .order("completed_at", { ascending: true })
+        .limit(2000);
+      if (requestId !== requestRef.current) return;
+      if (err) throw err;
+      const rows = (data ?? []) as unknown as Transaction[];
+      setTransactions(rows);
+      if (rows.length >= 2000) {
+        setError(
+          "Transaksi hari ini mencapai batas tampil 2.000 baris; angka ringkasan mungkin belum mencakup semuanya.",
+        );
+      }
+    } catch (err) {
+      if (requestId !== requestRef.current) return;
+      // Kosongkan agar angka tanggal lama tidak terbaca sebagai tanggal baru.
+      setTransactions([]);
+      setError(pesanError(err));
+    } finally {
+      if (requestId === requestRef.current) setBusy(false);
     }
-    setTransactions((data ?? []) as Transaction[]);
   }
 
   async function exportExcel() {
@@ -168,8 +191,8 @@ export default function LaporanClient({
         const row = wsTx.addRow([
           tx.invoice_no ?? "",
           tx.completed_at ? formatTanggalJam(tx.completed_at) : "",
-          tx.customers?.name ?? "Umum",
-          tx.profiles?.name ?? "",
+          teksAmanExcel(tx.customers?.name ?? "Umum"),
+          teksAmanExcel(tx.profiles?.name ?? ""),
           tx.payment_method ? LABEL_METODE[tx.payment_method] : "",
           tx.subtotal,
           tx.discount_total,

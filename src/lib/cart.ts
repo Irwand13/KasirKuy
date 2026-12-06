@@ -45,6 +45,26 @@ export function quickCashAmounts(total: number): number[] {
   return [...amounts].sort((a, b) => a - b).slice(0, 5);
 }
 
+// Validasi keranjang sebelum simpan pending / checkout. Mengembalikan
+// pesan kesalahan pertama, atau null bila keranjang layak diproses.
+export function validateCart(
+  items: CartItem[],
+  discountTotal: number,
+): string | null {
+  for (const item of items) {
+    if (!Number.isInteger(item.qty) || item.qty < 1)
+      return `Qty ${item.name} harus bilangan bulat minimal 1.`;
+    if (item.priceSold < 1)
+      return `Harga jual ${item.name} tidak boleh 0. Isi harga nego, atau beri diskon penuh bila memang gratis.`;
+    if (item.discount < 0 || item.discount > item.priceSold * item.qty)
+      return `Diskon ${item.name} melebihi nilai item.`;
+  }
+  if (discountTotal < 0) return "Diskon total tidak boleh negatif.";
+  if (discountTotal > cartSubtotal(items))
+    return "Diskon total melebihi subtotal.";
+  return null;
+}
+
 export function toRpcItems(items: CartItem[]) {
   return items.map((item) => ({
     product_id: item.productId,

@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { ErrorBanner, PageHeader, SuccessBanner } from "@/components/AdminUi";
 import { formatAngka } from "@/lib/format";
+import { pesanError } from "@/lib/errors";
 import { createClient } from "@/lib/supabase/client";
 import type { Category } from "@/lib/types";
 
@@ -26,6 +27,7 @@ export default function KategoriClient({
   const [busy, setBusy] = useState(false);
 
   async function muatUlang() {
+    try {
     const supabase = createClient();
     const [kategoriRes, produkRes] = await Promise.all([
       supabase.from("categories").select("*").order("name"),
@@ -46,6 +48,9 @@ export default function KategoriClient({
         jumlahProduk: jumlah.get(k.id) ?? 0,
       })),
     );
+    } catch (err) {
+      setError(pesanError(err));
+    }
   }
 
   async function tambah(e: React.FormEvent) {
@@ -53,12 +58,19 @@ export default function KategoriClient({
     const nama = namaBaru.trim();
     if (!nama) return;
     setBusy(true);
+    let err: { message: string } | null = null;
+    try {
     setError(null);
     setInfo(null);
     const supabase = createClient();
-    const { error: err } = await supabase
+    ({ error: err } = await supabase
       .from("categories")
-      .insert({ name: nama });
+      .insert({ name: nama }));
+    } catch (err) {
+      setBusy(false);
+      setError(pesanError(err));
+      return;
+    }
     setBusy(false);
     if (err) {
       setError(err.message);
@@ -76,13 +88,20 @@ export default function KategoriClient({
       return;
     }
     setBusy(true);
+    let err: { message: string } | null = null;
+    try {
     setError(null);
     setInfo(null);
     const supabase = createClient();
-    const { error: err } = await supabase
+    ({ error: err } = await supabase
       .from("categories")
       .update({ name: nama })
-      .eq("id", id);
+      .eq("id", id));
+    } catch (err) {
+      setBusy(false);
+      setError(pesanError(err));
+      return;
+    }
     setBusy(false);
     if (err) {
       setError(err.message);
@@ -100,13 +119,20 @@ export default function KategoriClient({
         : `Hapus kategori "${row.name}"?`;
     if (!window.confirm(pesan)) return;
     setBusy(true);
+    let err: { message: string } | null = null;
+    try {
     setError(null);
     setInfo(null);
     const supabase = createClient();
-    const { error: err } = await supabase
+    ({ error: err } = await supabase
       .from("categories")
       .delete()
-      .eq("id", row.id);
+      .eq("id", row.id));
+    } catch (err) {
+      setBusy(false);
+      setError(pesanError(err));
+      return;
+    }
     setBusy(false);
     if (err) {
       setError(err.message);

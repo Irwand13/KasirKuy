@@ -12,15 +12,18 @@ export default async function LaporanPage() {
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("transactions")
-    .select("*, customers(name), profiles(name), transaction_items(*)")
+    .select(
+      "id, invoice_no, user_id, customer_id, status, subtotal, discount_total, total, paid, change_amount, payment_method, created_at, completed_at, customers(name), profiles(name), transaction_items(id, transaction_id, product_id, product_name, price_master, price_sold, qty, discount, subtotal)",
+    )
     .in("status", ["completed", "void"])
     .gte("completed_at", mulai)
     .lt("completed_at", selesai)
-    .order("completed_at", { ascending: true });
+    .order("completed_at", { ascending: true })
+    .limit(2000);
   return (
     <LaporanClient
       initialTanggal={tanggal}
-      initialTransactions={(data ?? []) as Transaction[]}
+      initialTransactions={(data ?? []) as unknown as Transaction[]}
       initialError={error?.message ?? null}
     />
   );

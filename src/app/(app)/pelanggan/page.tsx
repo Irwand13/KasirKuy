@@ -9,7 +9,8 @@ export default async function PelangganPage() {
   const { data, error } = await supabase
     .from("customers")
     .select("*")
-    .order("name");
+    .order("name")
+    .limit(1000);
   return (
     <PelangganClient
       initialCustomers={(data ?? []) as Customer[]}

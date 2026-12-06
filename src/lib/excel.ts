@@ -7,6 +7,12 @@ export async function buatWorkbook(): Promise<Workbook> {
   return new ExcelJS.Workbook();
 }
 
+// Cegah formula injection: teks dari database yang diawali = + - @
+// (mis. nama produk hasil impor) tidak boleh dieksekusi Excel sebagai rumus.
+export function teksAmanExcel(teks: string): string {
+  return /^[=+\-@\t\r]/.test(teks) ? `'${teks}` : teks;
+}
+
 export function unduhExcel(buffer: ArrayBuffer, namaFile: string): void {
   const blob = new Blob([buffer], {
     type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
