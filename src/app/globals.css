@@ -107,18 +107,6 @@ body {
   text-align: right;
 }
 
-.kbd {
-  display: inline-block;
-  border: 1px solid var(--color-line);
-  border-bottom-width: 2px;
-  border-radius: 4px;
-  background: #fff;
-  padding: 0 0.3rem;
-  font-size: 0.72rem;
-  font-weight: 700;
-  line-height: 1.4;
-}
-
 /* Struk: hanya tampil saat print. Printer toko Epson TM-U220B dot
    matrix: kertas roll 76mm, area cetak ±63mm, 40 kolom Font A.
    Lebar kertas/kolom dari settings (lihat komponen Receipt). */

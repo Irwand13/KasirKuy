@@ -58,6 +58,7 @@ await db.exec(`
 await db.exec(sql("supabase/migrations/0001_schema.sql"));
 await db.exec(sql("supabase/migrations/0002_rls.sql"));
 await db.exec(sql("supabase/migrations/0003_functions.sql"));
+await db.exec(sql("supabase/migrations/0004_adjust_stock_tanggal.sql"));
 await db.exec(sql("supabase/seed.sql"));
 await db.exec(`
   insert into public.profiles (id, name, role) values
@@ -207,6 +208,24 @@ const adj2 = (
   await one(`select adjust_stock($1, 'to_bad', 3, 'Karung sobek') as r`, [biru5.id])
 ).r;
 check("pindah ke bad", adj2.stock_bad === 3);
+await db.query(
+  `select adjust_stock($1, 'in', 7, 'Surat jalan kemarin', '2026-12-05T12:00:00+07:00')`,
+  [biru5.id],
+);
+const backdated = await one(
+  `select to_char(created_at at time zone 'Asia/Jakarta', 'YYYY-MM-DD') as tgl
+   from stock_movements where note = 'Surat jalan kemarin'`,
+);
+check("barang masuk tanggal lampau tercatat", backdated.tgl === "2026-12-05");
+await expectError(
+  "tanggal mutasi masa depan ditolak",
+  () =>
+    db.query(
+      `select adjust_stock($1, 'in', 1, null, now() + interval '7 days')`,
+      [biru5.id],
+    ),
+  /masa depan/,
+);
 await asUser(KASIR);
 await expectError(
   "kasir adjust stok ditolak",

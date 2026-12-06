@@ -3,11 +3,13 @@
 Sistem kasir online untuk **ELSEA GROSIR** (grosir beras, Karangploso Malang).
 Next.js + Supabase (Postgres + Auth) + Vercel.
 
-Fitur: layar kasir full keyboard (F2 cari barang, F3 diskon, F4 pending,
-F5 pelanggan, End bayar — sama seperti aplikasi vendor lama), harga nego
-per item, diskon item + total, stok good/bad, master produk/kategori/
-pelanggan, import & export Excel, riwayat transaksi + cetak ulang struk,
-laporan penjualan harian, void transaksi khusus owner.
+Fitur: layar kasir klik/tombol (cari produk, diskon, pending, pelanggan,
+bayar — tanpa shortcut keyboard), harga nego per item, diskon item +
+total, stok good/bad, manajemen gudang (barang masuk dengan catatan
+supplier/surat jalan + riwayat berfilter tanggal, ringkasan nilai stok,
+peringatan stok menipis, stok opname), master produk/kategori/pelanggan,
+import & export Excel, riwayat transaksi + cetak ulang struk, laporan
+penjualan harian, void transaksi khusus owner.
 Tanpa scanner barcode, tanpa payment gateway, tanpa piutang.
 
 ## Go-live (sekali saja)
@@ -28,7 +30,9 @@ isi file, Run, tunggu sukses, lanjut berikutnya):
 1. `supabase/migrations/0001_schema.sql`
 2. `supabase/migrations/0002_rls.sql`
 3. `supabase/migrations/0003_functions.sql`
-4. `supabase/seed.sql` — data awal ELSEA GROSIR (5 produk WAROK,
+4. `supabase/migrations/0004_adjust_stock_tanggal.sql` — barang masuk
+   bisa dicatat dengan tanggal selain hari ini
+5. `supabase/seed.sql` — data awal ELSEA GROSIR (5 produk WAROK,
    pelanggan UMUM + BERKAH JAYA, pengaturan toko)
 
 ### 3. Buat user owner & kasir
@@ -145,16 +149,16 @@ Verifikasi:
 
 ```bash
 npm run typecheck   # tsc --noEmit
-npm test            # unit test keranjang + format struk 40 kolom (vitest)
+npm test            # unit test keranjang, gudang, format struk (vitest)
 npm run test:sql    # uji migrations + RPC di Postgres WASM lokal (PGlite)
 npm run build
 ```
 
 ## Struktur
 
-- `src/app/(app)/kasir` — layar kasir keyboard-first
-- `src/app/(app)/...` — produk, kategori, pelanggan, stok, riwayat,
-  laporan, pengaturan
+- `src/app/(app)/kasir` — layar kasir klik/tombol
+- `src/app/(app)/...` — produk, barang masuk, stok gudang, kategori,
+  pelanggan, riwayat, laporan, pengaturan
 - `src/lib/cart.ts` — logika keranjang murni (teruji unit test)
 - `src/lib/receipt.ts` — format struk teks 40 kolom TM-U220B (teruji
   unit test)

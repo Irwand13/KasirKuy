@@ -7,7 +7,13 @@ import {
   PageHeader,
   SuccessBanner,
 } from "@/components/AdminUi";
-import { formatAngka, formatTanggalJam } from "@/lib/format";
+import { formatAngka, formatRupiah, formatTanggalJam } from "@/lib/format";
+import {
+  perluKonfirmasiOpname,
+  ringkasanStok,
+  selisihOpname,
+  stokMenipis,
+} from "@/lib/gudang";
 import { createClient } from "@/lib/supabase/client";
 import type { Product, StockMovement } from "@/lib/types";
 
@@ -55,6 +61,9 @@ export default function StokClient({
   const [aksi, setAksi] = useState<{ product: Product; type: AksiStok } | null>(
     null,
   );
+  const [opnameId, setOpnameId] = useState("");
+  const [opnameFisik, setOpnameFisik] = useState("");
+  const [opnameKonfirmasi, setOpnameKonfirmasi] = useState(false);
   const [qty, setQty] = useState("");
   const [catatan, setCatatan] = useState("");
 
@@ -63,6 +72,16 @@ export default function StokClient({
     if (!q) return products;
     return products.filter((p) => p.name.toLowerCase().includes(q));
   }, [products, search]);
+
+  const ringkasan = useMemo(() => ringkasanStok(products), [products]);
+  const menipis = useMemo(() => stokMenipis(products), [products]);
+  const opnameProduk = products.find((p) => p.id === opnameId) ?? null;
+  const opnameFisikAngka =
+    opnameFisik === "" ? null : Number(opnameFisik.replace(/[^\d]/g, ""));
+  const opnameSelisih =
+    opnameProduk && opnameFisikAngka !== null
+      ? selisihOpname(opnameProduk.stock_good, opnameFisikAngka)
+      : null;
 
   async function muatUlang() {
     const supabase = createClient();
@@ -126,14 +145,204 @@ export default function StokClient({
     await muatUlang();
   }
 
+  async function simpanOpname(e: React.FormEvent) {
+    e.preventDefault();
+    if (!opnameProduk || opnameFisikAngka === null || opnameSelisih === null) {
+      setError("Pilih produk dan isi stok fisik hasil hitung dulu.");
+      return;
+    }
+    if (opnameSelisih === 0) {
+      setError(null);
+      setInfo(
+        `Opname ${opnameProduk.name}: stok fisik cocok dengan sistem (${formatAngka(opnameFisikAngka)}), tidak ada koreksi.`,
+      );
+      return;
+    }
+    if (perluKonfirmasiOpname(opnameSelisih) && !opnameKonfirmasi) {
+      setOpnameKonfirmasi(true);
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    setInfo(null);
+    const supabase = createClient();
+    const { error: err } = await supabase.rpc("adjust_stock", {
+      p_product_id: opnameProduk.id,
+      p_type: "correction",
+      p_qty: opnameSelisih,
+      p_note: `Opname: sistem ${opnameProduk.stock_good} \u2192 fisik ${opnameFisikAngka}`,
+    });
+    setBusy(false);
+    if (err) {
+      setError(err.message);
+      return;
+    }
+    setInfo(
+      `Opname ${opnameProduk.name} tercatat: sistem ${formatAngka(opnameProduk.stock_good)} menjadi fisik ${formatAngka(opnameFisikAngka)} (selisih ${opnameSelisih > 0 ? "+" : ""}${formatAngka(opnameSelisih)}).`,
+    );
+    setOpnameId("");
+    setOpnameFisik("");
+    setOpnameKonfirmasi(false);
+    await muatUlang();
+  }
+
   return (
     <div>
       <PageHeader
-        title="Stok"
-        description="Stok produk aktif dan riwayat mutasi terakhir"
+        title="Stok Gudang"
+        description="Ringkasan gudang, stok produk aktif, opname, dan riwayat mutasi terakhir"
       />
       <ErrorBanner message={error} />
       <SuccessBanner message={info} />
+
+      <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <div className="card px-4 py-3">
+          <p className="text-xs font-bold tracking-wide text-ink-soft uppercase">
+            Produk Aktif
+          </p>
+          <p className="mt-1 text-2xl font-extrabold">
+            {formatAngka(ringkasan.totalProduk)}
+          </p>
+        </div>
+        <div className="card px-4 py-3">
+          <p className="text-xs font-bold tracking-wide text-ink-soft uppercase">
+            Total Stok Baik
+          </p>
+          <p className="mt-1 text-2xl font-extrabold">
+            {formatAngka(ringkasan.totalGood)}
+          </p>
+        </div>
+        <div className="card px-4 py-3">
+          <p className="text-xs font-bold tracking-wide text-ink-soft uppercase">
+            Total Stok Rusak
+          </p>
+          <p className="mt-1 text-2xl font-extrabold">
+            {formatAngka(ringkasan.totalBad)}
+          </p>
+        </div>
+        <div className="card px-4 py-3">
+          <p className="text-xs font-bold tracking-wide text-ink-soft uppercase">
+            Nilai Stok
+          </p>
+          <p className="mt-1 text-2xl font-extrabold text-pine">
+            {formatRupiah(ringkasan.nilaiStok)}
+          </p>
+          <p className="text-xs text-ink-soft">Harga master x stok baik</p>
+        </div>
+      </div>
+
+      <div className="mb-4 grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
+        <section className="card px-4 py-4">
+          <h2 className="mb-2 text-sm font-bold">Stok Menipis</h2>
+          {menipis.length === 0 ? (
+            <p className="text-sm text-ink-soft">
+              Tidak ada stok menipis. Semua produk stok baiknya di atas 10.
+            </p>
+          ) : (
+            <table className="tbl">
+              <thead>
+                <tr>
+                  <th>Produk</th>
+                  <th className="num">Stok Baik</th>
+                </tr>
+              </thead>
+              <tbody>
+                {menipis.map((p) => (
+                  <tr key={p.id}>
+                    <td className="font-medium">
+                      {p.name}
+                      {p.merk && (
+                        <span className="text-ink-soft"> · {p.merk}</span>
+                      )}
+                    </td>
+                    <td
+                      className={`num font-bold ${p.stock_good <= 0 ? "text-danger" : "text-amber-warn"}`}
+                    >
+                      {formatAngka(p.stock_good)}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </section>
+
+        <form onSubmit={simpanOpname} className="card px-4 py-4">
+          <h2 className="mb-1 text-sm font-bold">Stok Opname</h2>
+          <p className="mb-3 text-sm text-ink-soft">
+            Hitung stok fisik di gudang, isi hasilnya, selisihnya dicatat
+            sebagai koreksi.
+          </p>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <Field label="Produk">
+              <select
+                className="input"
+                value={opnameId}
+                onChange={(e) => {
+                  setOpnameId(e.target.value);
+                  setOpnameKonfirmasi(false);
+                }}
+                required
+              >
+                <option value="">Pilih produk...</option>
+                {products.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name} (sistem {formatAngka(p.stock_good)})
+                  </option>
+                ))}
+              </select>
+            </Field>
+            <Field label="Stok fisik hasil hitung">
+              <input
+                className="input text-right"
+                inputMode="numeric"
+                placeholder="0"
+                value={opnameFisik}
+                onChange={(e) => {
+                  setOpnameFisik(e.target.value.replace(/[^\d]/g, ""));
+                  setOpnameKonfirmasi(false);
+                }}
+                required
+              />
+            </Field>
+          </div>
+          {opnameProduk && opnameSelisih !== null && (
+            <p className="mt-3 text-sm">
+              Sistem {formatAngka(opnameProduk.stock_good)} · fisik{" "}
+              {formatAngka(opnameFisikAngka ?? 0)} · selisih{" "}
+              <span
+                className={`font-bold ${opnameSelisih === 0 ? "text-accent-dark" : opnameSelisih < 0 ? "text-danger" : "text-amber-warn"}`}
+              >
+                {opnameSelisih > 0 ? "+" : ""}
+                {formatAngka(opnameSelisih)}
+              </span>
+              {opnameSelisih === 0 && " (cocok, tidak ada koreksi)"}
+            </p>
+          )}
+          {opnameKonfirmasi && opnameSelisih !== null && (
+            <p className="mt-3 rounded-md border border-amber-warn/50 bg-amber-50 px-3 py-2 text-sm font-semibold text-amber-warn">
+              Selisihnya besar ({opnameSelisih > 0 ? "+" : ""}
+              {formatAngka(opnameSelisih)}). Pastikan hitungan fisik sudah
+              benar, lalu klik tombol konfirmasi di bawah untuk menyimpan.
+            </p>
+          )}
+          <div className="mt-4 flex gap-2">
+            <button type="submit" className="btn btn-primary" disabled={busy}>
+              {opnameKonfirmasi ? "Ya, Simpan Koreksi Opname" : "Simpan Opname"}
+            </button>
+            {opnameKonfirmasi && (
+              <button
+                type="button"
+                className="btn"
+                disabled={busy}
+                onClick={() => setOpnameKonfirmasi(false)}
+              >
+                Periksa Lagi
+              </button>
+            )}
+          </div>
+        </form>
+      </div>
 
       {aksi && (
         <form onSubmit={simpanAksi} className="card mb-4 px-4 py-4">

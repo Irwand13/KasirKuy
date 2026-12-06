@@ -56,18 +56,6 @@ const METHOD_LABELS: { value: PaymentMethod; label: string }[] = [
   { value: "edc", label: "EDC" },
 ];
 
-const SHORTCUTS: { key: string; label: string }[] = [
-  { key: "F2", label: "Cari produk" },
-  { key: "F3", label: "Diskon item terpilih" },
-  { key: "*", label: "Qty item terpilih" },
-  { key: "F4", label: "Simpan / buka pending" },
-  { key: "F5", label: "Pilih pelanggan" },
-  { key: "End", label: "Bayar" },
-  { key: "Del", label: "Hapus item terpilih" },
-  { key: "↑↓", label: "Pindah baris" },
-  { key: "Esc", label: "Tutup panel" },
-];
-
 function escapeIlike(text: string): string {
   return text.replace(/[%_\\]/g, "\\$&");
 }
@@ -373,7 +361,7 @@ export default function KasirClient({
     setPendingList((data ?? []) as unknown as Transaction[]);
   }
 
-  // F4: simpan keranjang saat ini sebagai pending (bila ada isi), lalu buka daftar.
+  // Simpan keranjang saat ini sebagai pending (bila ada isi), lalu buka daftar.
   async function openPending() {
     if (savingPending) return;
     if (items.length > 0) {
@@ -548,86 +536,26 @@ export default function KasirClient({
     input?.select();
   }
 
-  // Shortcut global. Handler terbaru disimpan di ref agar listener cukup sekali.
+  // Tanpa shortcut global: semua aksi lewat tombol/klik. Yang tersisa hanya
+  // perilaku form standar di dalam modal (Esc menutup, Enter membayar).
   const handlerRef = useRef<(e: KeyboardEvent) => void>(() => {});
-  const handleGlobalKey = (e: KeyboardEvent) => {
+  const handleModalKey = (e: KeyboardEvent) => {
+    if (modal === "none") return;
     const target = e.target as HTMLElement | null;
-    const inInput = Boolean(
-      target &&
-        (target.tagName === "INPUT" ||
-          target.tagName === "TEXTAREA" ||
-          target.tagName === "SELECT" ||
-          target.isContentEditable),
-    );
-
-    if (modal !== "none") {
-      if (e.key === "Escape") {
+    if (e.key === "Escape") {
+      e.preventDefault();
+      if (!payingRef.current) closeModal();
+    } else if (modal === "pay" && e.key === "Enter") {
+      // Enter pada tombol biarkan perilaku bawaan (pilih metode/nominal/bayar).
+      if (target?.tagName !== "BUTTON") {
         e.preventDefault();
-        if (!payingRef.current) closeModal();
-      } else if (modal === "pay" && e.key === "Enter") {
-        // Enter pada tombol biarkan perilaku bawaan (pilih metode/nominal/bayar).
-        if (target?.tagName !== "BUTTON") {
-          e.preventDefault();
-          void doCheckout();
-        }
-      } else if (["F2", "F3", "F4", "F5"].includes(e.key)) {
-        e.preventDefault();
+        void doCheckout();
       }
-      return;
-    }
-
-    switch (e.key) {
-      case "F2":
-        e.preventDefault();
-        focusSearch();
-        break;
-      case "F3":
-        e.preventDefault();
-        focusRowInput(discountRefs.current);
-        break;
-      case "F4":
-        e.preventDefault();
-        void openPending();
-        break;
-      case "F5":
-        e.preventDefault();
-        openCustomer();
-        break;
-      case "End":
-        e.preventDefault();
-        openPay();
-        break;
-      case "Delete":
-        if (!inInput && sel >= 0) {
-          e.preventDefault();
-          deleteItem(sel);
-        }
-        break;
-      case "*":
-        if (!inInput) {
-          e.preventDefault();
-          focusRowInput(qtyRefs.current);
-        }
-        break;
-      case "ArrowDown":
-        if (!inInput && items.length > 0) {
-          e.preventDefault();
-          setSelected(Math.min(sel + 1, items.length - 1));
-        }
-        break;
-      case "ArrowUp":
-        if (!inInput && items.length > 0) {
-          e.preventDefault();
-          setSelected(Math.max(sel - 1, 0));
-        }
-        break;
-      default:
-        break;
     }
   };
 
   useEffect(() => {
-    handlerRef.current = handleGlobalKey;
+    handlerRef.current = handleModalKey;
   });
 
   useEffect(() => {
@@ -690,14 +618,14 @@ export default function KasirClient({
         )}
         <div className="ml-auto flex flex-wrap gap-2">
           <button type="button" className="btn" onClick={focusSearch}>
-            Cari <span className="kbd">F2</span>
+            Cari
           </button>
           <button
             type="button"
             className="btn"
             onClick={() => focusRowInput(discountRefs.current)}
           >
-            Diskon <span className="kbd">F3</span>
+            Diskon
           </button>
           <button
             type="button"
@@ -706,13 +634,12 @@ export default function KasirClient({
             onClick={() => void openPending()}
           >
             {savingPending ? "Menyimpan..." : "Pending"}{" "}
-            <span className="kbd">F4</span>
           </button>
           <button type="button" className="btn" onClick={openCustomer}>
-            Pelanggan <span className="kbd">F5</span>
+            Pelanggan
           </button>
           <button type="button" className="btn btn-primary" onClick={openPay}>
-            Bayar <span className="kbd">End</span>
+            Bayar
           </button>
         </div>
       </div>
@@ -767,11 +694,15 @@ export default function KasirClient({
         {/* Kiri: pencarian + keranjang */}
         <section className="card p-3">
           <div className="relative">
+            <label htmlFor="cari-produk" className="mb-1 block text-sm font-semibold">
+              Cari produk
+            </label>
             <input
               ref={searchRef}
+              id="cari-produk"
               className="input"
               style={{ fontSize: "1rem", padding: "0.6rem 0.75rem" }}
-              placeholder="Cari produk... (F2)"
+              placeholder="Ketik nama produk, lalu klik untuk menambahkan..."
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               onKeyDown={onSearchKeyDown}
@@ -839,7 +770,7 @@ export default function KasirClient({
                   <th className="num" style={{ width: 130 }}>
                     Harga jual
                   </th>
-                  <th className="num" style={{ width: 84 }}>
+                  <th className="num" style={{ width: 140 }}>
                     Qty
                   </th>
                   <th className="num" style={{ width: 120 }}>
@@ -859,8 +790,7 @@ export default function KasirClient({
                       className="py-8 text-center text-ink-soft"
                       style={{ textAlign: "center" }}
                     >
-                      Keranjang kosong. Tekan <span className="kbd">F2</span>{" "}
-                      lalu ketik nama produk, Enter untuk menambahkan.
+                      Keranjang kosong. Ketik nama produk di kotak pencarian di atas, lalu klik produknya untuk menambahkan.
                     </td>
                   </tr>
                 ) : (
@@ -945,12 +875,27 @@ export default function KasirClient({
                           )}
                         </td>
                         <td>
-                          <input
-                            ref={(el) => {
-                              qtyRefs.current[i] = el;
-                            }}
-                            className="input"
-                            style={{ ...rowInputStyle, width: 72 }}
+                          <div className="flex items-center justify-end gap-1">
+                            <button
+                              type="button"
+                              className="btn px-2 py-1 text-sm font-bold"
+                              aria-label={`Kurangi qty ${item.name}`}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setSelected(i);
+                                updateItem(i, {
+                                  qty: Math.max(1, item.qty - 1),
+                                });
+                              }}
+                            >
+                              −
+                            </button>
+                            <input
+                              ref={(el) => {
+                                qtyRefs.current[i] = el;
+                              }}
+                              className="input"
+                              style={{ ...rowInputStyle, width: 64 }}
                             inputMode="numeric"
                             placeholder="0"
                             value={moneyValue(item.qty)}
@@ -958,18 +903,31 @@ export default function KasirClient({
                               setSelected(i);
                               e.target.select();
                             }}
-                            onChange={(e) =>
-                              updateItem(i, {
-                                qty: parseRupiahInput(e.target.value),
-                              })
-                            }
-                            onKeyDown={(e) => {
-                              if (e.key === "Enter" || e.key === "Escape") {
-                                e.preventDefault();
-                                focusSearch();
+                              onChange={(e) =>
+                                updateItem(i, {
+                                  qty: parseRupiahInput(e.target.value),
+                                })
                               }
-                            }}
-                          />
+                              onKeyDown={(e) => {
+                                if (e.key === "Enter" || e.key === "Escape") {
+                                  e.preventDefault();
+                                  focusSearch();
+                                }
+                              }}
+                            />
+                            <button
+                              type="button"
+                              className="btn px-2 py-1 text-sm font-bold"
+                              aria-label={`Tambah qty ${item.name}`}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setSelected(i);
+                                updateItem(i, { qty: item.qty + 1 });
+                              }}
+                            >
+                              +
+                            </button>
+                          </div>
                         </td>
                         <td>
                           <input
@@ -1023,7 +981,7 @@ export default function KasirClient({
           </div>
         </section>
 
-        {/* Kanan: ringkasan + shortcut */}
+        {/* Kanan: ringkasan */}
         <aside className="space-y-4">
           <section className="card space-y-3 p-4">
             <div className="flex items-center justify-between gap-2">
@@ -1034,7 +992,7 @@ export default function KasirClient({
                 <p className="text-base font-extrabold">{customer.name}</p>
               </div>
               <button type="button" className="btn" onClick={openCustomer}>
-                Ganti <span className="kbd">F5</span>
+                Ganti
               </button>
             </div>
 
@@ -1093,24 +1051,8 @@ export default function KasirClient({
               style={{ padding: "0.75rem 1rem", fontSize: "1rem" }}
               onClick={openPay}
             >
-              Bayar <span className="kbd">End</span>
+              Bayar
             </button>
-          </section>
-
-          <section className="card p-4">
-            <h2 className="mb-2 text-xs font-bold tracking-wide text-ink-soft uppercase">
-              Shortcut keyboard
-            </h2>
-            <ul className="space-y-1.5 text-sm">
-              {SHORTCUTS.map((s) => (
-                <li key={s.key} className="flex items-center gap-2">
-                  <span className="kbd" style={{ minWidth: 34, textAlign: "center" }}>
-                    {s.key}
-                  </span>
-                  <span className="text-ink-soft">{s.label}</span>
-                </li>
-              ))}
-            </ul>
           </section>
         </aside>
       </div>
@@ -1232,7 +1174,7 @@ export default function KasirClient({
                 disabled={paying}
                 onClick={closeModal}
               >
-                Batal <span className="kbd">Esc</span>
+                Batal
               </button>
               <button
                 ref={bayarRef}
@@ -1242,7 +1184,7 @@ export default function KasirClient({
                 disabled={paying || !isPaidEnough(paid, total)}
                 onClick={() => void doCheckout()}
               >
-                {paying ? "Memproses..." : "Bayar"} <span className="kbd">Enter</span>
+                {paying ? "Memproses..." : "Bayar"}
               </button>
             </div>
           </div>
@@ -1296,10 +1238,6 @@ export default function KasirClient({
                 ))
               )}
             </div>
-            <p className="text-xs text-ink-soft">
-              Panah atas/bawah untuk memilih, Enter untuk konfirmasi, Esc untuk
-              batal.
-            </p>
           </div>
         </div>
       )}
@@ -1316,7 +1254,7 @@ export default function KasirClient({
             <div className="flex items-center justify-between">
               <h2 className="text-lg font-extrabold">Transaksi pending</h2>
               <button type="button" className="btn" onClick={closeModal}>
-                Tutup <span className="kbd">Esc</span>
+                Tutup
               </button>
             </div>
 
