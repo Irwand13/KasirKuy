@@ -296,18 +296,18 @@ a:focus-visible {
   }
 }
 
-/* Konten halaman masuk halus sesudah navigasi. */
+/* Konten halaman masuk halus sesudah navigasi. Opacity saja, tanpa
+   transform: transform pada leluhur membuat elemen fixed di dalamnya
+   (bar Bayar HP, modal) terikat ke halaman, bukan viewport. */
 .page-enter {
-  animation: page-masuk 240ms ease-out both;
+  animation: page-masuk 240ms ease-out;
 }
 @keyframes page-masuk {
   from {
     opacity: 0;
-    transform: translateY(6px);
   }
   to {
     opacity: 1;
-    transform: none;
   }
 }
 
@@ -315,5 +315,70 @@ a:focus-visible {
   .skeleton::after,
   .page-enter {
     animation: none;
+  }
+}
+
+/* Adaptasi mobile (<768px): kontrak nota yang sama, disusun untuk
+   jempol dan layar sempit. Desktop tidak berubah.
+   Catatan: .btn/.input di file ini tidak ber-layer, jadi mengalahkan
+   utility Tailwind (min-h-*, px-*, text-xs pada .btn tidak berlaku).
+   Karena itu sembunyi/tampil per breakpoint memakai kelas khusus di
+   bawah, bukan utility hidden/md:*. */
+@media (max-width: 767px) {
+  .mobile-hidden {
+    display: none !important;
+  }
+  body {
+    overflow-x: clip;
+  }
+  .btn,
+  .input {
+    min-height: 2.75rem;
+  }
+  /* 16px mencegah zoom otomatis iOS saat input difokus. */
+  .input {
+    font-size: 1rem;
+  }
+  .tbl {
+    font-size: 0.8125rem;
+  }
+  .tbl th,
+  .tbl td {
+    padding: 0.5rem 0.5rem;
+  }
+  /* Tabel lebar digeser horizontal di dalam lembarnya; kolom kunci
+     (pertama) selalu terlihat saat halaman dibuka. */
+  .tbl-lebar {
+    min-width: 38rem;
+  }
+  .tbl-lebar-xl {
+    min-width: 56rem;
+  }
+  .page-head-actions .btn {
+    flex: 1 1 auto;
+  }
+  /* Tombol aksi kecil di tabel: tetap 44px untuk jempol, tapi padding
+     dan huruf lebih ramping supaya kolom aksi tidak melebar. Di
+     desktop kelas ini tidak mengubah apa pun. */
+  .btn-kecil {
+    padding: 0.3rem 0.6rem;
+    font-size: 0.8rem;
+  }
+  /* Tabel kategori 3 kolom harus muat tanpa geser: kolom tetap,
+     tombol aksi menumpuk rapi. */
+  .tbl-kategori {
+    table-layout: fixed;
+  }
+  .tbl-kategori td:last-child {
+    white-space: normal;
+  }
+  .tbl-kategori .btn-kecil {
+    margin: 0 0 0.25rem 0.25rem;
+  }
+}
+
+@media (min-width: 768px) {
+  .desktop-hidden {
+    display: none !important;
   }
 }

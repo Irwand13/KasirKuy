@@ -293,12 +293,12 @@ export default function StokClient({
         ].map(([label, nilai, sub], i) => (
           <div
             key={label}
-            className={`px-4 py-3 ${i > 0 ? "border-l border-line" : ""}`}
+            className={`px-4 py-3 ${i % 2 === 1 ? "border-l border-line" : ""} ${i > 0 ? "lg:border-l lg:border-line" : ""}`}
           >
             <p className="text-[0.68rem] font-bold tracking-[0.12em] text-ink-soft uppercase">
               {label}
             </p>
-            <p className="mt-0.5 text-[1.4rem] leading-tight font-extrabold">
+            <p className="mt-0.5 text-[1.12rem] leading-tight font-extrabold break-words md:text-[1.4rem]">
               {nilai}
             </p>
             {sub && <p className="text-xs text-ink-soft">{sub}</p>}
@@ -561,7 +561,7 @@ export default function StokClient({
 
       <div className="mb-3">
         <input
-          className="input max-w-xs"
+          className="input"
           placeholder="Cari nama produk..."
           value={search}
           onChange={(e) => setSearch(e.target.value)}
@@ -569,7 +569,7 @@ export default function StokClient({
       </div>
 
       <div className="sheet mb-5 overflow-x-auto">
-        <table className="tbl">
+        <table className="tbl tbl-lebar">
           <thead>
             <tr>
               <th>Produk</th>
@@ -598,7 +598,7 @@ export default function StokClient({
                 <td className="num whitespace-nowrap">
                   <button
                     type="button"
-                    className="btn mr-1 px-2 py-1 text-xs"
+                    className="btn btn-kecil mr-1"
                     onClick={() => bukaAksi(p, "in")}
                     disabled={busy}
                   >
@@ -606,7 +606,7 @@ export default function StokClient({
                   </button>
                   <button
                     type="button"
-                    className="btn mr-1 px-2 py-1 text-xs"
+                    className="btn btn-kecil mr-1"
                     onClick={() => bukaAksi(p, "to_bad")}
                     disabled={busy}
                   >
@@ -614,7 +614,7 @@ export default function StokClient({
                   </button>
                   <button
                     type="button"
-                    className="btn px-2 py-1 text-xs"
+                    className="btn btn-kecil"
                     onClick={() => bukaAksi(p, "correction")}
                     disabled={busy}
                   >
@@ -636,7 +636,7 @@ export default function StokClient({
 
       <h2 className="mb-2 text-base font-bold">Riwayat Mutasi Terakhir</h2>
       <div className="sheet overflow-x-auto">
-        <table className="tbl">
+        <table className="tbl tbl-lebar">
           <thead>
             <tr>
               <th>Waktu</th>

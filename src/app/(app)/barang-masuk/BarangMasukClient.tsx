@@ -471,11 +471,11 @@ export default function BarangMasukClient({
         </div>
 
         <div className="mt-4 overflow-x-auto">
-          <table className="tbl">
+          <table className="tbl tbl-lebar">
             <thead>
               <tr>
                 <th style={{ width: 36 }}>No</th>
-                <th>Produk</th>
+                <th style={{ minWidth: 230 }}>Produk</th>
                 <th className="num" style={{ width: 110 }}>Qty Masuk</th>
                 <th className="num" style={{ width: 160 }}>Harga Beli / Unit</th>
                 <th className="num" style={{ width: 160 }}>Subtotal</th>
@@ -733,7 +733,7 @@ export default function BarangMasukClient({
           </p>
         ) : (
           <div className="overflow-x-auto">
-            <table className="tbl">
+            <table className="tbl tbl-lebar">
               <thead>
                 <tr>
                   <th>Nama</th>
@@ -755,7 +755,7 @@ export default function BarangMasukClient({
                     <td className="num whitespace-nowrap">
                       <button
                         type="button"
-                        className="btn mr-1 px-2 py-1 text-xs"
+                        className="btn btn-kecil mr-1"
                         disabled={busy}
                         onClick={() => bukaEditSupplier(s)}
                       >
@@ -763,7 +763,7 @@ export default function BarangMasukClient({
                       </button>
                       <button
                         type="button"
-                        className={`btn px-2 py-1 text-xs ${s.is_active ? "text-danger" : ""}`}
+                        className={`btn btn-kecil ${s.is_active ? "text-danger" : ""}`}
                         disabled={busy}
                         onClick={() => void toggleAktifSupplier(s)}
                       >
@@ -837,7 +837,7 @@ export default function BarangMasukClient({
       </div>
 
       <div className="sheet mb-5 overflow-x-auto">
-        <table className="tbl">
+        <table className="tbl tbl-lebar-xl">
           <thead>
             <tr>
               <th>Tanggal</th>
@@ -870,7 +870,7 @@ export default function BarangMasukClient({
                   <td className="num">
                     <button
                       type="button"
-                      className="btn px-2 py-1 text-xs"
+                      className="btn btn-kecil"
                       aria-expanded={terbuka}
                       onClick={() => setExpandedId(terbuka ? null : r.id)}
                     >
@@ -941,7 +941,7 @@ export default function BarangMasukClient({
             Barang Masuk Satuan (catatan lama)
           </h2>
           <div className="sheet overflow-x-auto">
-            <table className="tbl">
+            <table className="tbl tbl-lebar">
               <thead>
                 <tr>
                   <th>Tanggal</th>

@@ -221,7 +221,7 @@ export default function RiwayatClient({
       <SuccessBanner message={info} />
 
       <div className="mb-3 flex flex-wrap items-end gap-2">
-        <label className="block">
+        <label className="block basis-full sm:basis-auto">
           <span className="mb-1 block text-[0.83rem] font-semibold">
             Cari invoice / pelanggan
           </span>
@@ -232,7 +232,7 @@ export default function RiwayatClient({
             onChange={(e) => setSearch(e.target.value)}
           />
         </label>
-        <label className="block">
+        <label className="block min-w-36 flex-1 sm:flex-none">
           <span className="mb-1 block text-[0.83rem] font-semibold">Dari</span>
           <input
             type="date"
@@ -241,7 +241,7 @@ export default function RiwayatClient({
             onChange={(e) => setDari(e.target.value)}
           />
         </label>
-        <label className="block">
+        <label className="block min-w-36 flex-1 sm:flex-none">
           <span className="mb-1 block text-[0.83rem] font-semibold">Sampai</span>
           <input
             type="date"
@@ -271,7 +271,7 @@ export default function RiwayatClient({
       </div>
 
       <div className="sheet overflow-x-auto">
-        <table className="tbl">
+        <table className="tbl tbl-lebar">
           <thead>
             <tr>
               <th>Invoice</th>
@@ -290,7 +290,7 @@ export default function RiwayatClient({
                 className="cursor-pointer hover:bg-paper/60"
                 onClick={() => setSelected(tx)}
               >
-                <td className="font-medium">{tx.invoice_no ?? "—"}</td>
+                <td className="font-medium whitespace-nowrap">{tx.invoice_no ?? "—"}</td>
                 <td className="whitespace-nowrap">
                   {formatTanggalJam(tx.completed_at ?? tx.created_at)}
                 </td>
@@ -340,19 +340,19 @@ export default function RiwayatClient({
           <div className="flex items-center gap-2">
             <button
               type="button"
-              className="btn min-h-9 px-3 py-1"
+              className="btn btn-kecil"
               disabled={halaman === 0 || memuat}
               onClick={() => void muat(halaman - 1, search, dari, sampai)}
             >
               Sebelumnya
             </button>
-            <span className="font-semibold">
+            <span className="font-semibold whitespace-nowrap">
               Halaman {formatAngka(halaman + 1)} dari{" "}
               {formatAngka(Math.max(1, Math.ceil(total / PER_HALAMAN)))}
             </span>
             <button
               type="button"
-              className="btn min-h-9 px-3 py-1"
+              className="btn btn-kecil"
               disabled={(halaman + 1) * PER_HALAMAN >= total || memuat}
               onClick={() => void muat(halaman + 1, search, dari, sampai)}
             >
@@ -401,14 +401,15 @@ export default function RiwayatClient({
               </div>
               <button
                 type="button"
-                className="btn px-2 py-1 text-xs"
+                className="btn btn-kecil"
                 onClick={() => setSelected(null)}
               >
                 Tutup
               </button>
             </div>
 
-            <table className="tbl mt-2">
+            <div className="mt-2 overflow-x-auto">
+            <table className="tbl tbl-lebar">
               <thead>
                 <tr>
                   <th>Produk</th>
@@ -432,6 +433,7 @@ export default function RiwayatClient({
                 ))}
               </tbody>
             </table>
+            </div>
 
             <dl className="mt-3 space-y-1 text-sm">
               <div className="flex justify-between">

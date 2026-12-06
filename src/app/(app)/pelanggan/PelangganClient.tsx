@@ -222,13 +222,13 @@ export default function PelangganClient({
 
       <div className="mb-3 flex flex-wrap gap-2">
         <input
-          className="input max-w-xs"
+          className="input min-w-44 flex-1"
           placeholder="Cari nama atau telepon..."
           value={search}
           onChange={(e) => setSearch(e.target.value)}
         />
         <select
-          className="input max-w-44"
+          className="input basis-36"
           aria-label="Filter tipe pelanggan"
           value={filterTipe}
           onChange={(e) =>
@@ -242,7 +242,7 @@ export default function PelangganClient({
       </div>
 
       <div className="sheet overflow-x-auto">
-        <table className="tbl">
+        <table className="tbl tbl-lebar">
           <thead>
             <tr>
               <th>Nama</th>
@@ -264,7 +264,7 @@ export default function PelangganClient({
                 <td className="num whitespace-nowrap">
                   <button
                     type="button"
-                    className="btn mr-1 px-2 py-1 text-xs"
+                    className="btn btn-kecil mr-1"
                     onClick={() => bukaEdit(c)}
                     disabled={busy}
                   >
@@ -272,7 +272,7 @@ export default function PelangganClient({
                   </button>
                   <button
                     type="button"
-                    className="btn px-2 py-1 text-xs text-danger"
+                    className="btn btn-kecil text-danger"
                     onClick={() => void hapus(c)}
                     disabled={busy}
                   >

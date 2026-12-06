@@ -95,13 +95,18 @@ export default function PrintModeToggle({
   pairing: boolean;
   onPair: () => void;
 }) {
-  const webUsb = isWebUsbAvailable();
+  // WebUSB hanya ada di browser; mulai false supaya render server dan
+  // client sama (tidak hydration mismatch), lalu cek sesudah mount.
+  const [webUsb, setWebUsb] = useState(false);
+  useEffect(() => {
+    setWebUsb(isWebUsbAvailable());
+  }, []);
   return (
     <div className="flex flex-wrap items-center gap-1.5 text-xs">
       <span className="font-semibold text-ink-soft">Cetak:</span>
       <button
         type="button"
-        className={mode === "browser" ? "btn btn-primary min-h-8 px-2.5 py-1 text-xs" : "btn min-h-8 px-2.5 py-1 text-xs"}
+        className={mode === "browser" ? "btn btn-primary btn-kecil" : "btn btn-kecil"}
         onClick={() => onChange("browser")}
         aria-pressed={mode === "browser"}
       >
@@ -109,7 +114,7 @@ export default function PrintModeToggle({
       </button>
       <button
         type="button"
-        className={mode === "usb" ? "btn btn-primary min-h-8 px-2.5 py-1 text-xs" : "btn min-h-8 px-2.5 py-1 text-xs"}
+        className={mode === "usb" ? "btn btn-primary btn-kecil" : "btn btn-kecil"}
         onClick={() => onChange("usb")}
         aria-pressed={mode === "usb"}
         disabled={!webUsb}
@@ -129,7 +134,7 @@ export default function PrintModeToggle({
         ) : (
           <button
             type="button"
-            className="btn min-h-8 px-2.5 py-1 text-xs"
+            className="btn btn-kecil"
             onClick={onPair}
             disabled={pairing}
           >

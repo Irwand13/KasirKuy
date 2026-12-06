@@ -10,11 +10,11 @@ export default function KasirLoading() {
       <div className="flex flex-wrap items-center gap-2">
         <SkeletonBar className="h-7 w-24" />
         <div className="ml-auto flex gap-2">
-          <SkeletonBar className="h-10 w-20" />
-          <SkeletonBar className="h-10 w-24" />
+          <SkeletonBar className="mobile-hidden h-10 w-20" />
+          <SkeletonBar className="mobile-hidden h-10 w-24" />
           <SkeletonBar className="h-10 w-24" />
           <SkeletonBar className="h-10 w-28" />
-          <SkeletonBar className="h-10 w-24" />
+          <SkeletonBar className="mobile-hidden h-10 w-24" />
         </div>
       </div>
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_330px]">

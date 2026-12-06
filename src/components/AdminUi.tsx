@@ -20,7 +20,11 @@ export function PageHeader({
           <p className="mt-0.5 text-[0.83rem] text-ink-soft">{description}</p>
         )}
       </div>
-      {children && <div className="flex flex-wrap gap-2">{children}</div>}
+      {children && (
+        <div className="page-head-actions flex flex-wrap gap-2 max-md:w-full">
+          {children}
+        </div>
+      )}
     </div>
   );
 }

@@ -842,7 +842,7 @@ export default function ProdukClient({
           </h2>
           <form onSubmit={tambahKategori} className="flex gap-2">
             <input
-              className="input max-w-56"
+              className="input min-w-0 flex-1"
               placeholder="Nama kategori baru..."
               value={namaKategoriBaru}
               onChange={(e) => setNamaKategoriBaru(e.target.value)}
@@ -864,7 +864,7 @@ export default function ProdukClient({
           </p>
         ) : (
           <div className="overflow-x-auto">
-            <table className="tbl">
+            <table className="tbl tbl-kategori">
               <thead>
                 <tr>
                   <th>Nama Kategori</th>
@@ -901,7 +901,7 @@ export default function ProdukClient({
                         <>
                           <button
                             type="button"
-                            className="btn btn-primary mr-1 px-2 py-1 text-xs"
+                            className="btn btn-primary btn-kecil mr-1"
                             onClick={() => void simpanEditKategori(k.id)}
                             disabled={busy}
                           >
@@ -909,7 +909,7 @@ export default function ProdukClient({
                           </button>
                           <button
                             type="button"
-                            className="btn px-2 py-1 text-xs"
+                            className="btn btn-kecil"
                             onClick={() => setEditingKategoriId(null)}
                             disabled={busy}
                           >
@@ -920,7 +920,7 @@ export default function ProdukClient({
                         <>
                           <button
                             type="button"
-                            className="btn mr-1 px-2 py-1 text-xs"
+                            className="btn btn-kecil mr-1"
                             onClick={() => {
                               setEditingKategoriId(k.id);
                               setNamaKategoriEdit(k.name);
@@ -931,7 +931,7 @@ export default function ProdukClient({
                           </button>
                           <button
                             type="button"
-                            className="btn px-2 py-1 text-xs text-danger"
+                            className="btn btn-kecil text-danger"
                             onClick={() => void hapusKategori(k)}
                             disabled={busy}
                           >
@@ -950,13 +950,13 @@ export default function ProdukClient({
 
       <div className="mb-3 flex flex-wrap gap-2">
         <input
-          className="input max-w-xs"
+          className="input min-w-44 flex-1"
           placeholder="Cari nama produk..."
           value={search}
           onChange={(e) => setSearch(e.target.value)}
         />
         <select
-          className="input max-w-52"
+          className="input basis-44"
           value={filterKategori}
           onChange={(e) => setFilterKategori(e.target.value)}
         >
@@ -971,11 +971,11 @@ export default function ProdukClient({
       </div>
 
       <div className="sheet overflow-x-auto">
-        <table className="tbl">
+        <table className="tbl tbl-lebar-xl">
           <thead>
             <tr>
-              <th>Nama</th>
-              <th>Kategori</th>
+              <th style={{ minWidth: 190 }}>Nama</th>
+              <th style={{ minWidth: 130 }}>Kategori</th>
               <th>Merk</th>
               <th className="num">Harga Jual</th>
               <th className="num">Harga Beli</th>
@@ -1032,7 +1032,7 @@ export default function ProdukClient({
                 <td className="num whitespace-nowrap">
                   <button
                     type="button"
-                    className="btn mr-1 px-2 py-1 text-xs"
+                    className="btn btn-kecil mr-1"
                     onClick={() => bukaEdit(p)}
                     disabled={busy}
                   >
@@ -1040,7 +1040,7 @@ export default function ProdukClient({
                   </button>
                   <button
                     type="button"
-                    className={`btn px-2 py-1 text-xs ${p.is_active ? "text-danger" : ""}`}
+                    className={`btn btn-kecil ${p.is_active ? "text-danger" : ""}`}
                     onClick={() => void toggleAktif(p)}
                     disabled={busy}
                   >
