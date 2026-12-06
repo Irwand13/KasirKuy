@@ -1,4 +1,6 @@
-import type { ReactNode } from "react";
+"use client";
+
+import { useEffect, useState, type ReactNode } from "react";
 import { pesanError } from "@/lib/errors";
 
 export function PageHeader({
@@ -41,8 +43,19 @@ export function ErrorBanner({ message }: { message: string | null }) {
   );
 }
 
+// Pesan sukses hilang sendiri sesudah 15 detik. Pesan error
+// (ErrorBanner) tidak: error harus tetap terlihat sampai ditangani.
 export function SuccessBanner({ message }: { message: string | null }) {
-  if (!message) return null;
+  const [tampil, setTampil] = useState(true);
+
+  useEffect(() => {
+    if (!message) return;
+    setTampil(true);
+    const timer = setTimeout(() => setTampil(false), 15_000);
+    return () => clearTimeout(timer);
+  }, [message]);
+
+  if (!message || !tampil) return null;
   return (
     <div
       role="status"

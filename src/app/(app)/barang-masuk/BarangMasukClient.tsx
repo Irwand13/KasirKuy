@@ -372,7 +372,7 @@ export default function BarangMasukClient({
       const namaSupplierTerpilih =
         suppliers.find((s) => s.id === supplierId)?.name ?? "supplier";
       setInfo(
-        `Pengiriman dari ${namaSupplierTerpilih} tercatat: ${formatAngka(hasil?.item_count ?? terisi.length)} jenis barang, total ${formatAngka(hasil?.total_qty ?? totalQty)} unit, belanja ${formatRupiah(hasil?.total_cost ?? totalBelanja)}. Stok dan harga beli produk sudah diperbarui.`,
+        `Pengiriman dari ${namaSupplierTerpilih} tercatat: ${formatAngka(hasil?.item_count ?? terisi.length)} jenis barang, total ${formatAngka(hasil?.total_qty ?? totalQty)} unit, belanja ${formatRupiah(hasil?.total_cost ?? totalBelanja)}. Stok bertambah dan harga beli produk menjadi rata-rata tertimbang.`,
       );
       setBaris([barisKosong()]);
       setCatatan("");
@@ -740,9 +740,9 @@ export default function BarangMasukClient({
           </button>
         </div>
         <p className="mt-2 text-xs text-ink-soft">
-          Harga beli tiap baris memperbarui harga beli produk (dasar hitung
-          laba). Isi 0 bila harga beli belum diketahui, harga beli lama tidak
-          ditimpa.
+          Harga beli produk menjadi rata-rata tertimbang stok lama dan
+          barang masuk ini (dasar hitung laba). Isi 0 bila harga beli belum
+          diketahui, harga beli lama tidak berubah.
         </p>
       </form>
 

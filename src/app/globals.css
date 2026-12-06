@@ -225,7 +225,8 @@ a:focus-visible {
 @media (prefers-reduced-motion: reduce) {
   .spinner,
   .nav-progress,
-  .animate-pulse {
+  .animate-pulse,
+  .animate-spin {
     animation: none;
   }
   .nav-progress {

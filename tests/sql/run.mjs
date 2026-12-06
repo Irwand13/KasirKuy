@@ -62,6 +62,7 @@ await db.exec(sql("supabase/migrations/0004_adjust_stock_tanggal.sql"));
 await db.exec(sql("supabase/migrations/0005_pelanggan_reseller.sql"));
 await db.exec(sql("supabase/migrations/0006_harga_beli_supplier.sql"));
 await db.exec(sql("supabase/migrations/0007_buka_eceran.sql"));
+await db.exec(sql("supabase/migrations/0008_modal_rata_rata.sql"));
 await db.exec(sql("supabase/seed.sql"));
 await db.exec(`
   insert into public.profiles (id, name, role) values
@@ -438,6 +439,103 @@ await expectError(
     ]),
   /Hanya owner/,
 );
+
+console.log("Harga beli rata-rata tertimbang (0008)");
+await asUser(OWNER);
+const aqua = await one(
+  `insert into products (name, merk, price, cost_price, stock_good, stock_bad, is_active)
+   values ('AQUA 600ML DUS', 'Aqua', 48000, 45000, 45, 0, true)
+   returning id`,
+);
+await db.query(`select receive_stock($1, current_date, null, $2::jsonb)`, [
+  supplier.id,
+  JSON.stringify([{ product_id: aqua.id, qty: 100, unit_cost: 46000 }]),
+]);
+const aquaSesudah = await one(
+  `select stock_good, cost_price from products where id=$1`,
+  [aqua.id],
+);
+check(
+  "kasus Aqua: 45 @ 45.000 + 100 @ 46.000 = stok 145, modal 45.690",
+  aquaSesudah.stock_good === 145 &&
+    Number(aquaSesudah.cost_price) === 45690,
+  `stok=${aquaSesudah.stock_good} modal=${aquaSesudah.cost_price}`,
+);
+// Stok lama 0: modal langsung harga masuk.
+const produkBaru = await one(
+  `insert into products (name, merk, price, cost_price, stock_good, stock_bad, is_active)
+   values ('PRODUK BARU UJI', null, 10000, 9000, 0, 0, true)
+   returning id`,
+);
+await db.query(`select receive_stock($1, current_date, null, $2::jsonb)`, [
+  supplier.id,
+  JSON.stringify([{ product_id: produkBaru.id, qty: 10, unit_cost: 8000 }]),
+]);
+check(
+  "stok lama 0: modal = harga masuk",
+  Number(
+    (await one(`select cost_price from products where id=$1`, [produkBaru.id]))
+      .cost_price,
+  ) === 8000,
+);
+// Modal masuk 0: modal lama tidak berubah, stok tetap bertambah.
+await db.query(`select receive_stock($1, current_date, null, $2::jsonb)`, [
+  supplier.id,
+  JSON.stringify([{ product_id: aqua.id, qty: 5, unit_cost: 0 }]),
+]);
+const aquaModal0 = await one(
+  `select stock_good, cost_price from products where id=$1`,
+  [aqua.id],
+);
+check(
+  "modal masuk 0: modal lama tetap, stok bertambah",
+  aquaModal0.stock_good === 150 &&
+    Number(aquaModal0.cost_price) === 45690,
+  `stok=${aquaModal0.stock_good} modal=${aquaModal0.cost_price}`,
+);
+// Modal lama 0 dengan stok lama > 0: modal = harga masuk.
+const produkTanpaModal = await one(
+  `insert into products (name, merk, price, cost_price, stock_good, stock_bad, is_active)
+   values ('PRODUK TANPA MODAL', null, 10000, 0, 30, 0, true)
+   returning id`,
+);
+await db.query(`select receive_stock($1, current_date, null, $2::jsonb)`, [
+  supplier.id,
+  JSON.stringify([
+    { product_id: produkTanpaModal.id, qty: 10, unit_cost: 7000 },
+  ]),
+]);
+check(
+  "modal lama 0 stok > 0: modal = harga masuk",
+  Number(
+    (
+      await one(`select cost_price from products where id=$1`, [
+        produkTanpaModal.id,
+      ])
+    ).cost_price,
+  ) === 7000,
+);
+// Produk sama dua baris satu pengiriman: berurutan.
+// 150 @ 45.690, lalu +50 @ 47.000 -> (150*45690 + 50*47000)/200 = 46.017,5 -> 46.018
+// lalu +100 @ 44.000 -> (200*46018 + 100*44000)/300 = 45.345,33 -> 45.345
+await db.query(`select receive_stock($1, current_date, null, $2::jsonb)`, [
+  supplier.id,
+  JSON.stringify([
+    { product_id: aqua.id, qty: 50, unit_cost: 47000 },
+    { product_id: aqua.id, qty: 100, unit_cost: 44000 },
+  ]),
+]);
+const aquaDuaBaris = await one(
+  `select stock_good, cost_price from products where id=$1`,
+  [aqua.id],
+);
+check(
+  "produk sama dua baris: rata-rata berurutan benar",
+  aquaDuaBaris.stock_good === 300 &&
+    Number(aquaDuaBaris.cost_price) === 45345,
+  `stok=${aquaDuaBaris.stock_good} modal=${aquaDuaBaris.cost_price}`,
+);
+await asUser(KASIR);
 
 console.log("Snapshot harga beli di checkout, pending 0");
 const pendModal = (

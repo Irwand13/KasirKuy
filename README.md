@@ -65,7 +65,11 @@ isi file, Run, tunggu sukses, lanjut berikutnya):
    kemasan besar ke produk eceran + RPC `buka_eceran`. Jalankan
    SEBELUM deploy versi aplikasi yang memakainya, karena halaman
    Produk/Stok Gudang membaca kolom barunya
-8. `supabase/seed.sql` — data awal ELSEA GROSIR (5 produk WAROK,
+8. `supabase/migrations/0008_modal_rata_rata.sql` — harga beli
+   produk menjadi rata-rata tertimbang stok lama dan barang masuk
+   (bukan ditimpa harga masuk terakhir). Hanya mengganti isi RPC
+   `receive_stock`; aman dijalankan kapan saja sesudah 0006
+9. `supabase/seed.sql` — data awal ELSEA GROSIR (5 produk WAROK,
    pelanggan UMUM + BERKAH JAYA, pengaturan toko)
 
 ### 3. Buat user owner & kasir
