@@ -4,6 +4,7 @@ import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { pesanError } from "@/lib/errors";
 import { LogoKasirKuy } from "@/components/Ikon";
+import Spinner from "@/components/Spinner";
 import { createClient, supabaseConfigured } from "@/lib/supabase/client";
 
 export default function LoginPage() {
@@ -47,8 +48,8 @@ export default function LoginPage() {
   }
 
   return (
-    <main className="flex min-h-screen items-center justify-center px-4">
-      <div className="card w-full max-w-sm p-6">
+    <main className="flex min-h-dvh items-center justify-center px-4 py-6">
+      <div className="sheet w-full max-w-sm p-6">
         <div className="text-center">
           <LogoKasirKuy ukuran={56} className="mx-auto text-pine" />
           <h1 className="mt-2 text-2xl font-extrabold tracking-tight">
@@ -73,6 +74,9 @@ export default function LoginPage() {
             <input
               className="input"
               type="email"
+              inputMode="email"
+              autoCapitalize="none"
+              spellCheck={false}
               autoComplete="email"
               required
               value={email}
@@ -93,16 +97,26 @@ export default function LoginPage() {
             />
           </label>
           {error && (
-            <p role="alert" className="text-sm font-medium text-danger">
+            <p
+              role="alert"
+              className="rounded border border-danger/50 bg-danger/5 px-3 py-2 text-sm font-medium text-danger"
+            >
               {error}
             </p>
           )}
           <button
             type="submit"
             disabled={loading || !configured}
-            className="btn btn-primary w-full py-2.5"
+            aria-busy={loading}
+            className="btn btn-primary w-full"
           >
-            {loading ? "Memeriksa…" : "Masuk"}
+            {loading ? (
+              <>
+                <Spinner /> Memeriksa…
+              </>
+            ) : (
+              "Masuk"
+            )}
           </button>
         </form>
       </div>

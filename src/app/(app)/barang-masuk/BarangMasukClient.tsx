@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import Link from "next/link";
 import {
   ErrorBanner,
   Field,
@@ -78,7 +79,11 @@ export default function BarangMasukClient({
   const [supplierId, setSupplierId] = useState("");
   const [tanggal, setTanggal] = useState(hariIniWib());
   const [catatan, setCatatan] = useState("");
-  const [baris, setBaris] = useState<Baris[]>([barisKosong()]);
+  // Kunci baris awal tetap 0 supaya HTML server dan klien sama
+  // (counter global barisKey berubah tiap render server).
+  const [baris, setBaris] = useState<Baris[]>([
+    { key: 0, product: null, cari: "", qty: "", hargaBeli: 0 },
+  ]);
 
   // Tambah supplier cepat + kelola supplier
   const [supplierFormOpen, setSupplierFormOpen] = useState(false);
@@ -92,10 +97,25 @@ export default function BarangMasukClient({
   // overflow-x-auto (overflow-y ikut jadi auto), pilihan tidak kelihatan.
   const [dropdownKey, setDropdownKey] = useState<number | null>(null);
   const [dropdownRect, setDropdownRect] = useState<DOMRect | null>(null);
+  // Indeks hasil pencarian yang tersorot untuk navigasi keyboard.
+  const [sorot, setSorot] = useState(0);
   const inputCariRefs = useRef(new Map<number, HTMLInputElement>());
+  const inputQtyRefs = useRef(new Map<number, HTMLInputElement>());
+  const supplierRef = useRef<HTMLSelectElement>(null);
+  const tanggalRef = useRef<HTMLInputElement>(null);
+  const namaSupplierRef = useRef<HTMLInputElement>(null);
+  // Error validasi tampil di dekat field-nya, bukan hanya banner atas.
+  const [galat, setGalat] = useState<{
+    supplier?: string;
+    tanggal?: string;
+    umum?: string;
+    supplierBaru?: string;
+    baris?: { key: number; kolom: "produk" | "qty"; pesan: string };
+  }>({});
 
   function bukaDropdown(key: number) {
     setDropdownKey(key);
+    setSorot(0);
     const el = inputCariRefs.current.get(key);
     if (el) setDropdownRect(el.getBoundingClientRect());
   }
@@ -234,9 +254,11 @@ export default function BarangMasukClient({
   async function simpanSupplier() {
     const nama = namaSupplier.trim();
     if (!nama) {
-      setError("Nama supplier wajib diisi.");
+      setGalat((g) => ({ ...g, supplierBaru: "Nama supplier wajib diisi." }));
+      namaSupplierRef.current?.focus();
       return;
     }
+    setGalat((g) => ({ ...g, supplierBaru: undefined }));
     setAksi("supplier");
     setBusy(true);
     setError(null);
@@ -320,31 +342,81 @@ export default function BarangMasukClient({
   function mintaKonfirmasiSimpan(e: React.FormEvent) {
     e.preventDefault();
     if (busy) return;
-    const pesan = validasiPengiriman();
-    if (pesan) {
-      setError(pesan);
+    const hasil = validasiPengiriman();
+    if (hasil) {
+      setGalat(hasil.galat);
+      hasil.fokus?.();
       return;
     }
+    setGalat({});
     setError(null);
     setKonfirmasi({ jenis: "simpan" });
   }
 
-  function validasiPengiriman(): string | null {
-    if (!supplierId) return "Pilih supplier dulu.";
-    if (!tanggal) return "Tanggal pengiriman wajib diisi.";
+  function validasiPengiriman(): {
+    galat: typeof galat;
+    fokus?: () => void;
+  } | null {
+    if (!supplierId)
+      return {
+        galat: { supplier: "Pilih supplier dulu." },
+        fokus: () => supplierRef.current?.focus(),
+      };
+    if (!tanggal)
+      return {
+        galat: { tanggal: "Tanggal pengiriman wajib diisi." },
+        fokus: () => tanggalRef.current?.focus(),
+      };
     if (tanggal > hariIniWib())
-      return "Tanggal pengiriman tidak boleh di masa depan.";
+      return {
+        galat: {
+          tanggal: "Tanggal pengiriman tidak boleh di masa depan.",
+        },
+        fokus: () => tanggalRef.current?.focus(),
+      };
     const terisi = baris.filter((b) => b.product || b.qty || b.cari.trim());
-    if (terisi.length === 0) return "Isi minimal satu barang.";
+    if (terisi.length === 0)
+      return {
+        galat: { umum: "Isi minimal satu barang." },
+        fokus: () => inputCariRefs.current.get(baris[0]?.key)?.focus(),
+      };
     const terlihat = new Set<string>();
     for (const b of terisi) {
       if (!b.product)
-        return "Ada baris yang produknya belum dipilih dari hasil pencarian.";
+        return {
+          galat: {
+            baris: {
+              key: b.key,
+              kolom: "produk",
+              pesan:
+                "Produk baris ini belum dipilih dari hasil pencarian. Klik salah satu hasil di bawah ketikan.",
+            },
+          },
+          fokus: () => inputCariRefs.current.get(b.key)?.focus(),
+        };
       const jumlah = Number(b.qty.replace(/[^\d]/g, ""));
       if (!jumlah || jumlah <= 0)
-        return `Qty ${b.product.name} harus lebih dari 0.`;
+        return {
+          galat: {
+            baris: {
+              key: b.key,
+              kolom: "qty",
+              pesan: `Qty ${b.product.name} harus lebih dari 0.`,
+            },
+          },
+          fokus: () => inputQtyRefs.current.get(b.key)?.focus(),
+        };
       if (terlihat.has(b.product.id))
-        return `Produk ${b.product.name} muncul dua kali. Gabungkan qty-nya dalam satu baris.`;
+        return {
+          galat: {
+            baris: {
+              key: b.key,
+              kolom: "produk",
+              pesan: `Produk ${b.product.name} muncul dua kali. Gabungkan qty-nya dalam satu baris.`,
+            },
+          },
+          fokus: () => inputCariRefs.current.get(b.key)?.focus(),
+        };
       terlihat.add(b.product.id);
     }
     return null;
@@ -396,8 +468,12 @@ export default function BarangMasukClient({
     }
   }
 
-  async function terapkanFilter() {
-    if (dari && sampai && dari > sampai) {
+  async function terapkanFilter(
+    dariBaru = dari,
+    sampaiBaru = sampai,
+    supplierBaru = filterSupplierId,
+  ) {
+    if (dariBaru && sampaiBaru && dariBaru > sampaiBaru) {
       setError("Tanggal awal filter tidak boleh sesudah tanggal akhir.");
       return;
     }
@@ -406,7 +482,7 @@ export default function BarangMasukClient({
     setAksi("filter");
     setBusy(true);
     try {
-      await muatRiwayat(dari, sampai, filterSupplierId);
+      await muatRiwayat(dariBaru, sampaiBaru, supplierBaru);
     } catch (err) {
       setError(pesanError(err));
     } finally {
@@ -439,7 +515,6 @@ export default function BarangMasukClient({
     <div>
       <PageHeader
         title="Barang Masuk"
-        ikon="barang-masuk"
         description="Catat satu pengiriman supplier berisi banyak barang, sekali simpan"
       />
       <ErrorBanner message={error} />
@@ -454,10 +529,15 @@ export default function BarangMasukClient({
           <Field label="Supplier" className="lg:col-span-2">
             <div className="flex gap-2">
               <select
-                className="input"
+                ref={supplierRef}
+                className="input min-w-0"
                 value={supplierId}
-                onChange={(e) => setSupplierId(e.target.value)}
-                required
+                onChange={(e) => {
+                  setSupplierId(e.target.value);
+                  setGalat((g) => ({ ...g, supplier: undefined }));
+                }}
+                aria-invalid={galat.supplier ? true : undefined}
+                aria-describedby={galat.supplier ? "galat-supplier" : undefined}
               >
                 <option value="">Pilih supplier...</option>
                 {supplierAktif.map((s) => (
@@ -482,6 +562,15 @@ export default function BarangMasukClient({
                 Supplier Baru
               </button>
             </div>
+            {galat.supplier && (
+              <p
+                id="galat-supplier"
+                role="alert"
+                className="mt-1 text-xs font-semibold text-danger"
+              >
+                {galat.supplier}
+              </p>
+            )}
             {supplierAktif.length === 0 && (
               <p className="mt-1 text-xs text-ink-soft">
                 Belum ada supplier aktif. Tambahkan lewat tombol Supplier Baru.
@@ -492,10 +581,10 @@ export default function BarangMasukClient({
                 const terpilih = suppliers.find((x) => x.id === supplierId);
                 if (!terpilih) return null;
                 return (
-                  <p className="mt-1 flex gap-3 text-xs">
+                  <p className="-mb-2 flex flex-wrap gap-x-2 text-[0.83rem]">
                     <button
                       type="button"
-                      className="font-semibold text-accent-dark hover:underline disabled:opacity-40"
+                      className="inline-flex min-h-11 items-center rounded px-1.5 md:min-h-9 font-semibold text-accent-dark hover:underline focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-40"
                       disabled={busy}
                       onClick={() => bukaEditSupplier(terpilih)}
                     >
@@ -503,7 +592,7 @@ export default function BarangMasukClient({
                     </button>
                     <button
                       type="button"
-                      className="font-semibold text-danger hover:underline disabled:opacity-40"
+                      className="inline-flex min-h-11 items-center rounded px-1.5 md:min-h-9 font-semibold text-danger hover:underline focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-40"
                       disabled={busy}
                       onClick={() => setKonfirmasi({ jenis: "supplier", supplier: terpilih })}
                     >
@@ -513,16 +602,16 @@ export default function BarangMasukClient({
                 );
               })()}
             {suppliers.some((x) => !x.is_active) && (
-              <p className="mt-1 text-xs text-ink-soft">
-                Supplier nonaktif:{" "}
+              <p className="mt-1 flex flex-wrap items-center gap-x-2 text-xs text-ink-soft">
+                <span>Supplier nonaktif:</span>
                 {suppliers
                   .filter((x) => !x.is_active)
                   .map((x) => (
-                    <span key={x.id} className="mr-2">
-                      {x.name}{" "}
+                    <span key={x.id} className="inline-flex items-center">
+                      {x.name}
                       <button
                         type="button"
-                        className="font-semibold text-accent-dark hover:underline disabled:opacity-40"
+                        className="inline-flex min-h-11 items-center rounded px-1.5 md:min-h-9 text-[0.83rem] font-semibold text-accent-dark hover:underline focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-40"
                         disabled={busy}
                         onClick={() => setKonfirmasi({ jenis: "supplier", supplier: x })}
                       >
@@ -535,13 +624,27 @@ export default function BarangMasukClient({
           </Field>
           <Field label="Tanggal pengiriman">
             <input
+              ref={tanggalRef}
               type="date"
               className="input"
               value={tanggal}
               max={hariIniWib()}
-              onChange={(e) => setTanggal(e.target.value)}
-              required
+              onChange={(e) => {
+                setTanggal(e.target.value);
+                setGalat((g) => ({ ...g, tanggal: undefined }));
+              }}
+              aria-invalid={galat.tanggal ? true : undefined}
+              aria-describedby={galat.tanggal ? "galat-tanggal" : undefined}
             />
+            {galat.tanggal && (
+              <p
+                id="galat-tanggal"
+                role="alert"
+                className="mt-1 text-xs font-semibold text-danger"
+              >
+                {galat.tanggal}
+              </p>
+            )}
           </Field>
           <Field label="Catatan pengiriman">
             <input
@@ -566,14 +669,33 @@ export default function BarangMasukClient({
           >
             <Field label="Nama supplier">
               <input
+                ref={namaSupplierRef}
                 className="input"
                 value={namaSupplier}
-                onChange={(e) => setNamaSupplier(e.target.value)}
+                onChange={(e) => {
+                  setNamaSupplier(e.target.value);
+                  setGalat((g) => ({ ...g, supplierBaru: undefined }));
+                }}
+                aria-invalid={galat.supplierBaru ? true : undefined}
+                aria-describedby={
+                  galat.supplierBaru ? "galat-supplier-baru" : undefined
+                }
                 autoFocus
               />
+              {galat.supplierBaru && (
+                <p
+                  id="galat-supplier-baru"
+                  role="alert"
+                  className="mt-1 text-xs font-semibold text-danger"
+                >
+                  {galat.supplierBaru}
+                </p>
+              )}
             </Field>
             <Field label="Telepon (opsional)">
               <input
+                type="tel"
+                autoComplete="tel"
                 className="input"
                 value={telpSupplier}
                 onChange={(e) => setTelpSupplier(e.target.value)}
@@ -621,6 +743,10 @@ export default function BarangMasukClient({
 
         <div className="mt-4 overflow-x-auto">
           <table className="tbl tbl-lebar">
+            <caption className="sr-only">
+              Baris barang pengiriman. Ketik nama produk lalu pilih dari
+              hasil pencarian.
+            </caption>
             <thead>
               <tr>
                 <th style={{ width: 36 }}>No</th>
@@ -628,7 +754,7 @@ export default function BarangMasukClient({
                 <th className="num" style={{ width: 110 }}>Qty Masuk</th>
                 <th className="num" style={{ width: 160 }}>Harga Beli / Unit</th>
                 <th className="num" style={{ width: 160 }}>Subtotal</th>
-                <th style={{ width: 70 }} />
+                <th style={{ width: 76 }}><span className="sr-only">Aksi baris</span></th>
               </tr>
             </thead>
             <tbody>
@@ -644,13 +770,30 @@ export default function BarangMasukClient({
                       else inputCariRefs.current.delete(b.key);
                     }}
                     className="input"
-                    placeholder="Ketik nama produk, lalu klik untuk memilih..."
+                    placeholder="Ketik nama produk, lalu pilih hasilnya..."
+                    aria-label={`Produk baris ${index + 1}`}
+                    role="combobox"
+                    aria-expanded={dropdownKey === b.key}
+                    aria-controls={`hasil-produk-${b.key}`}
+                    aria-activedescendant={
+                      dropdownKey === b.key &&
+                      hasilCari(b.cari)[sorot]
+                        ? `hasil-${b.key}-${hasilCari(b.cari)[sorot].id}`
+                        : undefined
+                    }
+                    aria-invalid={
+                      galat.baris?.key === b.key &&
+                      galat.baris.kolom === "produk"
+                        ? true
+                        : undefined
+                    }
                     value={b.cari}
                     onChange={(e) => {
                       ubahBaris(b.key, {
                         cari: e.target.value,
                         product: null,
                       });
+                      setGalat((g) => ({ ...g, baris: undefined, umum: undefined }));
                       bukaDropdown(b.key);
                     }}
                     onFocus={() => bukaDropdown(b.key)}
@@ -658,10 +801,43 @@ export default function BarangMasukClient({
                       setTimeout(() => tutupDropdown(b.key), 120)
                     }
                     onKeyDown={(e) => {
-                      if (e.key === "Escape") tutupDropdown(b.key);
+                      const hasil = hasilCari(b.cari);
+                      if (e.key === "Escape") {
+                        tutupDropdown(b.key);
+                      } else if (e.key === "ArrowDown") {
+                        e.preventDefault();
+                        if (dropdownKey !== b.key) bukaDropdown(b.key);
+                        else
+                          setSorot((v) =>
+                            hasil.length ? (v + 1) % hasil.length : 0,
+                          );
+                      } else if (e.key === "ArrowUp") {
+                        e.preventDefault();
+                        setSorot((v) =>
+                          hasil.length
+                            ? (v - 1 + hasil.length) % hasil.length
+                            : 0,
+                        );
+                      } else if (
+                        e.key === "Enter" &&
+                        dropdownKey === b.key &&
+                        hasil[sorot]
+                      ) {
+                        e.preventDefault();
+                        pilihProduk(b.key, hasil[sorot]);
+                      }
                     }}
                     autoComplete="off"
                   />
+                  {galat.baris?.key === b.key &&
+                    galat.baris.kolom === "produk" && (
+                      <p
+                        role="alert"
+                        className="mt-1 text-xs font-semibold text-danger"
+                      >
+                        {galat.baris.pesan}
+                      </p>
+                    )}
                   {b.product && (
                     <p className="mt-1 text-xs text-ink-soft">
                       Stok baik saat ini {formatAngka(b.product.stock_good)}
@@ -672,22 +848,43 @@ export default function BarangMasukClient({
                 </td>
                 <td>
                   <input
+                    ref={(el) => {
+                      if (el) inputQtyRefs.current.set(b.key, el);
+                      else inputQtyRefs.current.delete(b.key);
+                    }}
                     className="input text-right"
                     inputMode="numeric"
                     placeholder="0"
+                    aria-label={`Qty masuk baris ${index + 1}`}
+                    aria-invalid={
+                      galat.baris?.key === b.key && galat.baris.kolom === "qty"
+                        ? true
+                        : undefined
+                    }
                     value={b.qty}
-                    onChange={(e) =>
+                    onChange={(e) => {
                       ubahBaris(b.key, {
                         qty: e.target.value.replace(/[^\d]/g, ""),
-                      })
-                    }
+                      });
+                      setGalat((g) => ({ ...g, baris: undefined, umum: undefined }));
+                    }}
                   />
+                  {galat.baris?.key === b.key &&
+                    galat.baris.kolom === "qty" && (
+                      <p
+                        role="alert"
+                        className="mt-1 text-xs font-semibold text-danger"
+                      >
+                        {galat.baris.pesan}
+                      </p>
+                    )}
                 </td>
                 <td>
                   <input
                     className="input text-right"
                     inputMode="numeric"
                     placeholder="0"
+                    aria-label={`Harga beli per unit baris ${index + 1}`}
                     value={b.hargaBeli === 0 ? "" : formatAngka(b.hargaBeli)}
                     onChange={(e) =>
                       ubahBaris(b.key, {
@@ -696,13 +893,16 @@ export default function BarangMasukClient({
                     }
                   />
                 </td>
-                <td className="num font-bold">
-                  {formatRupiah(jumlah * b.hargaBeli)}
+                <td className="num font-bold whitespace-nowrap">
+                  {jumlah * b.hargaBeli > 0
+                    ? formatRupiah(jumlah * b.hargaBeli)
+                    : "—"}
                 </td>
                 <td>
                   <button
                     type="button"
-                    className="text-sm font-semibold text-danger hover:underline disabled:opacity-40"
+                    className="inline-flex min-h-11 min-w-11 items-center justify-center rounded px-2 md:min-h-9 text-sm font-semibold text-danger hover:underline focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-40"
+                    aria-label={`Hapus baris ${index + 1}`}
                     disabled={busy || baris.length === 1}
                     onClick={() =>
                       setBaris((prev) => prev.filter((x) => x.key !== b.key))
@@ -718,6 +918,11 @@ export default function BarangMasukClient({
           </table>
         </div>
 
+        {galat.umum && (
+          <p role="alert" className="mt-3 text-sm font-semibold text-danger">
+            {galat.umum}
+          </p>
+        )}
         <div className="total-line mt-3 flex flex-wrap items-center gap-3 pt-3">
           <button
             type="button"
@@ -755,8 +960,10 @@ export default function BarangMasukClient({
       </form>
 
       <div className="mb-3 flex flex-wrap items-end gap-3 border-b-[3px] border-pine pb-2.5">
-        <h2 className="mr-2 pb-1 text-[1.05rem] font-extrabold">Riwayat Pengiriman</h2>
-        <Field label="Dari tanggal">
+        <h2 className="w-full text-[1.05rem] font-extrabold lg:mr-2 lg:w-auto lg:pb-1">
+          Riwayat Pengiriman
+        </h2>
+        <Field label="Dari tanggal" className="min-w-0 flex-1 basis-36 lg:flex-none">
           <input
             type="date"
             className="input"
@@ -764,7 +971,7 @@ export default function BarangMasukClient({
             onChange={(e) => setDari(e.target.value)}
           />
         </Field>
-        <Field label="Sampai tanggal">
+        <Field label="Sampai tanggal" className="min-w-0 flex-1 basis-36 lg:flex-none">
           <input
             type="date"
             className="input"
@@ -772,9 +979,9 @@ export default function BarangMasukClient({
             onChange={(e) => setSampai(e.target.value)}
           />
         </Field>
-        <Field label="Supplier">
+        <Field label="Supplier" className="min-w-0 flex-[2] basis-44 lg:flex-none">
           <select
-            className="input"
+            className="input min-w-0"
             value={filterSupplierId}
             onChange={(e) => setFilterSupplierId(e.target.value)}
           >
@@ -794,6 +1001,7 @@ export default function BarangMasukClient({
             const hariIni = hariIniWib();
             setDari(hariIni);
             setSampai(hariIni);
+            void terapkanFilter(hariIni, hariIni, filterSupplierId);
           }}
         >
           Hari Ini
@@ -805,6 +1013,7 @@ export default function BarangMasukClient({
           onClick={() => {
             setDari("");
             setSampai("");
+            void terapkanFilter("", "", filterSupplierId);
           }}
         >
           Semua
@@ -835,8 +1044,9 @@ export default function BarangMasukClient({
         )}
       </div>
 
-      <div className="sheet mb-5 overflow-x-auto">
+      <div className="sheet mb-5 overflow-x-auto" aria-busy={aksi === "filter"}>
         <table className="tbl tbl-lebar-xl">
+          <caption className="sr-only">Riwayat pengiriman supplier</caption>
           <thead>
             <tr>
               <th>Tanggal</th>
@@ -871,6 +1081,8 @@ export default function BarangMasukClient({
                       type="button"
                       className="btn btn-kecil"
                       aria-expanded={terbuka}
+                      aria-controls={`detail-pengiriman-${r.id}`}
+                      aria-label={`${terbuka ? "Tutup" : "Lihat"} barang pengiriman ${r.suppliers?.name ?? ""}`}
                       onClick={() => setExpandedId(terbuka ? null : r.id)}
                     >
                       {terbuka ? "Tutup" : "Lihat Barang"}
@@ -878,7 +1090,7 @@ export default function BarangMasukClient({
                   </td>
                 </tr>,
                 terbuka ? (
-                  <tr key={`${r.id}-detail`}>
+                  <tr key={`${r.id}-detail`} id={`detail-pengiriman-${r.id}`}>
                     <td colSpan={8} className="bg-paper px-4 py-3">
                       {detail.length === 0 ? (
                         <p className="text-sm text-ink-soft">
@@ -923,10 +1135,34 @@ export default function BarangMasukClient({
             })}
             {receipts.length === 0 && (
               <tr>
-                <td colSpan={8} className="py-6 text-center text-ink-soft">
-                  {dari || sampai || filterSupplierId
-                    ? "Tidak ada pengiriman pada filter itu."
-                    : "Belum ada pengiriman supplier tercatat."}
+                <td colSpan={8} className="py-8 text-center text-ink-soft">
+                  <div
+                    className="sticky left-0"
+                    style={{
+                      width: "min(24rem, calc(100vw - 4rem))",
+                      marginLeft:
+                        "min(calc((100% - min(24rem, calc(100vw - 4rem))) / 2), max(0px, calc(100vw - 28rem)))",
+                    }}
+                  >
+                  {dari || sampai || filterSupplierId ? (
+                    <>
+                      <p>Tidak ada pengiriman pada filter itu.</p>
+                      <button
+                        type="button"
+                        className="btn mt-3"
+                        disabled={busy}
+                        onClick={() => void resetFilter()}
+                      >
+                        Reset Filter ke Hari Ini
+                      </button>
+                    </>
+                  ) : (
+                    <p>
+                      Belum ada pengiriman supplier tercatat. Catat lewat
+                      form Pengiriman Baru di atas.
+                    </p>
+                  )}
+                  </div>
                 </td>
               </tr>
             )}
@@ -936,18 +1172,23 @@ export default function BarangMasukClient({
 
       {legacy.length > 0 && (
         <>
-          <h2 className="mb-2 text-base font-bold">
+          <h2 className="mb-2 text-[1.05rem] font-extrabold">
             Barang Masuk Satuan (catatan lama)
           </h2>
           <div className="sheet overflow-x-auto">
             <table className="tbl tbl-lebar">
+              <caption className="sr-only">
+                Barang masuk satuan catatan lama
+              </caption>
               <thead>
                 <tr>
-                  <th>Tanggal</th>
-                  <th>Produk</th>
-                  <th className="num">Qty Masuk</th>
-                  <th>Catatan</th>
-                  <th>Oleh</th>
+                  <th style={{ width: 160 }}>Tanggal</th>
+                  <th style={{ minWidth: 190 }}>Produk</th>
+                  <th className="num" style={{ width: 120 }}>
+                    Qty Masuk
+                  </th>
+                  <th style={{ width: 220 }}>Catatan</th>
+                  <th style={{ width: 140 }}>Oleh</th>
                 </tr>
               </thead>
               <tbody>
@@ -998,18 +1239,35 @@ export default function BarangMasukClient({
                   : { top: dropdownRect.bottom + 4 }),
               }}
               role="listbox"
+              id={`hasil-produk-${barisAktif.key}`}
               aria-label="Hasil pencarian produk"
             >
               {hasil.length === 0 ? (
-                <p className="px-3 py-2 text-sm text-ink-soft">
-                  Produk tidak ditemukan.
+                <p className="px-3 py-2.5 text-sm text-ink-soft">
+                  Produk tidak ditemukan. Periksa ejaannya, atau{" "}
+                  <Link
+                    href="/produk"
+                    className="font-semibold text-accent-dark underline"
+                  >
+                    tambah produk di halaman Produk
+                  </Link>
+                  .
                 </p>
               ) : (
-                hasil.map((prod) => (
+                hasil.map((prod, idx) => (
                   <button
                     key={prod.id}
+                    id={`hasil-${barisAktif.key}-${prod.id}`}
                     type="button"
-                    className="flex min-h-11 w-full items-center gap-3 px-3 py-2 text-left text-sm hover:bg-paper"
+                    role="option"
+                    aria-selected={idx === sorot}
+                    tabIndex={-1}
+                    className={`flex min-h-11 w-full items-center gap-3 border-b border-line/60 px-3 py-2 text-left text-sm last:border-b-0 hover:bg-paper ${
+                      idx === sorot
+                        ? "bg-paper shadow-[inset_3px_0_0_var(--color-accent)]"
+                        : ""
+                    }`}
+                    onMouseEnter={() => setSorot(idx)}
                     onMouseDown={(e) => {
                       e.preventDefault();
                       pilihProduk(barisAktif.key, prod);

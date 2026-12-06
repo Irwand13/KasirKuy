@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import {
   ErrorBanner,
   Field,
@@ -93,6 +93,19 @@ export default function StokClient({
   const [eceranQty, setEceranQty] = useState("1");
   const [filterMutasi, setFilterMutasi] = useState<FilterMutasi>("semua");
   const [mutasiMemuat, setMutasiMemuat] = useState(false);
+  // Error validasi tampil di dekat field-nya, bukan hanya banner atas.
+  const [galat, setGalat] = useState<{
+    opnameProduk?: string;
+    opnameFisik?: string;
+    aksiQty?: string;
+    eceranKemasan?: string;
+    eceranQty?: string;
+  }>({});
+  const opnameProdukRef = useRef<HTMLSelectElement>(null);
+  const opnameFisikRef = useRef<HTMLInputElement>(null);
+  const aksiQtyRef = useRef<HTMLInputElement>(null);
+  const eceranQtyRef = useRef<HTMLInputElement>(null);
+  const cariRef = useRef<HTMLInputElement>(null);
 
   const { urutan, klik: klikKolom } =
     useUrutan<"produk" | "kategori" | "stokBaik" | "stokRusak">();
@@ -220,6 +233,7 @@ export default function StokClient({
     setCatatan("");
     setError(null);
     setInfo(null);
+    setGalat((g) => ({ ...g, aksiQty: undefined }));
   }
 
   function mintaKonfirmasiAksi(e: React.FormEvent) {
@@ -227,13 +241,20 @@ export default function StokClient({
     if (!aksi || busy) return;
     const jumlah = parseQtyBertanda(qty);
     if (aksi.type === "correction" && jumlah === 0) {
-      setError("Qty koreksi tidak boleh 0. Isi positif untuk menambah, negatif untuk mengurangi.");
+      setGalat((g) => ({
+        ...g,
+        aksiQty:
+          "Qty koreksi tidak boleh 0. Isi positif untuk menambah, negatif untuk mengurangi.",
+      }));
+      aksiQtyRef.current?.focus();
       return;
     }
     if (aksi.type !== "correction" && jumlah <= 0) {
-      setError("Qty harus lebih dari 0.");
+      setGalat((g) => ({ ...g, aksiQty: "Qty harus lebih dari 0." }));
+      aksiQtyRef.current?.focus();
       return;
     }
+    setGalat((g) => ({ ...g, aksiQty: undefined }));
     setError(null);
     setKonfirmasi("aksi");
   }
@@ -269,16 +290,31 @@ export default function StokClient({
       `${LABEL_AKSI[aksi.type]}: ${aksi.product.name} (${jumlah > 0 ? "+" : ""}${formatAngka(jumlah)}) tercatat.`,
     );
     setAksi(null);
+    setTimeout(() => cariRef.current?.focus(), 0);
     await muatUlang();
   }
 
   function mintaKonfirmasiOpname(e: React.FormEvent) {
     e.preventDefault();
     if (busy) return;
-    if (!opnameProduk || opnameFisikAngka === null || opnameSelisih === null) {
-      setError("Pilih produk dan isi stok fisik hasil hitung dulu.");
+    if (!opnameProduk) {
+      setGalat((g) => ({ ...g, opnameProduk: "Pilih produk dulu." }));
+      opnameProdukRef.current?.focus();
       return;
     }
+    if (opnameFisikAngka === null || opnameSelisih === null) {
+      setGalat((g) => ({
+        ...g,
+        opnameFisik: "Isi stok fisik hasil hitung dulu.",
+      }));
+      opnameFisikRef.current?.focus();
+      return;
+    }
+    setGalat((g) => ({
+      ...g,
+      opnameProduk: undefined,
+      opnameFisik: undefined,
+    }));
     if (opnameSelisih === 0) {
       setError(null);
       setInfo(
@@ -329,19 +365,34 @@ export default function StokClient({
     e.preventDefault();
     if (busy) return;
     if (!eceranBesar || !eceranKecil) {
-      setError("Pilih produk kemasan yang terhubung ke produk eceran dulu.");
+      setGalat((g) => ({
+        ...g,
+        eceranKemasan:
+          "Pilih produk kemasan yang terhubung ke produk eceran dulu.",
+      }));
       return;
     }
     if (eceranQtyAngka <= 0) {
-      setError("Qty kemasan yang dibuka harus lebih dari 0.");
+      setGalat((g) => ({
+        ...g,
+        eceranQty: "Qty kemasan yang dibuka harus lebih dari 0.",
+      }));
+      eceranQtyRef.current?.focus();
       return;
     }
     if (eceranQtyAngka > eceranBesar.stock_good) {
-      setError(
-        `Stok ${eceranBesar.name} tidak cukup: tersedia ${formatAngka(eceranBesar.stock_good)}, diminta ${formatAngka(eceranQtyAngka)}.`,
-      );
+      setGalat((g) => ({
+        ...g,
+        eceranQty: `Stok ${eceranBesar.name} tidak cukup: tersedia ${formatAngka(eceranBesar.stock_good)}, diminta ${formatAngka(eceranQtyAngka)}.`,
+      }));
+      eceranQtyRef.current?.focus();
       return;
     }
+    setGalat((g) => ({
+      ...g,
+      eceranKemasan: undefined,
+      eceranQty: undefined,
+    }));
     setError(null);
     setKonfirmasi("eceran");
   }
@@ -377,7 +428,6 @@ export default function StokClient({
     <div>
       <PageHeader
         title="Stok Gudang"
-        ikon="stok"
         description="Ringkasan gudang, stok produk aktif, opname, dan riwayat mutasi terakhir"
       />
       <ErrorBanner message={error} />
@@ -389,16 +439,16 @@ export default function StokClient({
           ["Total Stok Baik", formatAngka(ringkasan.totalGood), ""],
           ["Total Stok Rusak", formatAngka(ringkasan.totalBad), ""],
           [
-            "Nilai Stok (harga jual)",
+            "Nilai Stok",
             formatRupiah(ringkasan.nilaiStok),
-            `Modal ${formatRupiah(ringkasan.nilaiModal)}`,
+            `Harga jual · modal ${formatRupiah(ringkasan.nilaiModal)}`,
           ],
         ].map(([label, nilai, sub], i) => (
           <div
             key={label}
-            className={`px-4 py-3 ${i % 2 === 1 ? "border-l border-line" : ""} ${i > 0 ? "lg:border-l lg:border-line" : ""}`}
+            className={`min-w-0 px-4 py-3 ${i % 2 === 1 ? "border-l border-line" : ""} ${i >= 2 ? "border-t border-line lg:border-t-0" : ""} ${i > 0 ? "lg:border-l lg:border-line" : ""}`}
           >
-            <p className="text-[0.68rem] font-bold tracking-[0.12em] text-ink-soft uppercase">
+            <p className="text-[0.72rem] font-bold tracking-[0.1em] whitespace-nowrap text-ink-soft uppercase">
               {label}
             </p>
             <p className="mt-0.5 text-[1.12rem] leading-tight font-extrabold break-words md:text-[1.4rem]">
@@ -411,13 +461,24 @@ export default function StokClient({
 
       <div className="mb-4 grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
         <section className="sheet px-4 py-4">
-          <div className="section-head"><h2>Stok Menipis</h2><span className="text-xs text-ink-soft">stok baik 10 ke bawah</span></div>
+          <div className="section-head">
+            <h2>Stok Menipis</h2>
+            <span className="text-xs text-ink-soft">
+              {formatAngka(menipis.length)} produk · stok baik 10 ke bawah
+            </span>
+          </div>
           {menipis.length === 0 ? (
             <p className="text-sm text-ink-soft">
-              Tidak ada stok menipis. Semua produk stok baiknya di atas 10.
+              {products.length === 0
+                ? "Belum ada produk aktif."
+                : "Tidak ada stok menipis. Semua produk stok baiknya di atas 10."}
             </p>
           ) : (
+            <div className="max-h-80 overflow-y-auto">
             <table className="tbl">
+              <caption className="sr-only">
+                Produk dengan stok baik 10 ke bawah
+              </caption>
               <thead>
                 <tr>
                   <th>Produk</th>
@@ -442,6 +503,7 @@ export default function StokClient({
                 ))}
               </tbody>
             </table>
+            </div>
           )}
         </section>
 
@@ -454,10 +516,17 @@ export default function StokClient({
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <Field label="Produk">
               <select
-                className="input"
+                ref={opnameProdukRef}
+                className="input min-w-0"
                 value={opnameId}
-                onChange={(e) => setOpnameId(e.target.value)}
-                required
+                onChange={(e) => {
+                  setOpnameId(e.target.value);
+                  setGalat((g) => ({ ...g, opnameProduk: undefined }));
+                }}
+                aria-invalid={galat.opnameProduk ? true : undefined}
+                aria-describedby={
+                  galat.opnameProduk ? "galat-opname-produk" : undefined
+                }
               >
                 <option value="">Pilih produk...</option>
                 {products.map((p) => (
@@ -466,18 +535,41 @@ export default function StokClient({
                   </option>
                 ))}
               </select>
+              {galat.opnameProduk && (
+                <p
+                  id="galat-opname-produk"
+                  role="alert"
+                  className="mt-1 text-xs font-semibold text-danger"
+                >
+                  {galat.opnameProduk}
+                </p>
+              )}
             </Field>
             <Field label="Stok fisik hasil hitung">
               <input
+                ref={opnameFisikRef}
                 className="input text-right"
                 inputMode="numeric"
                 placeholder="0"
                 value={opnameFisik}
-                onChange={(e) =>
-                  setOpnameFisik(e.target.value.replace(/[^\d]/g, ""))
+                onChange={(e) => {
+                  setOpnameFisik(e.target.value.replace(/[^\d]/g, ""));
+                  setGalat((g) => ({ ...g, opnameFisik: undefined }));
+                }}
+                aria-invalid={galat.opnameFisik ? true : undefined}
+                aria-describedby={
+                  galat.opnameFisik ? "galat-opname-fisik" : undefined
                 }
-                required
               />
+              {galat.opnameFisik && (
+                <p
+                  id="galat-opname-fisik"
+                  role="alert"
+                  className="mt-1 text-xs font-semibold text-danger"
+                >
+                  {galat.opnameFisik}
+                </p>
+              )}
             </Field>
           </div>
           {opnameProduk && opnameSelisih !== null && (
@@ -520,10 +612,16 @@ export default function StokClient({
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
               <Field label="Produk kemasan">
                 <select
-                  className="input"
+                  className="input min-w-0"
                   value={eceranId}
-                  onChange={(e) => setEceranId(e.target.value)}
-                  required
+                  onChange={(e) => {
+                    setEceranId(e.target.value);
+                    setGalat((g) => ({ ...g, eceranKemasan: undefined }));
+                  }}
+                  aria-invalid={galat.eceranKemasan ? true : undefined}
+                  aria-describedby={
+                    galat.eceranKemasan ? "galat-eceran-kemasan" : undefined
+                  }
                 >
                   <option value="">Pilih kemasan...</option>
                   {produkKemasan.map((p) => (
@@ -532,18 +630,41 @@ export default function StokClient({
                     </option>
                   ))}
                 </select>
+                {galat.eceranKemasan && (
+                  <p
+                    id="galat-eceran-kemasan"
+                    role="alert"
+                    className="mt-1 text-xs font-semibold text-danger"
+                  >
+                    {galat.eceranKemasan}
+                  </p>
+                )}
               </Field>
               <Field label="Qty kemasan dibuka">
                 <input
+                  ref={eceranQtyRef}
                   className="input text-right"
                   inputMode="numeric"
                   placeholder="1"
                   value={eceranQty}
-                  onChange={(e) =>
-                    setEceranQty(e.target.value.replace(/[^\d]/g, ""))
+                  onChange={(e) => {
+                    setEceranQty(e.target.value.replace(/[^\d]/g, ""));
+                    setGalat((g) => ({ ...g, eceranQty: undefined }));
+                  }}
+                  aria-invalid={galat.eceranQty ? true : undefined}
+                  aria-describedby={
+                    galat.eceranQty ? "galat-eceran-qty" : undefined
                   }
-                  required
                 />
+                {galat.eceranQty && (
+                  <p
+                    id="galat-eceran-qty"
+                    role="alert"
+                    className="mt-1 text-xs font-semibold text-danger"
+                  >
+                    {galat.eceranQty}
+                  </p>
+                )}
               </Field>
               <div className="flex items-end">
                 <button
@@ -555,6 +676,18 @@ export default function StokClient({
                 </button>
               </div>
             </div>
+            {!eceranBesar && (
+              <p className="mt-2 text-xs text-ink-soft">
+                Pilih produk kemasan dulu untuk mengaktifkan tombol Buka
+                Eceran.
+              </p>
+            )}
+            {eceranBesar && eceranQtyAngka <= 0 && (
+              <p className="mt-2 text-xs text-ink-soft">
+                Isi qty kemasan lebih dari 0 untuk mengaktifkan tombol Buka
+                Eceran.
+              </p>
+            )}
             {eceranBesar && eceranKecil && eceranQtyAngka > 0 && (
               <div className="mt-3 grid grid-cols-1 gap-2 rounded-md border border-line bg-paper/60 px-3 py-2 text-sm sm:grid-cols-3">
                 <p>
@@ -592,29 +725,46 @@ export default function StokClient({
 
       {aksi && (
         <form onSubmit={mintaKonfirmasiAksi} className="sheet mb-4 px-4 py-4">
-          <h2 className="mb-1 text-sm font-bold">
-            {LABEL_AKSI[aksi.type]}: {aksi.product.name}
-          </h2>
-          <p className="mb-3 text-sm text-ink-soft">
-            Stok baik saat ini {formatAngka(aksi.product.stock_good)}, stok
-            rusak {formatAngka(aksi.product.stock_bad)}.
-            {aksi.type === "correction" &&
-              " Qty positif menambah stok baik, negatif mengurangi."}
-            {aksi.type === "to_bad" &&
-              " Qty dipindah dari stok baik ke stok rusak."}
-          </p>
+          <div className="section-head">
+            <h2>
+              {LABEL_AKSI[aksi.type]}: {aksi.product.name}
+            </h2>
+            <span className="text-xs text-ink-soft">
+              Stok baik {formatAngka(aksi.product.stock_good)} · rusak{" "}
+              {formatAngka(aksi.product.stock_bad)}
+            </span>
+          </div>
+          {aksi.type !== "in" && (
+            <p className="mb-3 text-sm text-ink-soft">
+              {aksi.type === "correction"
+                ? "Qty positif menambah stok baik, negatif mengurangi."
+                : "Qty dipindah dari stok baik ke stok rusak."}
+            </p>
+          )}
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <Field label={aksi.type === "correction" ? "Qty (boleh negatif)" : "Qty"}>
               <input
+                ref={aksiQtyRef}
                 className="input text-right"
                 inputMode="numeric"
                 value={qty}
-                onChange={(e) =>
-                  setQty(e.target.value.replace(/[^\d-]/g, ""))
-                }
+                onChange={(e) => {
+                  setQty(e.target.value.replace(/[^\d-]/g, ""));
+                  setGalat((g) => ({ ...g, aksiQty: undefined }));
+                }}
+                aria-invalid={galat.aksiQty ? true : undefined}
+                aria-describedby={galat.aksiQty ? "galat-aksi-qty" : undefined}
                 autoFocus
-                required
               />
+              {galat.aksiQty && (
+                <p
+                  id="galat-aksi-qty"
+                  role="alert"
+                  className="mt-1 text-xs font-semibold text-danger"
+                >
+                  {galat.aksiQty}
+                </p>
+              )}
             </Field>
             <Field label="Catatan" className="sm:col-span-2">
               <input
@@ -632,7 +782,10 @@ export default function StokClient({
             <button
               type="button"
               className="btn"
-              onClick={() => setAksi(null)}
+              onClick={() => {
+                setAksi(null);
+                setTimeout(() => cariRef.current?.focus(), 0);
+              }}
               disabled={busy}
             >
               Batal
@@ -643,19 +796,33 @@ export default function StokClient({
 
       <div className="mb-3">
         <input
+          ref={cariRef}
+          type="search"
+          autoComplete="off"
           className="input"
           placeholder="Cari nama produk..."
+          aria-label="Cari nama produk"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
         />
       </div>
+      {search.trim() && (
+        <p aria-live="polite" className="mb-2 text-xs text-ink-soft">
+          Menampilkan {formatAngka(tampil.length)} dari{" "}
+          {formatAngka(products.length)} produk aktif · pencarian "
+          {search.trim()}"
+        </p>
+      )}
 
       <div className="sheet mb-5 overflow-x-auto">
         <table className="tbl tbl-lebar">
+          <caption className="sr-only">
+            Stok produk aktif. Klik kepala kolom untuk mengurutkan.
+          </caption>
           <thead>
             <tr>
-              <ThUrut label="Produk" kolom="produk" urutan={urutan} onKlik={klikKolom} />
-              <ThUrut label="Kategori" kolom="kategori" urutan={urutan} onKlik={klikKolom} />
+              <ThUrut label="Produk" kolom="produk" urutan={urutan} onKlik={klikKolom} style={{ minWidth: 200 }} />
+              <ThUrut label="Kategori" kolom="kategori" urutan={urutan} onKlik={klikKolom} style={{ minWidth: 120 }} />
               <ThUrut label="Stok Baik" kolom="stokBaik" urutan={urutan} onKlik={klikKolom} arahAwal="turun" className="num" />
               <ThUrut label="Stok Rusak" kolom="stokRusak" urutan={urutan} onKlik={klikKolom} arahAwal="turun" className="num" />
               <th className="num">Aksi</th>
@@ -676,39 +843,73 @@ export default function StokClient({
                 >
                   {formatAngka(p.stock_good)}
                 </td>
-                <td className="num">{formatAngka(p.stock_bad)}</td>
+                <td
+                  className={`num ${p.stock_bad > 0 ? "font-semibold text-amber-warn" : ""}`}
+                >
+                  {formatAngka(p.stock_bad)}
+                </td>
                 <td className="num whitespace-nowrap">
-                  <button
-                    type="button"
-                    className="btn btn-kecil mr-1"
-                    onClick={() => bukaAksi(p, "in")}
-                    disabled={busy}
-                  >
-                    Stok Masuk
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn-kecil mr-1"
-                    onClick={() => bukaAksi(p, "to_bad")}
-                    disabled={busy}
-                  >
-                    Pindah ke Rusak
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn-kecil"
-                    onClick={() => bukaAksi(p, "correction")}
-                    disabled={busy}
-                  >
-                    Koreksi
-                  </button>
+                  <div className="flex justify-end gap-2">
+                    <button
+                      type="button"
+                      className="btn btn-kecil"
+                      aria-label={`Stok masuk ${p.name}`}
+                      onClick={() => bukaAksi(p, "in")}
+                      disabled={busy}
+                    >
+                      Stok Masuk
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-kecil"
+                      aria-label={`Pindah ke rusak ${p.name}`}
+                      onClick={() => bukaAksi(p, "to_bad")}
+                      disabled={busy}
+                    >
+                      Pindah ke Rusak
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-kecil"
+                      aria-label={`Koreksi stok ${p.name}`}
+                      onClick={() => bukaAksi(p, "correction")}
+                      disabled={busy}
+                    >
+                      Koreksi
+                    </button>
+                  </div>
                 </td>
               </tr>
             ))}
             {tampil.length === 0 && (
               <tr>
-                <td colSpan={5} className="py-6 text-center text-ink-soft">
-                  Tidak ada produk aktif yang cocok.
+                <td colSpan={5} className="py-8 text-center text-ink-soft">
+                  <div
+                    className="sticky left-0"
+                    style={{
+                      width: "min(24rem, calc(100vw - 4rem))",
+                      marginLeft:
+                        "min(calc((100% - min(24rem, calc(100vw - 4rem))) / 2), max(0px, calc(100vw - 28rem)))",
+                    }}
+                  >
+                  {products.length === 0 ? (
+                    <p>
+                      Belum ada produk aktif. Tambahkan produk lewat halaman
+                      Produk.
+                    </p>
+                  ) : (
+                    <>
+                      <p>Tidak ada produk aktif yang cocok dengan pencarian itu.</p>
+                      <button
+                        type="button"
+                        className="btn mt-3"
+                        onClick={() => setSearch("")}
+                      >
+                        Bersihkan Pencarian
+                      </button>
+                    </>
+                  )}
+                  </div>
                 </td>
               </tr>
             )}
@@ -716,8 +917,10 @@ export default function StokClient({
         </table>
       </div>
 
-      <div className="mb-2 flex flex-wrap items-center gap-2">
-        <h2 className="mr-1 text-base font-bold">Riwayat Mutasi Terakhir</h2>
+      <div className="mb-3 flex flex-wrap items-center gap-2 border-b-[3px] border-pine pb-2.5">
+        <h2 className="mr-1 text-[1.05rem] font-extrabold">
+          Riwayat Mutasi Terakhir
+        </h2>
         {(Object.keys(LABEL_FILTER_MUTASI) as FilterMutasi[]).map((f) => (
           <button
             key={f}
@@ -740,12 +943,18 @@ export default function StokClient({
           Transaksi.
         </span>
       </div>
-      <div className="sheet overflow-x-auto">
+      <div
+        className={`sheet overflow-x-auto transition-opacity ${mutasiMemuat ? "opacity-60" : ""}`}
+        aria-busy={mutasiMemuat}
+      >
         <table className="tbl tbl-lebar">
+          <caption className="sr-only">
+            Riwayat mutasi barang masuk dan buka eceran terakhir
+          </caption>
           <thead>
             <tr>
               <ThUrut label="Waktu" kolom="waktu" urutan={urutanMutasi} onKlik={klikKolomMutasi} arahAwal="turun" />
-              <ThUrut label="Produk" kolom="produk" urutan={urutanMutasi} onKlik={klikKolomMutasi} />
+              <ThUrut label="Produk" kolom="produk" urutan={urutanMutasi} onKlik={klikKolomMutasi} style={{ minWidth: 180 }} />
               <ThUrut label="Jenis" kolom="jenis" urutan={urutanMutasi} onKlik={klikKolomMutasi} />
               <ThUrut label="Qty" kolom="qty" urutan={urutanMutasi} onKlik={klikKolomMutasi} arahAwal="turun" className="num" />
               <ThUrut label="Catatan" kolom="catatan" urutan={urutanMutasi} onKlik={klikKolomMutasi} />
@@ -760,7 +969,7 @@ export default function StokClient({
                 </td>
                 <td className="font-medium">{m.products?.name ?? "—"}</td>
                 <td>{LABEL_MUTASI[m.type]}</td>
-                <td className="num">
+                <td className="num font-semibold whitespace-nowrap">
                   {m.qty > 0 ? `+${formatAngka(m.qty)}` : formatAngka(m.qty)}
                 </td>
                 <td>{m.note ?? "—"}</td>
@@ -769,12 +978,21 @@ export default function StokClient({
             ))}
             {mutasiTampil.length === 0 && (
               <tr>
-                <td colSpan={6} className="py-6 text-center text-ink-soft">
+                <td colSpan={6} className="py-8 text-center text-ink-soft">
+                  <div
+                    className="sticky left-0"
+                    style={{
+                      width: "min(24rem, calc(100vw - 4rem))",
+                      marginLeft:
+                        "min(calc((100% - min(24rem, calc(100vw - 4rem))) / 2), max(0px, calc(100vw - 28rem)))",
+                    }}
+                  >
                   {filterMutasi === "masuk"
                     ? "Belum ada mutasi barang masuk."
                     : filterMutasi === "eceran"
                       ? "Belum ada mutasi buka eceran."
                       : "Belum ada mutasi barang masuk atau buka eceran."}
+                  </div>
                 </td>
               </tr>
             )}

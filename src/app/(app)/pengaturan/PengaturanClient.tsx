@@ -84,13 +84,15 @@ export default function PengaturanClient({
     <div className="max-w-2xl">
       <PageHeader
         title="Pengaturan Toko"
-        ikon="pengaturan"
         description="Nama toko dan tampilan struk"
       />
       <ErrorBanner message={error} />
       <SuccessBanner message={info} />
 
       <form onSubmit={simpan} className="sheet px-4 py-4">
+        <div className="section-head">
+          <h2>Identitas Toko</h2>
+        </div>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <Field label="Nama toko">
             <input
@@ -103,6 +105,8 @@ export default function PengaturanClient({
           <Field label="Telepon toko">
             <input
               className="input"
+              type="tel"
+              autoComplete="tel"
               value={form.store_phone}
               onChange={(e) => ubah("store_phone", e.target.value)}
               inputMode="tel"
@@ -116,6 +120,11 @@ export default function PengaturanClient({
               onChange={(e) => ubah("store_address", e.target.value)}
             />
           </Field>
+        </div>
+        <div className="section-head mt-5">
+          <h2>Struk</h2>
+        </div>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <Field label="Footer struk baris 1">
             <input
               className="input"
@@ -130,7 +139,7 @@ export default function PengaturanClient({
               onChange={(e) => ubah("receipt_footer_2", e.target.value)}
             />
           </Field>
-          <Field label="Lebar kertas struk (mm)">
+          <Field label="Lebar kertas struk (mm)" hint="Printer toko: 76 mm (area cetak ±63 mm).">
             <input
               className="input"
               type="number"
@@ -142,7 +151,7 @@ export default function PengaturanClient({
               }
             />
           </Field>
-          <Field label="Kolom karakter struk">
+          <Field label="Kolom karakter struk" hint="Printer toko: 40 kolom Font A.">
             <input
               className="input"
               type="number"
@@ -156,12 +165,11 @@ export default function PengaturanClient({
           </Field>
         </div>
         <p className="mt-2 text-xs text-ink-soft">
-          Printer toko Epson TM-U220B dot matrix: kertas roll 76 mm, area
-          cetak ±63 mm, 40 kolom karakter Font A. Ubah hanya bila ganti
-          printer/kertas.
+          Printer toko Epson TM-U220B dot matrix. Ubah lebar kertas/kolom
+          hanya bila ganti printer atau kertas.
         </p>
         <div className="mt-4">
-          <button type="submit" className="btn btn-primary" disabled={busy}>
+          <button type="submit" className="btn btn-primary w-full sm:w-auto" disabled={busy}>
             {busy ? <><Spinner /> Menyimpan…</> : "Simpan Pengaturan"}
           </button>
         </div>

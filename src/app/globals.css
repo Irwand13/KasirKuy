@@ -11,7 +11,10 @@
   --color-ink-soft: #43554d;
   --color-paper: #e7ebe8;
   --color-panel: #ffffff;
-  --color-line: #a9b8ae;
+  /* Garis kontrol/sheet: 3,25:1 di atas putih (batas kontrol WCAG
+     non-teks ≥3:1). Nilai lama #a9b8ae hanya 2,07:1 — batas input
+     dan tombol nyaris hilang di layar terang toko. */
+  --color-line: #7e9486;
   --color-pine: #17352a;
   --color-pine-deep: #10261d;
   --color-accent: #177245;
@@ -24,6 +27,7 @@
 
 html {
   font-family: var(--font-sans);
+  scroll-padding-bottom: 6rem;
 }
 
 body {
@@ -71,10 +75,15 @@ body {
 }
 .btn:hover {
   background: #eef4f0;
-  border-color: #b9c8bf;
+  border-color: #5f7468;
 }
 .btn:active {
   transform: translateY(1px);
+}
+.input:disabled {
+  background: #eef1ee;
+  color: var(--color-ink-soft);
+  cursor: not-allowed;
 }
 .btn:disabled {
   opacity: 0.5;
@@ -100,6 +109,30 @@ a:focus-visible {
 }
 .btn-danger:hover {
   background: #8f1d17;
+}
+
+/* Tombol aksi di dalam tabel/paginasi: di desktop (mouse) 32px cukup
+   dan baris tabel tetap rapat ala nota; di HP aturan mobile di bawah
+   mengembalikannya ke 44px untuk jempol. Tanpa kelas ini tombol
+   tabel ikut 40px dan baris membengkak. */
+.btn-kecil {
+  min-height: 2rem;
+  padding: 0.25rem 0.6rem;
+  font-size: 0.8125rem;
+}
+
+/* Input yang lebarnya mengikuti isi (mis. tanggal di kop Laporan):
+   utility w-auto kalah dari .input yang tidak ber-layer. */
+.input-auto {
+  width: auto;
+}
+
+/* Fokus di atas pine (sidebar/nav bawah): outline accent hanya
+   ±2,2:1 terhadap pine, ganti putih supaya terlihat. */
+.bg-pine a:focus-visible,
+.bg-pine button:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
 }
 
 .card {
@@ -270,6 +303,9 @@ a:focus-visible {
 .total-line {
   border-top: 3px double var(--color-pine);
 }
+.tbl tr.total-line td {
+  border-top: 3px double var(--color-pine);
+}
 
 /* Skeleton shimmer: sapuan cahaya jelas bergerak. */
 .skeleton {
@@ -326,6 +362,10 @@ a:focus-visible {
    Karena itu sembunyi/tampil per breakpoint memakai kelas khusus di
    bawah, bukan utility hidden/md:*. */
 @media (max-width: 767px) {
+  .th-urut {
+    min-height: 2.75rem;
+    padding: 0.5rem 0.15rem;
+  }
   .mobile-hidden {
     display: none !important;
   }

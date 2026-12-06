@@ -132,6 +132,18 @@ export default function ProdukClient({
   const [editingKategoriId, setEditingKategoriId] = useState<string | null>(null);
   const [namaKategoriEdit, setNamaKategoriEdit] = useState("");
   const [stokBad, setStokBad] = useState("0");
+  // Error validasi form tampil di dekat field-nya, bukan hanya banner atas.
+  const [galatForm, setGalatForm] = useState<{
+    nama?: string;
+    retailId?: string;
+    retailQty?: string;
+  }>({});
+  const [galatKategori, setGalatKategori] = useState<string | null>(null);
+  const namaRef = useRef<HTMLInputElement>(null);
+  const retailIdRef = useRef<HTMLSelectElement>(null);
+  const retailQtyRef = useRef<HTMLInputElement>(null);
+  const tombolTambahRef = useRef<HTMLButtonElement>(null);
+  const tombolKategoriRef = useRef<HTMLButtonElement>(null);
 
   const { urutan, klik: klikKolom } = useUrutan<KolomProduk>();
 
@@ -191,7 +203,13 @@ export default function ProdukClient({
       }
     }
     function onKey(e: KeyboardEvent) {
-      if (e.key === "Escape") setDropdownKategori(false);
+      if (e.key === "Escape") {
+        setDropdownKategori(false);
+        setEditingKategoriId(null);
+        setTambahKategoriOpen(false);
+        setGalatKategori(null);
+        tombolKategoriRef.current?.focus();
+      }
     }
     document.addEventListener("mousedown", onPointer);
     document.addEventListener("keydown", onKey);
@@ -238,6 +256,7 @@ export default function ProdukClient({
     setRetailQty("");
     setStokGood("0");
     setStokBad("0");
+    setGalatForm({});
     setFormOpen(true);
   }
 
@@ -253,28 +272,48 @@ export default function ProdukClient({
     setRetailQty(
       p.retail_qty_per_unit ? String(p.retail_qty_per_unit) : "",
     );
+    setGalatForm({});
     setFormOpen(true);
+  }
+
+  function tutupForm() {
+    setFormOpen(false);
+    setGalatForm({});
+    setTimeout(() => tombolTambahRef.current?.focus(), 0);
   }
 
   async function simpan(e: React.FormEvent) {
     e.preventDefault();
     if (!nama.trim()) {
-      setError("Nama produk wajib diisi.");
+      setGalatForm({ nama: "Nama produk wajib diisi." });
+      namaRef.current?.focus();
       return;
     }
     const isiEceran = parseRupiahInput(retailQty);
     if (retailId && isiEceran <= 0) {
-      setError("Isi per kemasan harus lebih dari 0 bila produk eceran dipilih.");
+      setGalatForm({
+        retailQty:
+          "Isi per kemasan harus lebih dari 0 bila produk eceran dipilih.",
+      });
+      retailQtyRef.current?.focus();
       return;
     }
     if (!retailId && isiEceran > 0) {
-      setError("Pilih produk ecerannya dulu, atau kosongkan isi per kemasan.");
+      setGalatForm({
+        retailId:
+          "Pilih produk ecerannya dulu, atau kosongkan isi per kemasan.",
+      });
+      retailIdRef.current?.focus();
       return;
     }
     if (editing && retailId === editing.id) {
-      setError("Produk tidak bisa terhubung ke dirinya sendiri.");
+      setGalatForm({
+        retailId: "Produk tidak bisa terhubung ke dirinya sendiri.",
+      });
+      retailIdRef.current?.focus();
       return;
     }
+    setGalatForm({});
     setBusy(true);
     let err: { message: string } | null = null;
     try {
@@ -309,7 +348,7 @@ export default function ProdukClient({
       setError(err.message);
       return;
     }
-    setFormOpen(false);
+    tutupForm();
     setInfo(editing ? "Produk diperbarui." : "Produk ditambahkan.");
     await muatUlang();
   }
@@ -345,7 +384,11 @@ export default function ProdukClient({
 
   async function tambahKategori() {
     const nama = namaKategoriBaru.trim();
-    if (!nama) return;
+    if (!nama) {
+      setGalatKategori("Nama kategori wajib diisi.");
+      return;
+    }
+    setGalatKategori(null);
     setAksi("kategori");
     setBusy(true);
     setError(null);
@@ -371,9 +414,10 @@ export default function ProdukClient({
   async function simpanEditKategori(id: string) {
     const nama = namaKategoriEdit.trim();
     if (!nama) {
-      setError("Nama kategori wajib diisi.");
+      setGalatKategori("Nama kategori wajib diisi.");
       return;
     }
+    setGalatKategori(null);
     setAksi("kategori");
     setBusy(true);
     setError(null);
@@ -694,7 +738,6 @@ export default function ProdukClient({
     <div>
       <PageHeader
         title="Produk"
-        ikon="produk"
         description={`${formatAngka(products.length)} produk terdaftar`}
       >
         <button
@@ -737,13 +780,13 @@ export default function ProdukClient({
       <SuccessBanner message={info} />
 
       {laporanImpor && (
-        <div className="sheet mb-4 px-4 py-3">
+        <div className="sheet mb-4 px-4 py-3" role="status">
           <p className="text-sm font-semibold">
             Hasil impor: {formatAngka(laporanImpor.berhasil)} baris berhasil,{" "}
             {formatAngka(laporanImpor.gagal.length)} baris gagal.
           </p>
           {laporanImpor.gagal.length > 0 && (
-            <ul className="mt-2 list-disc space-y-0.5 pl-5 text-sm text-danger">
+            <ul className="mt-2 max-h-48 list-disc space-y-0.5 overflow-y-auto pl-5 text-sm text-danger">
               {laporanImpor.gagal.map((g) => (
                 <li key={g.baris}>
                   Baris {g.baris} ({g.nama}): {g.alasan}
@@ -763,18 +806,39 @@ export default function ProdukClient({
 
       {formOpen && (
         <form onSubmit={simpan} className="sheet mb-4 px-4 py-4">
-          <h2 className="mb-3 text-sm font-bold">
-            {editing ? `Edit Produk: ${editing.name}` : "Tambah Produk"}
-          </h2>
+          <div className="section-head">
+            <h2>
+              {editing ? `Edit Produk: ${editing.name}` : "Tambah Produk"}
+            </h2>
+            {editing && (
+              <span className="text-xs text-ink-soft">
+                Stok diubah lewat Barang Masuk / Stok Gudang
+              </span>
+            )}
+          </div>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
             <Field label="Nama produk">
               <input
+                ref={namaRef}
                 className="input"
                 value={nama}
-                onChange={(e) => setNama(e.target.value)}
-                required
+                onChange={(e) => {
+                  setNama(e.target.value);
+                  setGalatForm((g) => ({ ...g, nama: undefined }));
+                }}
+                aria-invalid={galatForm.nama ? true : undefined}
+                aria-describedby={galatForm.nama ? "galat-nama" : undefined}
                 autoFocus
               />
+              {galatForm.nama && (
+                <p
+                  id="galat-nama"
+                  role="alert"
+                  className="mt-1 text-xs font-semibold text-danger"
+                >
+                  {galatForm.nama}
+                </p>
+              )}
             </Field>
             <Field label="Kategori">
               <select
@@ -834,9 +898,17 @@ export default function ProdukClient({
             </Field>
             <Field label="Produk eceran terhubung (opsional)">
               <select
+                ref={retailIdRef}
                 className="input"
                 value={retailId}
-                onChange={(e) => setRetailId(e.target.value)}
+                onChange={(e) => {
+                  setRetailId(e.target.value);
+                  setGalatForm((g) => ({ ...g, retailId: undefined }));
+                }}
+                aria-invalid={galatForm.retailId ? true : undefined}
+                aria-describedby={
+                  galatForm.retailId ? "galat-eceran" : undefined
+                }
               >
                 <option value="">— Tidak dibuka eceran —</option>
                 {products
@@ -847,22 +919,47 @@ export default function ProdukClient({
                     </option>
                   ))}
               </select>
-              <p className="mt-1 text-xs text-ink-soft">
-                Untuk kemasan besar yang dibuka jadi eceran, mis. 1 dus
-                menjadi 40 pcs.
-              </p>
+              {galatForm.retailId ? (
+                <p
+                  id="galat-eceran"
+                  role="alert"
+                  className="mt-1 text-xs font-semibold text-danger"
+                >
+                  {galatForm.retailId}
+                </p>
+              ) : (
+                <p className="mt-1 text-xs text-ink-soft">
+                  Untuk kemasan besar yang dibuka jadi eceran, mis. 1 dus
+                  menjadi 40 pcs.
+                </p>
+              )}
             </Field>
             <Field label="Isi per kemasan">
               <input
-                className="input text-right"
+                ref={retailQtyRef}
+                className="input text-right disabled:cursor-not-allowed disabled:opacity-50"
                 inputMode="numeric"
                 placeholder="40"
                 value={retailQty}
                 disabled={!retailId}
-                onChange={(e) =>
-                  setRetailQty(e.target.value.replace(/[^\d]/g, ""))
+                onChange={(e) => {
+                  setRetailQty(e.target.value.replace(/[^\d]/g, ""));
+                  setGalatForm((g) => ({ ...g, retailQty: undefined }));
+                }}
+                aria-invalid={galatForm.retailQty ? true : undefined}
+                aria-describedby={
+                  galatForm.retailQty ? "galat-isi-kemasan" : undefined
                 }
               />
+              {galatForm.retailQty && (
+                <p
+                  id="galat-isi-kemasan"
+                  role="alert"
+                  className="mt-1 text-xs font-semibold text-danger"
+                >
+                  {galatForm.retailQty}
+                </p>
+              )}
               {retailId && parseRupiahInput(retailQty) > 0 && (
                 <p className="mt-1 text-xs text-ink-soft">
                   1 unit produk ini = {formatAngka(parseRupiahInput(retailQty))}{" "}
@@ -905,7 +1002,7 @@ export default function ProdukClient({
             <button
               type="button"
               className="btn"
-              onClick={() => setFormOpen(false)}
+              onClick={tutupForm}
               disabled={busy}
             >
               Batal
@@ -918,6 +1015,8 @@ export default function ProdukClient({
           (sekalian tempat mengelola kategori), tombol hijau tambah. */}
       <div className="mb-3 flex flex-wrap gap-2">
         <input
+          type="search"
+          autoComplete="off"
           className="input min-w-44 flex-1"
           placeholder="Cari nama produk..."
           aria-label="Cari nama produk"
@@ -926,9 +1025,10 @@ export default function ProdukClient({
         />
         <div className="relative" ref={dropdownRef}>
           <button
+            ref={tombolKategoriRef}
             type="button"
             className="btn"
-            aria-haspopup="true"
+            aria-haspopup="dialog"
             aria-expanded={dropdownKategori}
             onClick={() => setDropdownKategori((buka) => !buka)}
           >
@@ -936,7 +1036,7 @@ export default function ProdukClient({
             <Ikon nama="panah-bawah" ukuran={14} />
           </button>
           {dropdownKategori && (
-            <div className="dropdown-kategori" role="menu" aria-label="Filter dan kelola kategori">
+            <div className="dropdown-kategori" role="dialog" aria-label="Filter dan kelola kategori">
               <div className="dropdown-kategori__baris">
                 <button
                   type="button"
@@ -944,6 +1044,7 @@ export default function ProdukClient({
                   onClick={() => {
                     setFilterKategori("");
                     setDropdownKategori(false);
+                    tombolKategoriRef.current?.focus();
                   }}
                 >
                   <span className="w-4 flex-none text-accent-dark">
@@ -964,6 +1065,7 @@ export default function ProdukClient({
                   onClick={() => {
                     setFilterKategori("none");
                     setDropdownKategori(false);
+                    tombolKategoriRef.current?.focus();
                   }}
                 >
                   <span className="w-4 flex-none text-accent-dark">
@@ -992,11 +1094,24 @@ export default function ProdukClient({
                       onChange={(e) => setNamaKategoriEdit(e.target.value)}
                       autoFocus
                       aria-label={`Nama baru kategori ${k.name}`}
+                      aria-invalid={galatKategori ? true : undefined}
                       onKeyDown={(e) => {
                         if (e.key === "Enter") void simpanEditKategori(k.id);
-                        if (e.key === "Escape") setEditingKategoriId(null);
+                        if (e.key === "Escape") {
+                          e.stopPropagation();
+                          setEditingKategoriId(null);
+                          setGalatKategori(null);
+                        }
                       }}
                     />
+                    {galatKategori && (
+                      <p
+                        role="alert"
+                        className="mt-1 text-xs font-semibold text-danger"
+                      >
+                        {galatKategori}
+                      </p>
+                    )}
                     <div className="mt-1.5 flex gap-1.5">
                       <button
                         type="button"
@@ -1015,7 +1130,10 @@ export default function ProdukClient({
                       <button
                         type="button"
                         className="btn btn-kecil flex-1"
-                        onClick={() => setEditingKategoriId(null)}
+                        onClick={() => {
+                          setEditingKategoriId(null);
+                          setGalatKategori(null);
+                        }}
                         disabled={busy}
                       >
                         Batal
@@ -1030,6 +1148,7 @@ export default function ProdukClient({
                       onClick={() => {
                         setFilterKategori(k.id);
                         setDropdownKategori(false);
+                        tombolKategoriRef.current?.focus();
                       }}
                     >
                       <span className="w-4 flex-none text-accent-dark">
@@ -1046,6 +1165,7 @@ export default function ProdukClient({
                       title={`Edit nama kategori ${k.name}`}
                       aria-label={`Edit nama kategori ${k.name}`}
                       onClick={() => {
+                        setGalatKategori(null);
                         setEditingKategoriId(k.id);
                         setNamaKategoriEdit(k.name);
                         setTambahKategoriOpen(false);
@@ -1077,11 +1197,24 @@ export default function ProdukClient({
                     value={namaKategoriBaru}
                     onChange={(e) => setNamaKategoriBaru(e.target.value)}
                     autoFocus
+                    aria-invalid={galatKategori ? true : undefined}
                     onKeyDown={(e) => {
                       if (e.key === "Enter") void tambahKategori();
-                      if (e.key === "Escape") setTambahKategoriOpen(false);
+                      if (e.key === "Escape") {
+                        e.stopPropagation();
+                        setTambahKategoriOpen(false);
+                        setGalatKategori(null);
+                      }
                     }}
                   />
+                  {galatKategori && (
+                    <p
+                      role="alert"
+                      className="mt-1 text-xs font-semibold text-danger"
+                    >
+                      {galatKategori}
+                    </p>
+                  )}
                   <div className="mt-1.5 flex gap-1.5">
                     <button
                       type="button"
@@ -1100,7 +1233,10 @@ export default function ProdukClient({
                     <button
                       type="button"
                       className="btn btn-kecil flex-1"
-                      onClick={() => setTambahKategoriOpen(false)}
+                      onClick={() => {
+                        setTambahKategoriOpen(false);
+                        setGalatKategori(null);
+                      }}
                       disabled={busy}
                     >
                       Batal
@@ -1112,6 +1248,7 @@ export default function ProdukClient({
                   type="button"
                   className="dropdown-kategori__pilih font-semibold text-accent-dark"
                   onClick={() => {
+                    setGalatKategori(null);
                     setTambahKategoriOpen(true);
                     setEditingKategoriId(null);
                   }}
@@ -1124,6 +1261,7 @@ export default function ProdukClient({
           )}
         </div>
         <button
+          ref={tombolTambahRef}
           type="button"
           className="btn btn-primary"
           onClick={bukaTambah}
@@ -1133,12 +1271,24 @@ export default function ProdukClient({
         </button>
       </div>
 
+      {(search.trim() || filterKategori) && (
+        <p aria-live="polite" className="mb-2 text-xs text-ink-soft">
+          Menampilkan {formatAngka(tampil.length)} dari{" "}
+          {formatAngka(products.length)} produk
+          {filterKategori ? ` · kategori ${labelFilterKategori}` : ""}
+          {search.trim() ? ` · pencarian "${search.trim()}"` : ""}
+        </p>
+      )}
+
       <div className="sheet overflow-x-auto">
-        <table className="tbl tbl-lebar-xl">
+        <table className="tbl tbl-rapat tbl-lebar-xl">
+          <caption className="sr-only">
+            Daftar produk. Klik kepala kolom untuk mengurutkan.
+          </caption>
           <thead>
             <tr>
-              <ThUrut label="Nama" kolom="nama" urutan={urutan} onKlik={klikKolom} style={{ minWidth: 190 }} />
-              <ThUrut label="Kategori" kolom="kategori" urutan={urutan} onKlik={klikKolom} style={{ minWidth: 130 }} />
+              <ThUrut label="Nama" kolom="nama" urutan={urutan} onKlik={klikKolom} style={{ minWidth: 170 }} />
+              <ThUrut label="Kategori" kolom="kategori" urutan={urutan} onKlik={klikKolom} style={{ minWidth: 115 }} />
               <ThUrut label="Merk" kolom="merk" urutan={urutan} onKlik={klikKolom} />
               <ThUrut label="Harga Jual" kolom="harga" urutan={urutan} onKlik={klikKolom} arahAwal="turun" className="num" />
               <ThUrut label="Harga Beli" kolom="hargaBeli" urutan={urutan} onKlik={klikKolom} arahAwal="turun" className="num" />
@@ -1151,9 +1301,11 @@ export default function ProdukClient({
           </thead>
           <tbody>
             {tampil.map((p) => (
-              <tr key={p.id} className={p.is_active ? "" : "opacity-55"}>
+              <tr key={p.id}>
                 <td className="font-medium">
-                  {p.name}
+                  <span className={p.is_active ? "" : "text-ink-soft"}>
+                    {p.name}
+                  </span>
                   {p.retail_product_id && p.retail_qty_per_unit && (
                     <span className="block text-xs font-semibold text-accent-dark">
                       1 kemasan = {formatAngka(p.retail_qty_per_unit)} ×{" "}
@@ -1162,18 +1314,35 @@ export default function ProdukClient({
                     </span>
                   )}
                 </td>
-                <td>{p.categories?.name ?? "—"}</td>
-                <td>{p.merk ?? "—"}</td>
-                <td className="num">{formatRupiah(p.price)}</td>
-                <td className="num">
+                <td className="whitespace-nowrap">
+                  {p.categories?.name ?? "—"}
+                </td>
+                <td className="whitespace-nowrap">{p.merk ?? "—"}</td>
+                <td className="num whitespace-nowrap">
+                  {formatRupiah(p.price)}
+                </td>
+                <td className="num whitespace-nowrap">
                   {p.cost_price > 0 ? formatRupiah(p.cost_price) : "—"}
                 </td>
-                <td className="num">
+                <td
+                  className={`num whitespace-nowrap ${
+                    p.cost_price > 0 &&
+                    marginProduk(p.price, p.cost_price).margin < 0
+                      ? "font-semibold text-danger"
+                      : ""
+                  }`}
+                >
                   {p.cost_price > 0 ? (
                     <>
                       {formatRupiah(marginProduk(p.price, p.cost_price).margin)}
                       {marginProduk(p.price, p.cost_price).persen !== null && (
-                        <span className="text-ink-soft">
+                        <span
+                          className={
+                            marginProduk(p.price, p.cost_price).margin < 0
+                              ? ""
+                              : "text-ink-soft"
+                          }
+                        >
                           {" "}
                           (
                           {marginProduk(p.price, p.cost_price)
@@ -1187,35 +1356,90 @@ export default function ProdukClient({
                     "—"
                   )}
                 </td>
-                <td className="num">{formatAngka(p.stock_good)}</td>
-                <td className="num">{formatAngka(p.stock_bad)}</td>
+                <td
+                  className={`num ${p.stock_good <= 0 ? "font-bold text-danger" : ""}`}
+                >
+                  {formatAngka(p.stock_good)}
+                </td>
+                <td
+                  className={`num ${p.stock_bad > 0 ? "font-semibold text-amber-warn" : ""}`}
+                >
+                  {formatAngka(p.stock_bad)}
+                </td>
                 <td>
                   <StatusBadge aktif={p.is_active} />
                 </td>
                 <td className="num whitespace-nowrap">
-                  <button
-                    type="button"
-                    className="btn btn-kecil mr-1"
-                    onClick={() => bukaEdit(p)}
-                    disabled={busy}
-                  >
-                    Edit
-                  </button>
-                  <button
-                    type="button"
-                    className={`btn btn-kecil ${p.is_active ? "text-danger" : ""}`}
-                    onClick={() => setKonfirmasi({ jenis: "toggle", produk: p })}
-                    disabled={busy}
-                  >
-                    {p.is_active ? "Nonaktifkan" : "Aktifkan"}
-                  </button>
+                  <div className="flex justify-end gap-2">
+                    <button
+                      type="button"
+                      className="btn btn-kecil"
+                      aria-label={`Edit ${p.name}`}
+                      onClick={() => bukaEdit(p)}
+                      disabled={busy}
+                    >
+                      Edit
+                    </button>
+                    <button
+                      type="button"
+                      className={`btn btn-kecil ${p.is_active ? "text-danger" : ""}`}
+                      aria-label={`${p.is_active ? "Nonaktifkan" : "Aktifkan"} ${p.name}`}
+                      onClick={() =>
+                        setKonfirmasi({ jenis: "toggle", produk: p })
+                      }
+                      disabled={busy}
+                    >
+                      {p.is_active ? "Nonaktifkan" : "Aktifkan"}
+                    </button>
+                  </div>
                 </td>
               </tr>
             ))}
             {tampil.length === 0 && (
               <tr>
-                <td colSpan={10} className="py-6 text-center text-ink-soft">
-                  Tidak ada produk yang cocok.
+                <td colSpan={10} className="py-8 text-center text-ink-soft">
+                  <div
+                    className="sticky left-0"
+                    style={{
+                      width: "min(24rem, calc(100vw - 4rem))",
+                      marginLeft:
+                        "min(calc((100% - min(24rem, calc(100vw - 4rem))) / 2), max(0px, calc(100vw - 28rem)))",
+                    }}
+                  >
+                  {products.length === 0 ? (
+                    <>
+                      <p>Belum ada produk terdaftar.</p>
+                      <button
+                        type="button"
+                        className="btn btn-primary mt-3"
+                        onClick={bukaTambah}
+                        disabled={busy}
+                      >
+                        <span aria-hidden="true" className="font-bold">
+                          +
+                        </span>{" "}
+                        Produk
+                      </button>
+                    </>
+                  ) : (
+                    <>
+                      <p>
+                        Tidak ada produk yang cocok dengan pencarian /
+                        filter itu.
+                      </p>
+                      <button
+                        type="button"
+                        className="btn mt-3"
+                        onClick={() => {
+                          setSearch("");
+                          setFilterKategori("");
+                        }}
+                      >
+                        Bersihkan Pencarian &amp; Filter
+                      </button>
+                    </>
+                  )}
+                  </div>
                 </td>
               </tr>
             )}

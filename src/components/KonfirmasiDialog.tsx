@@ -57,6 +57,21 @@ export default function KonfirmasiDialog({
       : tombolKonfirmasiRef.current;
     target?.focus();
     const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Tab") {
+        // Jebakan fokus: Tab berputar di antara Batal dan konfirmasi.
+        const tombol = [tombolBatalRef.current, tombolKonfirmasiRef.current].filter(
+          (t): t is HTMLButtonElement => !!t && !t.disabled,
+        );
+        if (tombol.length === 0) return;
+        const aktif = document.activeElement;
+        const idx = tombol.indexOf(aktif as HTMLButtonElement);
+        e.preventDefault();
+        const berikut = e.shiftKey
+          ? tombol[(idx <= 0 ? tombol.length : idx) - 1]
+          : tombol[(idx + 1) % tombol.length];
+        berikut.focus();
+        return;
+      }
       if (e.key === "Escape" && !sibukRef.current) {
         e.preventDefault();
         e.stopPropagation();

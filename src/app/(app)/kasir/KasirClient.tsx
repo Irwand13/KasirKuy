@@ -179,6 +179,7 @@ export default function KasirClient({
   const discountRefs = useRef<(HTMLInputElement | null)[]>([]);
   const rowRefs = useRef<(HTMLTableRowElement | null)[]>([]);
   const paidRef = useRef<HTMLInputElement | null>(null);
+  const katalogSearchRef = useRef<HTMLInputElement | null>(null);
   const bayarRef = useRef<HTMLButtonElement | null>(null);
   const customerTouchedRef = useRef(false);
   const payingRef = useRef(false);
@@ -379,6 +380,28 @@ export default function KasirClient({
   useEffect(() => {
     if (sel >= 0) rowRefs.current[sel]?.scrollIntoView({ block: "nearest" });
   }, [sel, items.length]);
+
+  // Sorotan dropdown pencarian/pelanggan mengikuti panah keyboard:
+  // baris tersorot digeser masuk area terlihat daftar.
+  useEffect(() => {
+    if (dropdownOpen)
+      document
+        .getElementById(`hasil-produk-${highlight}`)
+        ?.scrollIntoView({ block: "nearest" });
+  }, [highlight, dropdownOpen]);
+  useEffect(() => {
+    if (modal === "customer")
+      document
+        .getElementById(`hasil-pelanggan-${custHighlight}`)
+        ?.scrollIntoView({ block: "nearest" });
+  }, [custHighlight, modal]);
+
+  // Panel daftar: fokus ke saringan hanya di layar lebar; di HP fokus
+  // otomatis memunculkan keyboard yang menutupi daftar produk.
+  useEffect(() => {
+    if (panelKatalog && window.matchMedia("(min-width: 768px)").matches)
+      katalogSearchRef.current?.focus();
+  }, [panelKatalog]);
 
   function addProduct(
     product: KatalogProduk,
@@ -848,9 +871,35 @@ export default function KasirClient({
       focusSearchSoon();
       return;
     }
+    if (konfirmasiBayar || konfirmasiHapusPending) return;
+    if (e.key === "Tab" && (modal !== "none" || panelKatalog)) {
+      // Fokus keyboard tidak boleh lolos ke halaman di belakang modal.
+      const dialog = document.querySelector(
+        '[role="dialog"][aria-modal="true"]',
+      );
+      if (dialog) {
+        const fokusabel = [
+          ...dialog.querySelectorAll<HTMLElement>(
+            'button:not([disabled]), input:not([disabled]), summary, [href], [tabindex]:not([tabindex="-1"])',
+          ),
+        ].filter((el) => el.getClientRects().length > 0);
+        if (fokusabel.length > 0) {
+          const pertama = fokusabel[0];
+          const terakhir = fokusabel[fokusabel.length - 1];
+          const aktif = document.activeElement;
+          if (e.shiftKey && (aktif === pertama || !dialog.contains(aktif))) {
+            e.preventDefault();
+            terakhir.focus();
+          } else if (!e.shiftKey && (aktif === terakhir || !dialog.contains(aktif))) {
+            e.preventDefault();
+            pertama.focus();
+          }
+        }
+      }
+      return;
+    }
     if (modal === "none") return;
     const target = e.target as HTMLElement | null;
-    if (konfirmasiBayar || konfirmasiHapusPending) return;
     if (e.key === "Escape") {
       e.preventDefault();
       if (!payingRef.current) closeModal();
@@ -916,12 +965,18 @@ export default function KasirClient({
     padding: "0.3rem 0.45rem",
   };
 
+  // Cincin fokus untuk tombol polos di dalam wadah overflow-hidden/
+  // scroll (baris dropdown, segmented metode, baris panel): outline
+  // digeser ke dalam supaya tidak terpotong tepi wadah.
+  const fokusInset =
+    "focus-visible:relative focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-accent focus-visible:-outline-offset-2";
+
   return (
-    <div className="space-y-3 pb-20 md:pb-0">
+    <div className="space-y-3 pb-20 xl:pb-0">
       <div className="flex flex-wrap items-end gap-2 border-b-[3px] border-pine pb-2.5">
         <h1 className="mr-2 text-[1.35rem] leading-tight font-extrabold tracking-tight">Kasir</h1>
         {pendingId && (
-          <span className="rounded-full bg-amber-100 px-2.5 py-1 text-xs font-bold text-amber-warn">
+          <span className="rounded bg-amber-100 px-2 py-1 text-xs font-bold text-amber-800">
             Melanjutkan transaksi pending
           </span>
         )}
@@ -996,7 +1051,7 @@ export default function KasirClient({
             type="button"
             aria-label="Segarkan katalog"
             title="Segarkan katalog"
-            className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-md text-accent-dark hover:bg-accent/10 disabled:opacity-50 md:h-8 md:w-8"
+            className={`inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-md text-accent-dark hover:bg-accent/10 disabled:opacity-50 md:h-8 md:w-8 ${fokusInset}`}
             disabled={menyegarkan}
             onClick={() => void segarkan(true)}
           >
@@ -1036,11 +1091,19 @@ export default function KasirClient({
           aria-live="polite"
           className={
             notice.kind === "ok"
-              ? "rounded-md border border-accent/40 bg-accent/10 px-3 py-2 text-sm font-medium text-accent-dark"
-              : "rounded-md border border-danger/40 bg-danger/10 px-3 py-2 text-sm font-medium text-danger"
+              ? "flex items-center gap-2 rounded-md border border-accent/40 bg-accent/10 py-1 pr-1 pl-3 text-sm font-medium text-accent-dark"
+              : "flex items-center gap-2 rounded-md border border-danger/40 bg-danger/10 py-1 pr-1 pl-3 text-sm font-medium text-danger"
           }
         >
-          {notice.text}
+          <span className="min-w-0 flex-1">{notice.text}</span>
+          <button
+            type="button"
+            aria-label="Tutup pesan"
+            className={`inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-md hover:bg-black/5 ${fokusInset}`}
+            onClick={() => setNotice(null)}
+          >
+            <Ikon nama="tutup" ukuran={16} />
+          </button>
         </div>
       )}
 
@@ -1065,22 +1128,16 @@ export default function KasirClient({
         </div>
       )}
 
-      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
+      <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 xl:grid-cols-[minmax(0,1fr)_320px]">
         {/* Kiri: pencarian + keranjang */}
-        <section className="sheet flex flex-col p-3 md:min-h-[72vh]">
+        <section aria-label="Keranjang" className="sheet flex min-w-0 flex-col p-3 md:min-h-[72vh]">
           {/* Di HP pencarian lengket di bawah kop supaya menambah
               barang tidak perlu scroll ke atas. */}
           <div className="relative max-md:sticky max-md:top-12 max-md:z-30 max-md:-mx-3 max-md:border-b max-md:border-line max-md:bg-panel max-md:px-3 max-md:pt-1 max-md:pb-2.5">
             <label
               htmlFor="cari-produk"
-              className="mb-1.5 flex items-center gap-2 text-[0.95rem] font-extrabold"
+              className="mb-1.5 block text-[0.95rem] font-extrabold"
             >
-              <span
-                aria-hidden="true"
-                className="flex h-7 w-7 items-center justify-center rounded-full bg-pine text-white"
-              >
-                <Ikon nama="kasir" ukuran={16} />
-              </span>
               Cari produk
             </label>
             <div className="flex gap-2">
@@ -1096,20 +1153,36 @@ export default function KasirClient({
                   id="cari-produk"
                   className="input"
                   style={{ fontSize: "1rem", padding: "0.6rem 0.75rem 0.6rem 2.5rem" }}
-                  placeholder="Ketik nama produk..."
+                  placeholder="Ketik nama produk…"
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
                   onKeyDown={onSearchKeyDown}
                   onFocus={() => {
                     if (results.length > 0) setDropdownOpen(true);
                   }}
-                  onBlur={() => setTimeout(() => setDropdownOpen(false), 120)}
+                  onBlur={() =>
+                    setTimeout(() => {
+                      // Jangan tutup bila fokus sudah kembali ke pencarian
+                      // (klik hasil memakai mousedown, bukan blur).
+                      if (document.activeElement !== searchRef.current)
+                        setDropdownOpen(false);
+                    }, 120)
+                  }
                   autoComplete="off"
+                  role="combobox"
+                  aria-expanded={dropdownOpen}
+                  aria-controls="hasil-cari-produk"
+                  aria-autocomplete="list"
+                  aria-activedescendant={
+                    dropdownOpen && results[highlight]
+                      ? `hasil-produk-${highlight}`
+                      : undefined
+                  }
                 />
               </div>
               <button
                 type="button"
-                className="btn btn-primary flex-none"
+                className="btn flex-none font-bold"
                 title="Lihat semua produk per kategori"
                 onClick={() => {
                   setKatalogQuery("");
@@ -1122,7 +1195,12 @@ export default function KasirClient({
               </button>
             </div>
             {dropdownOpen && (
-              <div className="absolute inset-x-0 top-full z-30 mt-1 max-h-80 overflow-y-auto rounded-md border border-line bg-panel shadow-lg">
+              <div
+                id="hasil-cari-produk"
+                role={results.length > 0 ? "listbox" : undefined}
+                aria-label="Hasil pencarian produk"
+                className="absolute inset-x-0 top-full z-30 mt-1 max-h-80 overflow-y-auto rounded-md border border-line bg-panel shadow-lg"
+              >
                 {searching && (
                   <p
                     className="flex items-center gap-2 px-3 py-2 text-sm text-ink-soft"
@@ -1132,22 +1210,29 @@ export default function KasirClient({
                   </p>
                 )}
                 {!searching && results.length === 0 ? (
-                  <p className="px-3 py-2 text-sm text-ink-soft">
-                    Produk tidak ditemukan.
+                  <p className="px-3 py-3 text-sm text-ink-soft">
+                    Produk &ldquo;{query.trim()}&rdquo; tidak ditemukan. Coba
+                    kata lain, atau buka tombol Daftar untuk melihat semua
+                    produk per kategori.
                   </p>
                 ) : (
                   results.map((product, i) => (
                     <button
                       key={product.id}
+                      id={`hasil-produk-${i}`}
                       type="button"
-                      className={`flex min-h-11 w-full items-center gap-3 px-3 py-2 text-left text-sm ${
+                      role="option"
+                      aria-selected={i === highlight}
+                      className={`flex min-h-11 w-full items-center gap-3 px-3 py-2 text-left text-sm ${fokusInset} ${
                         i === highlight ? "bg-accent/10" : "hover:bg-paper"
                       }`}
                       onMouseEnter={() => setHighlight(i)}
+                      onFocus={() => setHighlight(i)}
                       onMouseDown={(e) => {
                         e.preventDefault();
                         addProduct(product);
                       }}
+                      onClick={() => addProduct(product)}
                     >
                       <span className="min-w-0 flex-1">
                         <span className="block truncate font-semibold">
@@ -1165,7 +1250,7 @@ export default function KasirClient({
                               product.stock_good <= 0
                                 ? "font-bold text-danger"
                                 : product.stock_good <= 10
-                                  ? "font-bold text-amber-warn"
+                                  ? "font-bold text-amber-800"
                                   : ""
                             }
                           >
@@ -1184,10 +1269,10 @@ export default function KasirClient({
             )}
           </div>
 
-          {/* Keranjang HP: satu baris nota per barang, semua fungsi
+          {/* Keranjang HP/tablet (<1024px): satu baris nota per barang, semua fungsi
               (harga nego, qty, diskon, hapus) tetap ada tanpa tabel
               yang harus digeser. */}
-          <div className="desktop-hidden mt-1 flex-1">
+          <div className="mt-1 flex-1 lg:hidden">
             {items.length === 0 ? (
               <KeranjangKosong petunjuk="Ketik nama produk di kotak pencarian di atas, lalu ketuk produknya untuk menambahkan. Harga jual bisa dinego per baris." />
             ) : (
@@ -1199,16 +1284,12 @@ export default function KasirClient({
                     <li
                       key={`${item.productId}-${i}`}
                       onClick={() => setSelected(i)}
-                      className={`border-b border-line py-2.5 ${
+                      className={`scroll-mt-36 scroll-mb-28 border-b border-line py-2.5 pl-2 ${
                         i === sel ? "bg-accent/5" : ""
                       }`}
                       style={
                         i === sel
-                          ? {
-                              boxShadow:
-                                "inset 3px 0 0 var(--color-accent)",
-                              paddingLeft: "0.5rem",
-                            }
+                          ? { boxShadow: "inset 3px 0 0 var(--color-accent)" }
                           : undefined
                       }
                     >
@@ -1220,7 +1301,7 @@ export default function KasirClient({
                           <span
                             className={`block text-xs ${
                               overStock
-                                ? "font-bold text-amber-warn"
+                                ? "font-bold text-amber-800"
                                 : "text-ink-soft"
                             }`}
                           >
@@ -1232,7 +1313,7 @@ export default function KasirClient({
                         </p>
                         <button
                           type="button"
-                          className="inline-flex min-h-11 shrink-0 items-center px-2 text-sm font-semibold text-danger"
+                          className={`inline-flex min-h-11 shrink-0 items-center rounded px-2 text-sm font-semibold text-danger ${fokusInset}`}
                           onClick={(e) => {
                             e.stopPropagation();
                             deleteItem(i);
@@ -1376,28 +1457,33 @@ export default function KasirClient({
             )}
           </div>
 
-          <div className="mobile-hidden mt-2 flex-1 overflow-x-auto">
-            <table className="tbl tbl-rapat">
+          <div className="mt-2 hidden flex-1 overflow-x-auto lg:block">
+            {/* Layout tetap: kolom angka ramping, sisa lebar milik
+                Nama, supaya tabel muat tanpa geser di 1024px dan 1280px dan
+                nama produk tidak patah dua baris di desktop lebar. */}
+            <table className="tbl tbl-rapat min-w-[686px] table-fixed">
               <thead>
                 <tr>
-                  <th style={{ width: 36 }}>No</th>
-                  <th style={{ minWidth: 170 }}>Nama</th>
-                  <th className="num" style={{ width: 96 }}>
-                    Harga Master
+                  <th style={{ width: 30 }}>No</th>
+                  <th>Nama</th>
+                  <th className="num" style={{ width: 78 }}>
+                    Master
                   </th>
-                  <th className="num" style={{ width: 112 }}>
+                  <th className="num" style={{ width: 102 }}>
                     Harga jual
                   </th>
-                  <th className="num" style={{ width: 132 }}>
+                  <th className="num" style={{ width: 130 }}>
                     Qty
                   </th>
-                  <th className="num" style={{ width: 104 }}>
+                  <th className="num" style={{ width: 88 }}>
                     Diskon{!isReseller ? " *" : ""}
                   </th>
-                  <th className="num" style={{ width: 104 }}>
+                  <th className="num" style={{ width: 92 }}>
                     Subtotal
                   </th>
-                  <th style={{ width: 64 }} />
+                  <th style={{ width: 56 }}>
+                    <span className="sr-only">Aksi</span>
+                  </th>
                 </tr>
               </thead>
               <tbody>
@@ -1405,8 +1491,8 @@ export default function KasirClient({
                   <tr>
                     <td
                       colSpan={8}
-                      className="py-8 text-center text-ink-soft"
-                      style={{ textAlign: "center" }}
+                      className="text-center text-ink-soft"
+                      style={{ textAlign: "center", height: "52vh", borderBottom: "none" }}
                     >
                       <KeranjangKosong petunjuk="Ketik nama produk di kotak pencarian di atas, lalu klik produknya untuk menambahkan. Harga jual bisa dinego per baris." />
                     </td>
@@ -1437,7 +1523,7 @@ export default function KasirClient({
                           <span
                             className={`block text-xs ${
                               overStock
-                                ? "font-bold text-amber-warn"
+                                ? "font-bold text-amber-800"
                                 : "text-ink-soft"
                             }`}
                           >
@@ -1453,7 +1539,7 @@ export default function KasirClient({
                             className="input"
                             style={{
                               ...rowInputStyle,
-                              width: 100,
+                              width: 88,
                               ...(nego
                                 ? {
                                     borderColor: "var(--color-amber-warn)",
@@ -1464,6 +1550,7 @@ export default function KasirClient({
                             }}
                             inputMode="numeric"
                             placeholder="0"
+                            aria-label={`Harga jual ${item.name}`}
                             title={
                               nego
                                 ? `Harga nego, master ${formatRupiah(item.priceMaster)}`
@@ -1487,7 +1574,7 @@ export default function KasirClient({
                             }}
                           />
                           {nego && (
-                            <span className="block text-right text-xs font-bold text-amber-warn">
+                            <span className="block text-right text-xs font-bold text-amber-800">
                               nego
                             </span>
                           )}
@@ -1496,7 +1583,8 @@ export default function KasirClient({
                           <div className="flex items-center justify-end gap-1">
                             <button
                               type="button"
-                              className="btn min-h-9 min-w-8 px-1.5 py-1 text-base font-bold"
+                              className="btn text-base font-bold"
+                              style={{ minWidth: 30, minHeight: 40, padding: 0 }}
                               aria-label={`Kurangi qty ${item.name}`}
                               onClick={(e) => {
                                 e.stopPropagation();
@@ -1513,9 +1601,10 @@ export default function KasirClient({
                                 qtyRefs.current[i] = el;
                               }}
                               className="input"
-                              style={{ ...rowInputStyle, width: 52 }}
+                              style={{ ...rowInputStyle, width: 48 }}
                             inputMode="numeric"
                             placeholder="0"
+                            aria-label={`Qty ${item.name}`}
                             value={moneyValue(item.qty)}
                             onFocus={(e) => {
                               setSelected(i);
@@ -1535,7 +1624,8 @@ export default function KasirClient({
                             />
                             <button
                               type="button"
-                              className="btn min-h-9 min-w-8 px-1.5 py-1 text-base font-bold"
+                              className="btn text-base font-bold"
+                              style={{ minWidth: 30, minHeight: 40, padding: 0 }}
                               aria-label={`Tambah qty ${item.name}`}
                               onClick={(e) => {
                                 e.stopPropagation();
@@ -1553,9 +1643,10 @@ export default function KasirClient({
                               discountRefs.current[i] = el;
                             }}
                             className="input"
-                            style={{ ...rowInputStyle, width: 88 }}
+                            style={{ ...rowInputStyle, width: 72 }}
                             inputMode="numeric"
                             placeholder="0"
+                            aria-label={`Diskon ${item.name}`}
                             disabled={!isReseller}
                             title={
                               isReseller
@@ -1586,7 +1677,7 @@ export default function KasirClient({
                         <td>
                           <button
                             type="button"
-                            className="text-sm font-semibold text-danger hover:underline"
+                            className={`inline-flex min-h-10 w-full items-center justify-center rounded text-sm font-semibold text-danger hover:underline ${fokusInset}`}
                             onClick={(e) => {
                               e.stopPropagation();
                               deleteItem(i);
@@ -1615,19 +1706,15 @@ export default function KasirClient({
             rincian bergaris pemimpin titik, total bergaris ganda di
             atas kertas — bukan blok hijau tempelan. Nominal ikut di
             tombol Bayar (pola Charge Square/Loyverse). */}
-        <aside className="lg:sticky lg:top-5">
-          <section className="sheet">
+        <aside className="min-w-0 xl:sticky xl:top-5">
+          <section aria-label="Ringkasan dan pembayaran" className="sheet">
             <div className="flex items-center gap-3 px-4 pt-4 pb-3">
-              <span
-                aria-hidden="true"
-                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-pine text-base font-extrabold text-white"
-              >
-                {customer.name.trim().charAt(0).toUpperCase() || "U"}
-              </span>
               <div className="min-w-0 flex-1">
                 <p className="text-xs text-ink-soft">Pelanggan</p>
                 <p className="flex flex-wrap items-center gap-2 leading-tight font-extrabold">
-                  <span className="truncate">{customer.name}</span>
+                  <span className="truncate" title={customer.name}>
+                    {customer.name}
+                  </span>
                   <CustomerBadge type={customer.type} />
                 </p>
               </div>
@@ -1706,15 +1793,15 @@ export default function KasirClient({
               </div>
             </div>
 
-            {/* Di HP total + Bayar tampil di bar lengket bawah layar. */}
-            <div className="mobile-hidden px-4">
+            {/* Di bawah xl total + Bayar tampil di bar lengket bawah. */}
+            <div className="px-4 max-xl:hidden">
               <div className="total-line flex items-baseline justify-between gap-3 pt-3">
-                <span className="flex items-center gap-2 text-sm font-bold">
+                <span className="flex items-center gap-2 text-sm font-bold whitespace-nowrap">
                   <Ikon nama="dompet" ukuran={18} className="text-accent-dark" />
                   Total bayar
                 </span>
                 <span
-                  className={`text-[2rem] leading-none font-extrabold tracking-tight ${
+                  className={`text-[1.7rem] leading-none font-extrabold tracking-tight whitespace-nowrap ${
                     items.length === 0 ? "text-ink-soft" : "text-pine"
                   }`}
                 >
@@ -1725,15 +1812,15 @@ export default function KasirClient({
             </div>
 
             {items.length > 0 && validationError && (
-              <p className="mx-4 mb-3 rounded-md border border-danger/40 bg-danger/10 px-3 py-2 text-sm font-medium text-danger">
+              <p className="mx-4 mb-3 rounded-md border border-danger/40 bg-danger/10 px-3 py-2 text-sm font-medium text-danger max-xl:hidden">
                 {validationError}
               </p>
             )}
 
-            <div className="mobile-hidden px-4 pb-4">
+            <div className="px-4 pb-4 max-xl:hidden">
               <button
                 type="button"
-                className={`btn btn-primary w-full ${items.length === 0 ? "opacity-55" : ""}`}
+                className={`btn w-full ${items.length === 0 ? "text-ink-soft" : "btn-primary"}`}
                 style={{ padding: "0.95rem 1rem", fontSize: "1.05rem" }}
                 onClick={openPay}
               >
@@ -1747,18 +1834,17 @@ export default function KasirClient({
         </aside>
       </div>
 
-      {/* Bar Total + Bayar HP: lembar kertas bergaris ganda lengket
-          di atas navigasi bawah, selalu terlihat tanpa scroll. */}
+      {/* Bar Total + Bayar di bawah xl: lembar kertas bergaris ganda
+          lengket di bawah layar (di HP di atas navigasi bawah, di
+          tablet digeser melewati sidebar Shell w-48), selalu terlihat
+          tanpa scroll. */}
       <div
-        className="desktop-hidden fixed inset-x-0 z-40 bg-panel px-4 py-2.5 shadow-[0_-2px_10px_rgb(16_38_29/0.14)]"
-        style={{
-          bottom: "calc(3.75rem + env(safe-area-inset-bottom))",
-          borderTop: "3px double var(--color-pine)",
-        }}
+        className="fixed inset-x-0 z-40 bg-panel px-4 py-2.5 md:left-48 shadow-[0_-2px_10px_rgb(16_38_29/0.14)] max-md:bottom-[calc(3.75rem+env(safe-area-inset-bottom))] md:bottom-0 md:pb-[max(0.625rem,env(safe-area-inset-bottom))] xl:hidden"
+        style={{ borderTop: "3px double var(--color-pine)" }}
       >
         <div className="flex items-center gap-3">
           <div className="min-w-0 flex-1">
-            <p className="text-xs text-ink-soft">
+            <p className="truncate text-xs text-ink-soft">
               Total bayar · {formatAngka(totQty)} item · {customer.name}
             </p>
             <p
@@ -1776,7 +1862,7 @@ export default function KasirClient({
           </div>
           <button
             type="button"
-            className={`btn btn-primary shrink-0 ${items.length === 0 ? "opacity-55" : ""}`}
+            className={`btn shrink-0 ${items.length === 0 ? "text-ink-soft" : "btn-primary"}`}
             style={{
               minHeight: 52,
               padding: "0.7rem 1.5rem",
@@ -1821,7 +1907,7 @@ export default function KasirClient({
               <button
                 type="button"
                 aria-label="Tutup pembayaran"
-                className="aksi-teks -mt-1 -mr-2 text-ink-soft"
+                className="aksi-teks -mt-1 -mr-2 min-w-11 justify-center text-ink-soft"
                 disabled={paying}
                 onClick={closeModal}
               >
@@ -1847,7 +1933,7 @@ export default function KasirClient({
                   key={m.value}
                   type="button"
                   aria-pressed={method === m.value}
-                  className={`flex min-h-11 items-center justify-center gap-1.5 px-2 text-sm font-bold transition-colors ${
+                  className={`flex min-h-11 items-center justify-center gap-1.5 px-2 text-sm font-bold transition-colors ${fokusInset} ${
                     i > 0 ? "border-l border-line" : ""
                   } ${
                     method === m.value
@@ -1911,10 +1997,16 @@ export default function KasirClient({
                   onChange={(e) => setPaid(parseRupiahInput(e.target.value))}
                 />
               </div>
+              {method !== "tunai" && (
+                <p className="pt-1.5 text-xs text-ink-soft">
+                  {method === "transfer" ? "Transfer" : "EDC"} dianggap lunas
+                  sebesar total tagihan, tanpa kembalian.
+                </p>
+              )}
               {method === "tunai" && (
                 <>
                   <div className="mt-3 flex items-baseline" aria-hidden="true">
-                    <span className="text-[0.68rem] font-extrabold tracking-[0.08em] text-ink-soft uppercase">
+                    <span className="text-xs font-extrabold tracking-[0.08em] text-ink-soft uppercase">
                       Nominal cepat
                     </span>
                     <span className="nota-leader" />
@@ -2036,7 +2128,7 @@ export default function KasirClient({
       {/* Modal pelanggan */}
       {modal === "customer" && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4"
+          className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 md:items-center md:p-4"
           onMouseDown={(e) => {
             if (e.target === e.currentTarget) closeModal();
           }}
@@ -2045,19 +2137,46 @@ export default function KasirClient({
             role="dialog"
             aria-modal="true"
             aria-label="Pilih pelanggan"
-            className="card w-full max-w-md space-y-3 p-5"
+            className="sheet w-full max-w-md space-y-3 rounded-b-none p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] md:rounded-b-[7px] md:pb-5"
           >
-            <h2 className="text-lg font-extrabold">Pilih pelanggan</h2>
+            <div className="flex items-start justify-between gap-3">
+              <h2 className="text-lg leading-tight font-extrabold">
+                Pilih pelanggan
+              </h2>
+              <button
+                type="button"
+                aria-label="Tutup pilih pelanggan"
+                className="aksi-teks -mt-1 -mr-2 min-w-11 justify-center text-ink-soft"
+                onClick={closeModal}
+              >
+                <Ikon nama="tutup" ukuran={18} />
+              </button>
+            </div>
             <input
               className="input"
-              placeholder="Cari nama pelanggan..."
+              placeholder="Cari nama pelanggan…"
+              aria-label="Cari pelanggan"
+              role="combobox"
+              aria-expanded="true"
+              aria-controls="daftar-pelanggan"
+              aria-autocomplete="list"
+              aria-activedescendant={
+                custResults[custHighlight]
+                  ? `hasil-pelanggan-${custHighlight}`
+                  : undefined
+              }
               autoFocus
               value={custQuery}
               onChange={(e) => setCustQuery(e.target.value)}
               onKeyDown={onCustomerKeyDown}
               autoComplete="off"
             />
-            <div className="max-h-80 overflow-y-auto rounded-md border border-line">
+            <div
+              id="daftar-pelanggan"
+              role={custResults.length > 0 ? "listbox" : undefined}
+              aria-label="Daftar pelanggan"
+              className="max-h-80 overflow-y-auto rounded-md border border-line"
+            >
               {custLoading && (
                 <p
                   className="flex items-center gap-2 px-3 py-2 text-sm text-ink-soft"
@@ -2067,18 +2186,23 @@ export default function KasirClient({
                 </p>
               )}
               {!custLoading && custResults.length === 0 ? (
-                <p className="px-3 py-2 text-sm text-ink-soft">
-                  Pelanggan tidak ditemukan.
+                <p className="px-3 py-3 text-sm text-ink-soft">
+                  Pelanggan &ldquo;{custQuery.trim()}&rdquo; tidak ditemukan.
+                  Coba kata lain, atau tutup dan lanjutkan sebagai UMUM.
                 </p>
               ) : (
                 custResults.map((c, i) => (
                   <button
                     key={c.id}
+                    id={`hasil-pelanggan-${i}`}
                     type="button"
-                    className={`block min-h-11 w-full px-3 py-2 text-left text-sm ${
+                    role="option"
+                    aria-selected={i === custHighlight}
+                    className={`block min-h-11 w-full px-3 py-2 text-left text-sm ${fokusInset} ${
                       i === custHighlight ? "bg-accent/10" : "hover:bg-paper"
                     }`}
                     onMouseEnter={() => setCustHighlight(i)}
+                    onFocus={() => setCustHighlight(i)}
                     onClick={() => chooseCustomer(c)}
                   >
                     <span className="flex flex-wrap items-center gap-2 font-semibold">
@@ -2101,7 +2225,7 @@ export default function KasirClient({
       {/* Panel pending */}
       {modal === "pending" && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4"
+          className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 md:items-center md:p-4"
           onMouseDown={(e) => {
             if (e.target === e.currentTarget) closeModal();
           }}
@@ -2110,11 +2234,16 @@ export default function KasirClient({
             role="dialog"
             aria-modal="true"
             aria-label="Transaksi pending"
-            className="card w-full max-w-2xl space-y-3 p-5"
+            className="sheet max-h-[92dvh] w-full max-w-2xl space-y-3 overflow-y-auto rounded-b-none p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] md:rounded-b-[7px] md:pb-5"
           >
             <div className="flex items-center justify-between">
               <h2 className="text-lg font-extrabold">Transaksi pending</h2>
-              <button type="button" className="btn" onClick={closeModal}>
+              <button
+                type="button"
+                className="btn"
+                autoFocus
+                onClick={closeModal}
+              >
                 Tutup
               </button>
             </div>
@@ -2130,12 +2259,17 @@ export default function KasirClient({
 
             <div className="max-h-[60vh] overflow-x-auto overflow-y-auto">
               {pendingLoading ? (
-                <p className="py-6 text-center text-sm text-ink-soft">
-                  Memuat daftar pending...
+                <p
+                  className="flex items-center justify-center gap-2 py-6 text-sm text-ink-soft"
+                  role="status"
+                >
+                  <Spinner /> Memuat daftar pending…
                 </p>
               ) : pendingList.length === 0 ? (
-                <p className="py-6 text-center text-sm text-ink-soft">
-                  Tidak ada transaksi pending.
+                <p className="mx-auto max-w-sm py-6 text-center text-sm text-ink-soft">
+                  Tidak ada transaksi pending. Keranjang yang sedang diisi
+                  tersimpan sebagai pending lewat tombol Pending di kop
+                  kasir.
                 </p>
               ) : (
                 <table className="tbl tbl-lebar">
@@ -2146,7 +2280,9 @@ export default function KasirClient({
                       <th>Kasir</th>
                       <th className="num">Item</th>
                       <th className="num">Total</th>
-                      <th />
+                      <th>
+                        <span className="sr-only">Aksi</span>
+                      </th>
                     </tr>
                   </thead>
                   <tbody>
@@ -2243,7 +2379,7 @@ export default function KasirClient({
                 </span>
                 <button
                   type="button"
-                  className="aksi-teks ml-auto"
+                  className="aksi-teks ml-auto min-w-11 justify-center"
                   aria-label="Tutup daftar produk"
                   onClick={() => {
                     setPanelKatalog(false);
@@ -2254,8 +2390,9 @@ export default function KasirClient({
                 </button>
               </div>
               <input
+                ref={katalogSearchRef}
                 className="input mt-2"
-                placeholder="Saring nama, merk, atau kategori..."
+                placeholder="Saring nama, merk, atau kategori…"
                 aria-label="Saring daftar produk"
                 value={katalogQuery}
                 onChange={(e) => setKatalogQuery(e.target.value)}
@@ -2291,7 +2428,7 @@ export default function KasirClient({
                           <li key={product.id}>
                             <button
                               type="button"
-                              className={`flex min-h-11 w-full items-center gap-3 border-b border-[#e3e9e4] px-1 py-1.5 text-left text-sm hover:bg-accent/5 ${habis ? "opacity-60" : ""}`}
+                              className={`flex min-h-11 w-full items-center gap-3 border-b border-[#e3e9e4] px-1 py-1.5 text-left text-sm hover:bg-accent/5 ${fokusInset}`}
                               onClick={() =>
                                 addProduct(product, { dariPanel: true })
                               }
@@ -2302,7 +2439,7 @@ export default function KasirClient({
                                     {product.name}
                                   </span>
                                   {diKeranjang > 0 && (
-                                    <span className="flex-none rounded-full bg-accent/10 px-2 py-0.5 text-xs font-bold whitespace-nowrap text-accent-dark">
+                                    <span className="flex-none rounded bg-accent/10 px-1.5 py-0.5 text-xs font-bold whitespace-nowrap text-accent-dark">
                                       {formatAngka(diKeranjang)} di keranjang
                                     </span>
                                   )}
@@ -2314,7 +2451,7 @@ export default function KasirClient({
                                       habis
                                         ? "font-bold text-danger"
                                         : product.stock_good <= 10
-                                          ? "font-bold text-amber-warn"
+                                          ? "font-bold text-amber-800"
                                           : ""
                                     }
                                   >

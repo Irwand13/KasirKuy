@@ -275,10 +275,9 @@ export default function LaporanClient({
   }
 
   return (
-    <div>
+    <div aria-busy={busy}>
       <PageHeader
         title="Laporan Harian"
-        ikon="laporan"
         description={
           tanggal
             ? `Transaksi selesai pada ${formatTanggal(`${tanggal}T00:00:00+07:00`)} (WIB)`
@@ -287,7 +286,8 @@ export default function LaporanClient({
       >
         <input
           type="date"
-          className="input w-auto"
+          aria-label="Tanggal laporan"
+          className="input input-auto"
           value={tanggal}
           onChange={(e) => void gantiTanggal(e.target.value)}
           disabled={busy}
@@ -333,7 +333,7 @@ export default function LaporanClient({
               ` · diskon total ${formatRupiah(ringkasan.laba.diskonTotal)}`}
           </p>
         </div>
-        <div className="px-4 py-3 lg:border-l lg:border-line">
+        <div className="border-t border-line px-4 py-3 lg:border-t-0 lg:border-l">
           <p className="text-xs font-semibold tracking-wide text-ink-soft uppercase">
             Jumlah Transaksi
           </p>
@@ -341,7 +341,7 @@ export default function LaporanClient({
             {formatAngka(selesai.length)}
           </p>
         </div>
-        <div className="border-l border-line px-4 py-3">
+        <div className="border-t border-l border-line px-4 py-3 lg:border-t-0">
           <p className="text-xs font-semibold tracking-wide text-ink-soft uppercase">
             Total Qty Terjual
           </p>
@@ -349,11 +349,11 @@ export default function LaporanClient({
             {formatAngka(ringkasan.totQty)}
           </p>
         </div>
-        <div className="px-4 py-3 lg:border-l lg:border-line">
+        <div className="col-span-2 border-t border-line px-4 py-3 lg:col-span-1 lg:border-t-0 lg:border-l">
           <p className="text-xs font-semibold tracking-wide text-ink-soft uppercase">
             Transaksi Void
           </p>
-          <p className="mt-1 text-xl font-extrabold text-danger">
+          <p className={`mt-1 text-xl font-extrabold ${voids.length > 0 ? "text-danger" : ""}`}>
             {formatAngka(voids.length)}
             {voids.length > 0 && (
               <span className="ml-2 text-sm font-semibold">
@@ -366,7 +366,7 @@ export default function LaporanClient({
 
       <div className="mb-5 grid grid-cols-1 gap-4 lg:grid-cols-3">
         <div className="sheet overflow-x-auto">
-          <h2 className="px-4 pt-3 pb-1 text-sm font-bold">Per Metode Bayar</h2>
+          <h2 className="px-4 pt-3 pb-1 text-[0.95rem] font-extrabold">Per Metode Bayar</h2>
           <table className="tbl">
             <thead>
               <tr>
@@ -394,7 +394,7 @@ export default function LaporanClient({
         </div>
 
         <div className="sheet overflow-x-auto">
-          <h2 className="px-4 pt-3 pb-1 text-sm font-bold">Per Kasir</h2>
+          <h2 className="px-4 pt-3 pb-1 text-[0.95rem] font-extrabold">Per Kasir</h2>
           <table className="tbl">
             <thead>
               <tr>
@@ -423,7 +423,7 @@ export default function LaporanClient({
         </div>
 
         <div className="sheet overflow-x-auto">
-          <h2 className="px-4 pt-3 pb-1 text-sm font-bold">
+          <h2 className="px-4 pt-3 pb-1 text-[0.95rem] font-extrabold">
             Produk Terlaris (10 besar)
           </h2>
           <table className="tbl">
@@ -454,7 +454,7 @@ export default function LaporanClient({
         </div>
       </div>
 
-      <h2 className="mb-2 text-base font-bold">Laba per Produk</h2>
+      <h2 className="mb-2 text-[0.95rem] font-extrabold">Laba per Produk</h2>
       <div className="sheet mb-5 overflow-x-auto">
         <table className="tbl tbl-lebar">
           <thead>
@@ -498,7 +498,7 @@ export default function LaporanClient({
               </tr>
             )}
             {ringkasan.laba.perProduk.length > 0 && (
-              <tr className="font-bold">
+              <tr className="total-line font-bold">
                 <td>Laba bersih hari ini</td>
                 <td className="num">{formatAngka(ringkasan.totQty)}</td>
                 <td className="num">{formatRupiah(ringkasan.omzet)}</td>
@@ -514,7 +514,7 @@ export default function LaporanClient({
         </table>
       </div>
 
-      <h2 className="mb-2 text-base font-bold">Transaksi Hari Ini</h2>
+      <h2 className="mb-2 text-[0.95rem] font-extrabold">Transaksi Hari Ini</h2>
       <div className="sheet overflow-x-auto">
         <table className="tbl tbl-lebar-xl">
           <thead>

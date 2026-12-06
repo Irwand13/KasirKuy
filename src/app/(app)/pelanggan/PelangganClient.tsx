@@ -168,7 +168,6 @@ export default function PelangganClient({
     <div>
       <PageHeader
         title="Pelanggan"
-        ikon="pelanggan"
         description={`${formatAngka(customers.length)} pelanggan terdaftar, ${formatAngka(jumlahReseller)} reseller. Diskon hanya berlaku untuk reseller.`}
       >
         <button
@@ -186,9 +185,11 @@ export default function PelangganClient({
 
       {formOpen && (
         <form onSubmit={simpan} className="sheet mb-4 px-4 py-4">
-          <h2 className="mb-3 text-sm font-bold">
-            {editing ? `Edit Pelanggan: ${editing.name}` : "Tambah Pelanggan"}
-          </h2>
+          <div className="section-head">
+            <h2>
+              {editing ? `Edit Pelanggan: ${editing.name}` : "Tambah Pelanggan"}
+            </h2>
+          </div>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <Field label="Nama">
               <input
@@ -245,6 +246,8 @@ export default function PelangganClient({
       <div className="mb-3 flex flex-wrap gap-2">
         <input
           className="input min-w-44 flex-1"
+          aria-label="Cari pelanggan berdasarkan nama atau telepon"
+          autoComplete="off"
           placeholder="Cari nama atau telepon..."
           value={search}
           onChange={(e) => setSearch(e.target.value)}
@@ -281,7 +284,7 @@ export default function PelangganClient({
                 <td>
                   <CustomerBadge type={c.type} />
                 </td>
-                <td>{c.phone ?? "—"}</td>
+                <td className="whitespace-nowrap">{c.phone ?? "—"}</td>
                 <td>{c.address ?? "—"}</td>
                 <td className="num whitespace-nowrap">
                   <button
@@ -306,7 +309,23 @@ export default function PelangganClient({
             {tampil.length === 0 && (
               <tr>
                 <td colSpan={5} className="py-6 text-center text-ink-soft">
-                  Tidak ada pelanggan yang cocok.
+                  {customers.length === 0 ? (
+                    "Belum ada pelanggan terdaftar. Tekan Tambah Pelanggan untuk mencatat yang pertama."
+                  ) : (
+                    <>
+                      Tidak ada pelanggan yang cocok dengan pencarian/filter.{" "}
+                      <button
+                        type="button"
+                        className="cursor-pointer font-semibold text-pine underline decoration-accent/50 underline-offset-2 hover:decoration-accent"
+                        onClick={() => {
+                          setSearch("");
+                          setFilterTipe("semua");
+                        }}
+                      >
+                        Reset pencarian
+                      </button>
+                    </>
+                  )}
                 </td>
               </tr>
             )}

@@ -30,7 +30,7 @@ const GRUP_OWNER: { judul: string; items: MenuItem[] }[] = [
     judul: "Gudang & Data",
     items: [
       { href: "/produk", label: "Produk", ikon: "produk" },
-      { href: "/barang-masuk", label: "Barang Masuk", ikon: "barang-masuk" },
+      { href: "/barang-masuk", label: "Barang Masuk", labelPendek: "Masuk", ikon: "barang-masuk" },
       { href: "/stok", label: "Stok Gudang", labelPendek: "Stok", ikon: "stok" },
       { href: "/pelanggan", label: "Pelanggan", ikon: "pelanggan" },
     ],
@@ -67,6 +67,15 @@ export default function Shell({
     setPendingHref(null);
     setLainnyaOpen(false);
   }, [pathname]);
+  // Lembar "Lainnya" bisa ditutup dengan Escape, sama seperti dialog lain.
+  useEffect(() => {
+    if (!lainnyaOpen) return;
+    function onKey(e: KeyboardEvent) {
+      if (e.key === "Escape") setLainnyaOpen(false);
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [lainnyaOpen]);
   const grup = profile.role === "owner" ? GRUP_OWNER : GRUP_KASIR;
   const semuaItem = grup.flatMap((g) => g.items);
   const hrefBawah =
@@ -114,7 +123,8 @@ export default function Shell({
         <nav aria-label="Menu utama" className="flex-1 overflow-y-auto px-2 py-2">
           {grup.map((g) => (
             <div key={g.judul} className="mb-3 last:mb-0">
-              <p className="px-3 pt-1 pb-1.5 text-[0.68rem] font-bold tracking-[0.14em] text-white/45 uppercase">
+              {/* white/65 = 6,5:1 di pine; white/45 lama hanya 4,0:1. */}
+              <p className="px-3 pt-1 pb-1.5 text-[0.68rem] font-bold tracking-[0.14em] text-white/65 uppercase">
                 {g.judul}
               </p>
               <div className="space-y-0.5">
@@ -146,7 +156,7 @@ export default function Shell({
           <div className="flex items-center gap-2.5 px-3 pb-2">
             <span
               aria-hidden="true"
-              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/15 text-sm font-extrabold"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-white/15 text-sm font-extrabold"
             >
               {profile.name.trim().charAt(0).toUpperCase() || "K"}
             </span>
@@ -213,7 +223,7 @@ export default function Shell({
                 prefetch={false}
                 onClick={() => klikMenu(item.href)}
                 aria-current={aktif ? "page" : undefined}
-                className={`flex min-h-15 flex-col items-center justify-center gap-0.5 px-1 py-1.5 text-[0.68rem] leading-tight font-semibold ${
+                className={`flex min-h-15 flex-col items-center justify-center gap-0.5 px-1 py-1.5 text-[0.72rem] leading-tight font-semibold ${
                   aktif
                     ? "bg-white/15 font-bold text-white shadow-[inset_0_3px_0_var(--color-accent)]"
                     : "text-white/80"
@@ -230,7 +240,8 @@ export default function Shell({
             type="button"
             onClick={() => setLainnyaOpen(true)}
             aria-haspopup="dialog"
-            className={`flex min-h-15 flex-col items-center justify-center gap-0.5 px-1 py-1.5 text-[0.68rem] leading-tight font-semibold ${
+            aria-expanded={lainnyaOpen}
+            className={`flex min-h-15 flex-col items-center justify-center gap-0.5 px-1 py-1.5 text-[0.72rem] leading-tight font-semibold ${
               lainnyaAktif
                 ? "bg-white/15 font-bold text-white shadow-[inset_0_3px_0_var(--color-accent)]"
                 : "text-white/80"
@@ -270,6 +281,7 @@ export default function Shell({
               </div>
               <button
                 type="button"
+                autoFocus
                 className="btn shrink-0"
                 onClick={() => setLainnyaOpen(false)}
               >

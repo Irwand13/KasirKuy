@@ -107,6 +107,16 @@ export default function RiwayatClient({
   const printer = usePrintMode();
   const [printError, setPrintError] = useState<string | null>(null);
 
+  // Detail transaksi bisa ditutup dengan Escape.
+  useEffect(() => {
+    if (!selected) return;
+    function onKey(e: KeyboardEvent) {
+      if (e.key === "Escape") setSelected(null);
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [selected]);
+
   // Cetak setelah struk ter-render di DOM.
   useEffect(() => {
     if (printJob) window.print();
@@ -263,7 +273,6 @@ export default function RiwayatClient({
     <div>
       <PageHeader
         title="Riwayat Transaksi"
-        ikon="riwayat"
         description={
           role === "owner"
             ? "Semua penjualan yang sudah selesai atau di-void. Klik baris untuk detail dan cetak ulang struk."
@@ -274,31 +283,31 @@ export default function RiwayatClient({
       <SuccessBanner message={info} />
 
       <div className="mb-3 flex flex-wrap items-end gap-2">
-        <label className="block basis-full sm:basis-auto">
+        <label className="block basis-full sm:w-64 sm:basis-auto">
           <span className="mb-1 block text-[0.83rem] font-semibold">
             Cari invoice / pelanggan
           </span>
           <input
-            className="input w-64 max-w-full"
+            className="input"
             placeholder="mis. PJF1-261206 atau BERKAH"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
         </label>
-        <label className="block min-w-36 flex-1 sm:flex-none">
+        <label className="block min-w-36 flex-1 sm:w-40 sm:flex-none">
           <span className="mb-1 block text-[0.83rem] font-semibold">Dari</span>
           <input
             type="date"
-            className="input w-40"
+            className="input"
             value={dari}
             onChange={(e) => setDari(e.target.value)}
           />
         </label>
-        <label className="block min-w-36 flex-1 sm:flex-none">
+        <label className="block min-w-36 flex-1 sm:w-40 sm:flex-none">
           <span className="mb-1 block text-[0.83rem] font-semibold">Sampai</span>
           <input
             type="date"
-            className="input w-40"
+            className="input"
             value={sampai}
             onChange={(e) => setSampai(e.target.value)}
           />
@@ -347,7 +356,7 @@ export default function RiwayatClient({
         )}
       </div>
 
-      <div className="sheet overflow-x-auto">
+      <div className="sheet overflow-x-auto" aria-busy={memuat}>
         <table className="tbl tbl-lebar">
           <thead>
             <tr>
@@ -367,7 +376,19 @@ export default function RiwayatClient({
                 className="cursor-pointer hover:bg-paper/60"
                 onClick={() => setSelected(tx)}
               >
-                <td className="font-medium whitespace-nowrap">{tx.invoice_no ?? "—"}</td>
+                <td className="whitespace-nowrap">
+                  <button
+                    type="button"
+                    className="cursor-pointer font-semibold text-pine underline decoration-accent/50 underline-offset-2 hover:decoration-accent"
+                    aria-label={`Lihat detail transaksi ${tx.invoice_no ?? ""}`}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setSelected(tx);
+                    }}
+                  >
+                    {tx.invoice_no ?? "—"}
+                  </button>
+                </td>
                 <td className="whitespace-nowrap">
                   {formatTanggalJam(tx.completed_at ?? tx.created_at)}
                 </td>
@@ -386,11 +407,11 @@ export default function RiwayatClient({
                 <td className="num font-semibold">{formatRupiah(tx.total)}</td>
                 <td>
                   {tx.status === "void" ? (
-                    <span className="inline-block rounded-full bg-danger/10 px-2 py-0.5 text-xs font-semibold text-danger">
+                    <span className="inline-block rounded-[3px] bg-danger/10 px-2 py-0.5 text-xs font-semibold text-danger">
                       Void
                     </span>
                   ) : (
-                    <span className="inline-block rounded-full bg-accent/10 px-2 py-0.5 text-xs font-semibold text-accent-dark">
+                    <span className="inline-block rounded-[3px] bg-accent/10 px-2 py-0.5 text-xs font-semibold text-accent-dark">
                       Selesai
                     </span>
                   )}
@@ -400,7 +421,7 @@ export default function RiwayatClient({
             {transactions.length === 0 && (
               <tr>
                 <td colSpan={7} className="py-6 text-center text-ink-soft">
-                  Tidak ada transaksi yang cocok.
+                  Tidak ada transaksi yang cocok. Coba rentang tanggal lain, atau tekan Semua.
                 </td>
               </tr>
             )}
@@ -441,11 +462,14 @@ export default function RiwayatClient({
 
       {selected && (
         <div
-          className="fixed inset-0 z-40 flex items-start justify-center overflow-y-auto bg-ink/50 p-4"
+          className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-ink/50 p-4"
           onClick={() => setSelected(null)}
         >
           <div
-            className="card w-full max-w-2xl px-5 py-4"
+            role="dialog"
+            aria-modal="true"
+            aria-label={`Detail transaksi ${selected.invoice_no ?? ""}`}
+            className="sheet w-full max-w-2xl px-5 py-4"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="mb-1 flex items-start justify-between gap-3">
@@ -470,7 +494,7 @@ export default function RiwayatClient({
                     ? LABEL_METODE[selected.payment_method]
                     : "—"}
                   {selected.status === "void" && (
-                    <span className="ml-2 rounded-full bg-danger/10 px-2 py-0.5 text-xs font-semibold text-danger">
+                    <span className="ml-2 rounded-[3px] bg-danger/10 px-2 py-0.5 text-xs font-semibold text-danger">
                       Void
                     </span>
                   )}
@@ -478,6 +502,7 @@ export default function RiwayatClient({
               </div>
               <button
                 type="button"
+                autoFocus
                 className="btn btn-kecil"
                 onClick={() => setSelected(null)}
               >
@@ -486,13 +511,13 @@ export default function RiwayatClient({
             </div>
 
             <div className="mt-2 overflow-x-auto">
-            <table className="tbl tbl-lebar">
+            <table className="tbl tbl-rapat">
               <thead>
                 <tr>
                   <th>Produk</th>
-                  <th className="num">Harga</th>
+                  <th className="num mobile-hidden">Harga</th>
                   <th className="num">Qty</th>
-                  <th className="num">Diskon</th>
+                  <th className="num mobile-hidden">Diskon</th>
                   <th className="num">Subtotal</th>
                 </tr>
               </thead>
@@ -500,9 +525,9 @@ export default function RiwayatClient({
                 {(selected.transaction_items ?? []).map((item) => (
                   <tr key={item.id}>
                     <td className="font-medium">{item.product_name}</td>
-                    <td className="num">{formatRupiah(item.price_sold)}</td>
+                    <td className="num mobile-hidden">{formatRupiah(item.price_sold)}</td>
                     <td className="num">{formatAngka(item.qty)}</td>
-                    <td className="num">
+                    <td className="num mobile-hidden">
                       {item.discount > 0 ? formatRupiah(item.discount) : "—"}
                     </td>
                     <td className="num">{formatRupiah(item.subtotal)}</td>
@@ -523,7 +548,7 @@ export default function RiwayatClient({
                   <dd>-{formatRupiah(selected.discount_total)}</dd>
                 </div>
               )}
-              <div className="flex justify-between text-base font-extrabold">
+              <div className="total-line mt-1 flex justify-between pt-1.5 text-base font-extrabold">
                 <dt>Total</dt>
                 <dd>{formatRupiah(selected.total)}</dd>
               </div>
