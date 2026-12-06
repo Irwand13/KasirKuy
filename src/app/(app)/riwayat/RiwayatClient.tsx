@@ -2,6 +2,8 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { ErrorBanner, PageHeader, SuccessBanner } from "@/components/AdminUi";
+import CustomerBadge from "@/components/CustomerBadge";
+import Spinner from "@/components/Spinner";
 import PrintModeToggle, { usePrintMode } from "@/components/PrintModeToggle";
 import Receipt, { type ReceiptData } from "@/components/Receipt";
 import { formatAngka, formatRupiah, formatTanggalJam } from "@/lib/format";
@@ -103,7 +105,7 @@ export default function RiwayatClient({
     const supabase = createClient();
     const { data, error: err } = await supabase
       .from("transactions")
-      .select("*, customers(name), profiles(name), transaction_items(*)")
+      .select("*, customers(name, type), profiles:profiles!transactions_user_id_fkey(name), transaction_items(*)")
       .in("status", ["completed", "void"])
       .order("created_at", { ascending: false })
       .limit(200);
@@ -198,7 +200,14 @@ export default function RiwayatClient({
                 <td className="whitespace-nowrap">
                   {formatTanggalJam(tx.completed_at ?? tx.created_at)}
                 </td>
-                <td>{tx.customers?.name ?? "Umum"}</td>
+                <td>
+                  <span className="flex flex-wrap items-center gap-2">
+                    {tx.customers?.name ?? "Umum"}
+                    {tx.customers?.type === "reseller" && (
+                      <CustomerBadge type="reseller" />
+                    )}
+                  </span>
+                </td>
                 <td>{tx.profiles?.name ?? "—"}</td>
                 <td>
                   {tx.payment_method ? LABEL_METODE[tx.payment_method] : "—"}
@@ -246,6 +255,12 @@ export default function RiwayatClient({
                   {formatTanggalJam(selected.completed_at ?? selected.created_at)}
                   {" · "}
                   {selected.customers?.name ?? "Umum"}
+                  {selected.customers?.type === "reseller" && (
+                    <>
+                      {" "}
+                      <CustomerBadge type="reseller" />
+                    </>
+                  )}
                   {" · Kasir "}
                   {selected.profiles?.name ?? "—"}
                   {" · "}
@@ -356,7 +371,13 @@ export default function RiwayatClient({
                 onClick={() => void cetakUlang(selected)}
                 disabled={busy}
               >
-                Cetak Ulang Struk
+                {busy ? (
+                  <>
+                    <Spinner /> Memproses…
+                  </>
+                ) : (
+                  "Cetak Ulang Struk"
+                )}
               </button>
               {role === "owner" && selected.status === "completed" && (
                 <button
@@ -365,7 +386,13 @@ export default function RiwayatClient({
                   onClick={() => void voidTransaksi(selected)}
                   disabled={busy}
                 >
-                  Void Transaksi
+                  {busy ? (
+                    <>
+                      <Spinner /> Memproses…
+                    </>
+                  ) : (
+                    "Void Transaksi"
+                  )}
                 </button>
               )}
             </div>

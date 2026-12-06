@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { ErrorBanner, PageHeader, SuccessBanner } from "@/components/AdminUi";
+import Spinner from "@/components/Spinner";
 import { formatAngka } from "@/lib/format";
 import { pesanError } from "@/lib/errors";
 import { createClient } from "@/lib/supabase/client";
@@ -159,7 +160,7 @@ export default function KategoriClient({
           onChange={(e) => setNamaBaru(e.target.value)}
         />
         <button type="submit" className="btn btn-primary" disabled={busy}>
-          Tambah
+          {busy ? <><Spinner /> Menyimpan…</> : "Tambah"}
         </button>
       </form>
 

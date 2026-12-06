@@ -9,6 +9,7 @@ import {
   StatusBadge,
   SuccessBanner,
 } from "@/components/AdminUi";
+import Spinner from "@/components/Spinner";
 import {
   buatWorkbook,
   tebalkanHeader,
@@ -83,6 +84,7 @@ export default function ProdukClient({
   const [error, setError] = useState<string | null>(initialError);
   const [info, setInfo] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [aksi, setAksi] = useState<string | null>(null);
   const [laporanImpor, setLaporanImpor] = useState<LaporanImpor | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
@@ -173,11 +175,11 @@ export default function ProdukClient({
           is_active: true,
         }));
     } catch (err) {
-      setBusy(false);
+      setBusy(false); setAksi(null);
       setError(pesanError(err));
       return;
     }
-    setBusy(false);
+    setBusy(false); setAksi(null);
     if (err) {
       setError(err.message);
       return;
@@ -199,11 +201,11 @@ export default function ProdukClient({
       .update({ is_active: !p.is_active })
       .eq("id", p.id));
     } catch (err) {
-      setBusy(false);
+      setBusy(false); setAksi(null);
       setError(pesanError(err));
       return;
     }
-    setBusy(false);
+    setBusy(false); setAksi(null);
     if (err) {
       setError(err.message);
       return;
@@ -217,6 +219,7 @@ export default function ProdukClient({
   }
 
   async function exportExcel() {
+    setAksi("export");
     setBusy(true);
     setError(null);
     try {
@@ -239,11 +242,12 @@ export default function ProdukClient({
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
-      setBusy(false);
+      setBusy(false); setAksi(null);
     }
   }
 
   async function unduhTemplate() {
+    setAksi("template");
     setBusy(true);
     setError(null);
     try {
@@ -264,11 +268,12 @@ export default function ProdukClient({
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
-      setBusy(false);
+      setBusy(false); setAksi(null);
     }
   }
 
   async function impor(file: File) {
+    setAksi("impor");
     setBusy(true);
     setError(null);
     setInfo(null);
@@ -415,7 +420,7 @@ export default function ProdukClient({
             })
             .eq("id", existing.id);
           if (err) {
-            gagal.push({ baris: r, nama: namaBaris, alasan: err.message });
+            gagal.push({ baris: r, nama: namaBaris, alasan: pesanError(err) });
           } else {
             berhasil++;
           }
@@ -434,7 +439,7 @@ export default function ProdukClient({
             .select("*, categories(name)")
             .single();
           if (err) {
-            gagal.push({ baris: r, nama: namaBaris, alasan: err.message });
+            gagal.push({ baris: r, nama: namaBaris, alasan: pesanError(err) });
           } else {
             berhasil++;
             produkByKunci.set(kunci, data as Product);
@@ -447,7 +452,7 @@ export default function ProdukClient({
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
-      setBusy(false);
+      setBusy(false); setAksi(null);
       if (fileRef.current) fileRef.current.value = "";
     }
   }
@@ -464,7 +469,7 @@ export default function ProdukClient({
           onClick={unduhTemplate}
           disabled={busy}
         >
-          Unduh Template
+          {aksi === "template" ? <><Spinner /> Membuat…</> : "Unduh Template"}
         </button>
         <button
           type="button"
@@ -472,7 +477,7 @@ export default function ProdukClient({
           onClick={() => fileRef.current?.click()}
           disabled={busy}
         >
-          Impor Excel
+          {aksi === "impor" ? <><Spinner /> Mengimpor…</> : "Impor Excel"}
         </button>
         <input
           ref={fileRef}
@@ -490,7 +495,7 @@ export default function ProdukClient({
           onClick={exportExcel}
           disabled={busy}
         >
-          Export Excel
+          {aksi === "export" ? <><Spinner /> Mengekspor…</> : "Export Excel"}
         </button>
         <button
           type="button"
@@ -609,7 +614,7 @@ export default function ProdukClient({
           </div>
           <div className="mt-4 flex gap-2">
             <button type="submit" className="btn btn-primary" disabled={busy}>
-              {editing ? "Simpan Perubahan" : "Tambah Produk"}
+              {busy && !aksi ? <><Spinner /> Menyimpan…</> : editing ? "Simpan Perubahan" : "Tambah Produk"}
             </button>
             <button
               type="button"

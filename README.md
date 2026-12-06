@@ -4,8 +4,10 @@ Sistem kasir online untuk **ELSEA GROSIR** (grosir beras, Karangploso Malang).
 Next.js + Supabase (Postgres + Auth) + Vercel.
 
 Fitur: layar kasir klik/tombol (cari produk, diskon, pending, pelanggan,
-bayar — tanpa shortcut keyboard), harga nego per item, diskon item +
-total, stok good/bad, manajemen gudang (barang masuk dengan catatan
+bayar — tanpa shortcut keyboard), harga nego per item untuk semua
+pelanggan, diskon item + total khusus pelanggan bertipe reseller
+(pelanggan umum tidak bisa diberi diskon; tipe diatur di menu
+Pelanggan, badge Reseller tampil di kasir dan riwayat), stok good/bad, manajemen gudang (barang masuk dengan catatan
 supplier/surat jalan + riwayat berfilter tanggal, ringkasan nilai stok,
 peringatan stok menipis, stok opname), master produk/kategori/pelanggan,
 import & export Excel, riwayat transaksi + cetak ulang struk, laporan
@@ -32,7 +34,11 @@ isi file, Run, tunggu sukses, lanjut berikutnya):
 3. `supabase/migrations/0003_functions.sql`
 4. `supabase/migrations/0004_adjust_stock_tanggal.sql` — barang masuk
    bisa dicatat dengan tanggal selain hari ini
-5. `supabase/seed.sql` — data awal ELSEA GROSIR (5 produk WAROK,
+5. `supabase/migrations/0005_pelanggan_reseller.sql` — tipe pelanggan
+   umum/reseller; diskon hanya untuk reseller (ditegakkan di checkout
+   dan save_pending). Pelanggan lama otomatis bertipe umum; tandai
+   yang reseller lewat menu Pelanggan sesudah migrasi ini jalan
+6. `supabase/seed.sql` — data awal ELSEA GROSIR (5 produk WAROK,
    pelanggan UMUM + BERKAH JAYA, pengaturan toko)
 
 ### 3. Buat user owner & kasir

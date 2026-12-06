@@ -2,6 +2,7 @@
 
 import { useMemo, useRef, useState } from "react";
 import { ErrorBanner, PageHeader } from "@/components/AdminUi";
+import Spinner from "@/components/Spinner";
 import {
   buatWorkbook,
   tebalkanHeader,
@@ -45,6 +46,7 @@ export default function LaporanClient({
   const [transactions, setTransactions] = useState(initialTransactions);
   const [error, setError] = useState<string | null>(initialError);
   const [busy, setBusy] = useState(false);
+  const [exportBusy, setExportBusy] = useState(false);
   const requestRef = useRef(0);
 
   const selesai = useMemo(
@@ -114,7 +116,7 @@ export default function LaporanClient({
       const { data, error: err } = await supabase
         .from("transactions")
         .select(
-          "id, invoice_no, user_id, customer_id, status, subtotal, discount_total, total, paid, change_amount, payment_method, created_at, completed_at, customers(name), profiles(name), transaction_items(id, transaction_id, product_id, product_name, price_master, price_sold, qty, discount, subtotal)",
+          "id, invoice_no, user_id, customer_id, status, subtotal, discount_total, total, paid, change_amount, payment_method, created_at, completed_at, customers(name, type), profiles:profiles!transactions_user_id_fkey(name), transaction_items(id, transaction_id, product_id, product_name, price_master, price_sold, qty, discount, subtotal)",
         )
         .in("status", ["completed", "void"])
         .gte("completed_at", mulai)
@@ -141,6 +143,7 @@ export default function LaporanClient({
   }
 
   async function exportExcel() {
+    setExportBusy(true);
     setBusy(true);
     setError(null);
     try {
@@ -219,7 +222,7 @@ export default function LaporanClient({
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
-      setBusy(false);
+      setExportBusy(false); setBusy(false);
     }
   }
 
@@ -244,13 +247,18 @@ export default function LaporanClient({
           type="button"
           className="btn btn-primary"
           onClick={exportExcel}
-          disabled={busy}
+          disabled={busy || exportBusy}
         >
-          Export Excel
+          {exportBusy ? <><Spinner /> Mengekspor…</> : "Export Excel"}
         </button>
       </PageHeader>
 
       <ErrorBanner message={error} />
+      {busy && (
+        <p className="mb-3 flex items-center gap-2 text-sm text-ink-soft" role="status">
+          <Spinner /> Memuat laporan tanggal terpilih…
+        </p>
+      )}
 
       <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <div className="card px-4 py-3">

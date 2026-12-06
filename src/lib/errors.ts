@@ -18,5 +18,14 @@ export function pesanError(err: unknown): string {
   if (/jwt expired|invalid.*token|not authenticated|tidak terautentikasi/i.test(message)) {
     return "Sesi login sudah berakhir. Keluar lalu masuk lagi.";
   }
+  // Error teknis PostgREST/Postgres (embed ambigu, skema, RLS) bukan
+  // untuk kasir; tampilkan pesan umum, detailnya cukup di console server.
+  if (
+    /could not embed|more than one relationship|schema cache|PGRST|violates row-level security|permission denied|does not exist|invalid input syntax/i.test(
+      message,
+    )
+  ) {
+    return "Data gagal dimuat. Muat ulang halaman; bila tetap gagal, hubungi pengelola aplikasi.";
+  }
   return message || "Terjadi kesalahan. Coba lagi.";
 }

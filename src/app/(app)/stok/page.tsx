@@ -15,7 +15,7 @@ export default async function StokPage() {
       .limit(2000),
     supabase
       .from("stock_movements")
-      .select("*, products(name), profiles(name)")
+      .select("*, products(name), profiles:profiles!stock_movements_user_id_fkey(name)")
       .order("created_at", { ascending: false })
       .limit(50),
   ]);

@@ -7,6 +7,7 @@ import {
   PageHeader,
   SuccessBanner,
 } from "@/components/AdminUi";
+import Spinner from "@/components/Spinner";
 import { formatAngka, formatRupiah, formatTanggalJam } from "@/lib/format";
 import {
   perluKonfirmasiOpname,
@@ -95,7 +96,7 @@ export default function StokClient({
         .order("name"),
       supabase
         .from("stock_movements")
-        .select("*, products(name), profiles(name)")
+        .select("*, products(name), profiles:profiles!stock_movements_user_id_fkey(name)")
         .order("created_at", { ascending: false })
         .limit(50),
     ]);
@@ -347,7 +348,7 @@ export default function StokClient({
           )}
           <div className="mt-4 flex gap-2">
             <button type="submit" className="btn btn-primary" disabled={busy}>
-              {opnameKonfirmasi ? "Ya, Simpan Koreksi Opname" : "Simpan Opname"}
+              {busy ? <><Spinner /> Menyimpan…</> : opnameKonfirmasi ? "Ya, Simpan Koreksi Opname" : "Simpan Opname"}
             </button>
             {opnameKonfirmasi && (
               <button
@@ -400,7 +401,7 @@ export default function StokClient({
           </div>
           <div className="mt-4 flex gap-2">
             <button type="submit" className="btn btn-primary" disabled={busy}>
-              Simpan
+              {busy ? <><Spinner /> Menyimpan…</> : "Simpan"}
             </button>
             <button
               type="button"

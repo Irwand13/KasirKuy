@@ -7,6 +7,7 @@ import {
   PageHeader,
   SuccessBanner,
 } from "@/components/AdminUi";
+import Spinner from "@/components/Spinner";
 import { pesanError } from "@/lib/errors";
 import { createClient } from "@/lib/supabase/client";
 import type { StoreSettings } from "@/lib/types";
@@ -160,7 +161,7 @@ export default function PengaturanClient({
         </p>
         <div className="mt-4">
           <button type="submit" className="btn btn-primary" disabled={busy}>
-            Simpan Pengaturan
+            {busy ? <><Spinner /> Menyimpan…</> : "Simpan Pengaturan"}
           </button>
         </div>
       </form>

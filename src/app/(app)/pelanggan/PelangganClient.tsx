@@ -10,7 +10,9 @@ import {
 import { formatAngka } from "@/lib/format";
 import { pesanError } from "@/lib/errors";
 import { createClient } from "@/lib/supabase/client";
-import type { Customer } from "@/lib/types";
+import CustomerBadge from "@/components/CustomerBadge";
+import Spinner from "@/components/Spinner";
+import type { Customer, CustomerType } from "@/lib/types";
 
 export default function PelangganClient({
   initialCustomers,
@@ -21,6 +23,9 @@ export default function PelangganClient({
 }) {
   const [customers, setCustomers] = useState(initialCustomers);
   const [search, setSearch] = useState("");
+  const [filterTipe, setFilterTipe] = useState<"semua" | CustomerType>(
+    "semua",
+  );
   const [error, setError] = useState<string | null>(initialError);
   const [info, setInfo] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -30,16 +35,19 @@ export default function PelangganClient({
   const [nama, setNama] = useState("");
   const [telepon, setTelepon] = useState("");
   const [alamat, setAlamat] = useState("");
+  const [tipe, setTipe] = useState<CustomerType>("umum");
 
   const tampil = useMemo(() => {
     const q = search.trim().toLowerCase();
-    if (!q) return customers;
     return customers.filter(
       (c) =>
-        c.name.toLowerCase().includes(q) ||
-        (c.phone ?? "").toLowerCase().includes(q),
+        (filterTipe === "semua" || c.type === filterTipe) &&
+        (!q ||
+          c.name.toLowerCase().includes(q) ||
+          (c.phone ?? "").toLowerCase().includes(q)),
     );
-  }, [customers, search]);
+  }, [customers, search, filterTipe]);
+  const jumlahReseller = customers.filter((c) => c.type === "reseller").length;
 
   async function muatUlang() {
     try {
@@ -60,6 +68,7 @@ export default function PelangganClient({
     setNama("");
     setTelepon("");
     setAlamat("");
+    setTipe("umum");
     setFormOpen(true);
   }
 
@@ -68,6 +77,7 @@ export default function PelangganClient({
     setNama(c.name);
     setTelepon(c.phone ?? "");
     setAlamat(c.address ?? "");
+    setTipe(c.type ?? "umum");
     setFormOpen(true);
   }
 
@@ -87,6 +97,7 @@ export default function PelangganClient({
       name: nama.trim(),
       phone: telepon.trim() || null,
       address: alamat.trim() || null,
+      type: tipe,
     };
     ({ error: err } = editing
       ? await supabase.from("customers").update(payload).eq("id", editing.id)
@@ -136,7 +147,7 @@ export default function PelangganClient({
     <div>
       <PageHeader
         title="Pelanggan"
-        description={`${formatAngka(customers.length)} pelanggan terdaftar`}
+        description={`${formatAngka(customers.length)} pelanggan terdaftar, ${formatAngka(jumlahReseller)} reseller. Diskon hanya berlaku untuk reseller.`}
       >
         <button
           type="button"
@@ -174,6 +185,16 @@ export default function PelangganClient({
                 inputMode="tel"
               />
             </Field>
+            <Field label="Tipe pelanggan">
+              <select
+                className="input"
+                value={tipe}
+                onChange={(e) => setTipe(e.target.value as CustomerType)}
+              >
+                <option value="umum">Umum</option>
+                <option value="reseller">Reseller (boleh diskon)</option>
+              </select>
+            </Field>
             <Field label="Alamat" className="sm:col-span-2">
               <textarea
                 className="input"
@@ -185,7 +206,7 @@ export default function PelangganClient({
           </div>
           <div className="mt-4 flex gap-2">
             <button type="submit" className="btn btn-primary" disabled={busy}>
-              {editing ? "Simpan Perubahan" : "Tambah Pelanggan"}
+              {busy ? <><Spinner /> Menyimpan…</> : editing ? "Simpan Perubahan" : "Tambah Pelanggan"}
             </button>
             <button
               type="button"
@@ -199,13 +220,25 @@ export default function PelangganClient({
         </form>
       )}
 
-      <div className="mb-3">
+      <div className="mb-3 flex flex-wrap gap-2">
         <input
           className="input max-w-xs"
           placeholder="Cari nama atau telepon..."
           value={search}
           onChange={(e) => setSearch(e.target.value)}
         />
+        <select
+          className="input max-w-44"
+          aria-label="Filter tipe pelanggan"
+          value={filterTipe}
+          onChange={(e) =>
+            setFilterTipe(e.target.value as "semua" | CustomerType)
+          }
+        >
+          <option value="semua">Semua tipe</option>
+          <option value="reseller">Reseller</option>
+          <option value="umum">Umum</option>
+        </select>
       </div>
 
       <div className="card overflow-x-auto">
@@ -213,6 +246,7 @@ export default function PelangganClient({
           <thead>
             <tr>
               <th>Nama</th>
+              <th>Tipe</th>
               <th>Telepon</th>
               <th>Alamat</th>
               <th className="num">Aksi</th>
@@ -222,6 +256,9 @@ export default function PelangganClient({
             {tampil.map((c) => (
               <tr key={c.id}>
                 <td className="font-medium">{c.name}</td>
+                <td>
+                  <CustomerBadge type={c.type} />
+                </td>
                 <td>{c.phone ?? "—"}</td>
                 <td>{c.address ?? "—"}</td>
                 <td className="num whitespace-nowrap">
@@ -246,7 +283,7 @@ export default function PelangganClient({
             ))}
             {tampil.length === 0 && (
               <tr>
-                <td colSpan={4} className="py-6 text-center text-ink-soft">
+                <td colSpan={5} className="py-6 text-center text-ink-soft">
                   Tidak ada pelanggan yang cocok.
                 </td>
               </tr>

@@ -59,6 +59,7 @@ await db.exec(sql("supabase/migrations/0001_schema.sql"));
 await db.exec(sql("supabase/migrations/0002_rls.sql"));
 await db.exec(sql("supabase/migrations/0003_functions.sql"));
 await db.exec(sql("supabase/migrations/0004_adjust_stock_tanggal.sql"));
+await db.exec(sql("supabase/migrations/0005_pelanggan_reseller.sql"));
 await db.exec(sql("supabase/seed.sql"));
 await db.exec(`
   insert into public.profiles (id, name, role) values
@@ -72,7 +73,15 @@ const biru5 = await one(
 const hijau25 = await one(
   `select id, stock_good from products where name = 'WAROK HIJAU 25KG'`,
 );
-const umum = await one(`select id from customers where name = 'UMUM'`);
+const umum = await one(`select id, type from customers where name = 'UMUM'`);
+const berkah = await one(
+  `select id, type from customers where name = 'BERKAH JAYA'`,
+);
+check("pelanggan seed default umum", umum.type === "umum" && berkah.type === "umum");
+// BERKAH JAYA dijadikan reseller untuk skenario diskon.
+await db.query(`update customers set type = 'reseller' where id = $1`, [
+  berkah.id,
+]);
 check("seed produk WAROK BIRU 5KG stok 924", biru5.stock_good === 924);
 check(
   "seed settings nama toko",
@@ -80,7 +89,7 @@ check(
     "ELSEA GROSIR",
 );
 
-console.log("Checkout kasir: harga nego + diskon item + diskon total");
+console.log("Checkout kasir reseller: harga nego + diskon item + diskon total");
 await asUser(KASIR);
 const items = JSON.stringify([
   { product_id: biru5.id, price_sold: 78000, qty: 10, discount: 0 },
@@ -90,7 +99,7 @@ const subtotal = 78000 * 10 + (363000 * 2 - 2000);
 const total = subtotal - 4000;
 const r1 = (
   await one(`select checkout($1, $2::jsonb, 4000, $3, 'tunai', null) as r`, [
-    umum.id,
+    berkah.id,
     items,
     total + 100000,
   ])
@@ -245,6 +254,72 @@ const upd = await db.query(
 );
 check("update langsung transaksi completed tidak kena baris", upd.affectedRows === 0);
 await db.exec(`reset role;`);
+
+console.log("Diskon hanya reseller (0005)");
+await asUser(KASIR);
+const itemDiskon = JSON.stringify([
+  { product_id: biru5.id, price_sold: 79000, qty: 1, discount: 1000 },
+]);
+const itemPolos = JSON.stringify([
+  { product_id: biru5.id, price_sold: 78000, qty: 1, discount: 0 },
+]);
+await expectError(
+  "checkout umum + diskon item ditolak",
+  () =>
+    db.query(`select checkout($1, $2::jsonb, 0, 999999, 'tunai', null)`, [
+      umum.id,
+      itemDiskon,
+    ]),
+  /Diskon hanya berlaku untuk pelanggan reseller/,
+);
+await expectError(
+  "checkout umum + diskon total ditolak",
+  () =>
+    db.query(`select checkout($1, $2::jsonb, 1000, 999999, 'tunai', null)`, [
+      umum.id,
+      itemPolos,
+    ]),
+  /Diskon hanya berlaku untuk pelanggan reseller/,
+);
+await expectError(
+  "checkout tanpa pelanggan + diskon ditolak",
+  () =>
+    db.query(`select checkout(null, $1::jsonb, 0, 999999, 'tunai', null)`, [
+      itemDiskon,
+    ]),
+  /Diskon hanya berlaku untuk pelanggan reseller/,
+);
+await expectError(
+  "save_pending umum + diskon ditolak",
+  () =>
+    db.query(`select save_pending($1, $2::jsonb, 0, null)`, [
+      umum.id,
+      itemDiskon,
+    ]),
+  /Diskon hanya berlaku untuk pelanggan reseller/,
+);
+const pendReseller = (
+  await one(`select save_pending($1, $2::jsonb, 500, null) as r`, [
+    berkah.id,
+    itemDiskon,
+  ])
+).r;
+check(
+  "save_pending reseller + diskon lolos",
+  Number(pendReseller.total) === 79000 - 1000 - 500,
+  `total=${pendReseller.total}`,
+);
+const rUmum = (
+  await one(`select checkout($1, $2::jsonb, 0, 78000, 'tunai', null) as r`, [
+    umum.id,
+    itemPolos,
+  ])
+).r;
+check(
+  "checkout umum tanpa diskon (harga nego) lolos",
+  Number(rUmum.total) === 78000,
+  `total=${rUmum.total}`,
+);
 
 console.log(`\nHasil: ${passed} lulus, ${failed} gagal`);
 await db.close();

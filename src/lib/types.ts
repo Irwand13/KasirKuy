@@ -1,4 +1,5 @@
 export type Role = "owner" | "kasir";
+export type CustomerType = "umum" | "reseller";
 export type PaymentMethod = "tunai" | "transfer" | "edc";
 export type TxStatus = "pending" | "completed" | "void";
 
@@ -31,6 +32,7 @@ export interface Customer {
   name: string;
   phone: string | null;
   address: string | null;
+  type: CustomerType;
 }
 
 export interface TransactionItem {
@@ -59,7 +61,7 @@ export interface Transaction {
   payment_method: PaymentMethod | null;
   created_at: string;
   completed_at: string | null;
-  customers?: { name: string } | null;
+  customers?: { name: string; type?: CustomerType } | null;
   profiles?: { name: string } | null;
   transaction_items?: TransactionItem[];
 }

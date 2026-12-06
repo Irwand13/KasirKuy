@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import LogoutButton from "@/components/LogoutButton";
@@ -30,10 +31,18 @@ export default function Shell({
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
+  // Indikator pindah halaman: progress bar sampai pathname berubah.
+  const [pendingHref, setPendingHref] = useState<string | null>(null);
+  useEffect(() => {
+    setPendingHref(null);
+  }, [pathname]);
   const menu =
     profile.role === "owner" ? [...MENU_KASIR, ...MENU_OWNER] : MENU_KASIR;
   return (
     <div className="flex min-h-screen">
+      {pendingHref && pendingHref !== pathname && (
+        <div className="nav-progress" role="progressbar" aria-label="Memuat halaman" />
+      )}
       <aside className="sticky top-0 flex h-screen w-40 shrink-0 flex-col bg-pine text-white sm:w-52">
         <div className="border-b border-white/10 px-4 py-4">
           <p className="text-lg font-extrabold tracking-tight">KasirKuy</p>
@@ -42,12 +51,17 @@ export default function Shell({
         <nav aria-label="Menu utama" className="flex-1 space-y-0.5 overflow-y-auto px-2 py-3">
           {menu.map((item) => {
             const aktif =
-              pathname === item.href || pathname.startsWith(`${item.href}/`);
+              pathname === item.href ||
+              pathname.startsWith(`${item.href}/`) ||
+              pendingHref === item.href;
             return (
               <Link
                 key={item.href}
                 href={item.href}
                 prefetch={false}
+                onClick={() => {
+                  if (item.href !== pathname) setPendingHref(item.href);
+                }}
                 aria-current={aktif ? "page" : undefined}
                 className={
                   aktif

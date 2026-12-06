@@ -15,11 +15,25 @@ const item = (patch: Partial<CartItem>): CartItem => ({
 });
 
 describe("validateCart", () => {
-  it("keranjang normal lolos, termasuk diskon penuh (bonus)", () => {
+  it("keranjang normal lolos, termasuk diskon penuh reseller (bonus)", () => {
     expect(validateCart([item({ qty: 2 })], 0)).toBeNull();
     expect(
-      validateCart([item({ qty: 1, discount: 79000 })], 0),
+      validateCart([item({ qty: 1, discount: 79000 })], 0, "reseller"),
     ).toBeNull();
+  });
+
+  it("diskon hanya untuk reseller", () => {
+    const pesan = /Diskon hanya berlaku untuk pelanggan reseller/;
+    // Umum: diskon item dan diskon total sama-sama ditolak.
+    expect(validateCart([item({ discount: 1000 })], 0, "umum")).toMatch(pesan);
+    expect(validateCart([item({})], 1000, "umum")).toMatch(pesan);
+    // Default tanpa tipe = umum (aman).
+    expect(validateCart([item({ discount: 1000 })], 0)).toMatch(pesan);
+    // Reseller: keduanya lolos.
+    expect(validateCart([item({ discount: 1000 })], 0, "reseller")).toBeNull();
+    expect(validateCart([item({})], 1000, "reseller")).toBeNull();
+    // Umum tanpa diskon lolos; harga nego tetap boleh untuk umum.
+    expect(validateCart([item({ priceSold: 78000 })], 0, "umum")).toBeNull();
   });
 
   it("harga nego 0 ditolak", () => {
@@ -33,13 +47,24 @@ describe("validateCart", () => {
   });
 
   it("diskon item dan diskon total melebihi nilai ditolak", () => {
-    expect(validateCart([item({ discount: 80000 })], 0)).toMatch(/Diskon/);
-    expect(validateCart([item({})], 80000)).toMatch(/Diskon total/);
+    expect(validateCart([item({ discount: 80000 })], 0, "reseller")).toMatch(
+      /Diskon/,
+    );
+    expect(validateCart([item({})], 80000, "reseller")).toMatch(
+      /Diskon total/,
+    );
     expect(validateCart([item({})], -1000)).toMatch(/negatif/);
   });
 });
 
 describe("pesanError", () => {
+  it("error embed PostgREST jadi pesan umum, bukan mentah", () => {
+    const mentah =
+      "Could not embed because more than one relationship was found for 'transactions' and 'profiles'";
+    expect(pesanError({ message: mentah })).toMatch(/Data gagal dimuat/);
+    expect(pesanError({ message: mentah })).not.toMatch(/embed/);
+  });
+
   it("error jaringan jadi pesan koneksi yang jelas", () => {
     expect(pesanError(new Error("Failed to fetch"))).toMatch(/Koneksi/);
     expect(pesanError({ message: "fetch failed" })).toMatch(/Koneksi/);

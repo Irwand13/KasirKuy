@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { pesanError } from "@/lib/errors";
 
 export function PageHeader({
   title,
@@ -29,7 +30,7 @@ export function ErrorBanner({ message }: { message: string | null }) {
       role="alert"
       className="mb-4 rounded-md border border-danger/40 bg-danger/5 px-3 py-2 text-sm font-medium text-danger"
     >
-      {message}
+      {pesanError(message)}
     </div>
   );
 }

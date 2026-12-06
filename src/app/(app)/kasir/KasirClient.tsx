@@ -1,7 +1,9 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import CustomerBadge from "@/components/CustomerBadge";
 import PrintModeToggle, { usePrintMode } from "@/components/PrintModeToggle";
+import Spinner from "@/components/Spinner";
 import Receipt, { type ReceiptData } from "@/components/Receipt";
 import {
   cartQty,
@@ -25,6 +27,7 @@ import { pesanError } from "@/lib/errors";
 import { createClient } from "@/lib/supabase/client";
 import type {
   Customer,
+  CustomerType,
   PaymentMethod,
   Product,
   Profile,
@@ -74,13 +77,16 @@ export default function KasirClient({
   const [items, setItems] = useState<CartItem[]>([]);
   const [selected, setSelected] = useState(0);
   const [discountTotal, setDiscountTotal] = useState(0);
-  const [customer, setCustomer] = useState<{ id: string | null; name: string }>(
-    { id: null, name: "UMUM" },
-  );
-  const [umum, setUmum] = useState<{ id: string | null; name: string }>({
-    id: null,
-    name: "UMUM",
-  });
+  const [customer, setCustomer] = useState<{
+    id: string | null;
+    name: string;
+    type: CustomerType;
+  }>({ id: null, name: "UMUM", type: "umum" });
+  const [umum, setUmum] = useState<{
+    id: string | null;
+    name: string;
+    type: CustomerType;
+  }>({ id: null, name: "UMUM", type: "umum" });
   const [pendingId, setPendingId] = useState<string | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
   const [receipt, setReceipt] = useState<ReceiptData | null>(null);
@@ -132,7 +138,8 @@ export default function KasirClient({
     items.length === 0 ? -1 : Math.min(Math.max(selected, 0), items.length - 1);
   const change = changeAmount(paid, total);
 
-  const validationError = validateCart(items, discountTotal);
+  const isReseller = customer.type === "reseller";
+  const validationError = validateCart(items, discountTotal, customer.type);
 
   function focusSearch() {
     searchRef.current?.focus();
@@ -150,12 +157,16 @@ export default function KasirClient({
     (async () => {
       const { data } = await supabase
         .from("customers")
-        .select("id, name, phone, address")
+        .select("id, name, phone, address, type")
         .eq("name", "UMUM")
         .limit(1)
         .maybeSingle();
       if (cancelled || !data) return;
-      const found = { id: (data as Customer).id, name: (data as Customer).name };
+      const found = {
+        id: (data as Customer).id,
+        name: (data as Customer).name,
+        type: ((data as Customer).type ?? "umum") as CustomerType,
+      };
       setUmum(found);
       if (!customerTouchedRef.current) setCustomer(found);
     })();
@@ -189,7 +200,7 @@ export default function KasirClient({
       setSearching(false);
       if (error) {
         setResults([]);
-        setNotice({ kind: "error", text: `Pencarian gagal: ${error.message}` });
+        setNotice({ kind: "error", text: `Pencarian gagal: ${pesanError(error)}` });
         return;
       }
       setResults((data ?? []) as unknown as Product[]);
@@ -217,7 +228,7 @@ export default function KasirClient({
       try {
       let request = supabase
         .from("customers")
-        .select("id, name, phone, address")
+        .select("id, name, phone, address, type")
         .order("name")
         .limit(50);
       const q = custQuery.trim();
@@ -229,7 +240,7 @@ export default function KasirClient({
         setCustResults([]);
         setNotice({
           kind: "error",
-          text: `Memuat pelanggan gagal: ${error.message}`,
+          text: `Memuat pelanggan gagal: ${pesanError(error)}`,
         });
         return;
       }
@@ -349,7 +360,19 @@ export default function KasirClient({
 
   function chooseCustomer(c: Customer) {
     customerTouchedRef.current = true;
-    setCustomer({ id: c.id, name: c.name });
+    const type = c.type ?? "umum";
+    setCustomer({ id: c.id, name: c.name, type });
+    if (
+      type !== "reseller" &&
+      (discountTotal > 0 || items.some((item) => item.discount > 0))
+    ) {
+      setItems(items.map((item) => ({ ...item, discount: 0 })));
+      setDiscountTotal(0);
+      setNotice({
+        kind: "error",
+        text: "Diskon dihapus: diskon hanya berlaku untuk pelanggan reseller.",
+      });
+    }
     closeModal();
   }
 
@@ -360,14 +383,14 @@ export default function KasirClient({
     const { data, error } = await supabase
       .from("transactions")
       .select(
-        "id, invoice_no, user_id, customer_id, status, subtotal, discount_total, total, paid, change_amount, payment_method, created_at, completed_at, customers(name), profiles(name), transaction_items(*)",
+        "id, invoice_no, user_id, customer_id, status, subtotal, discount_total, total, paid, change_amount, payment_method, created_at, completed_at, customers(name, type), profiles:profiles!transactions_user_id_fkey(name), transaction_items(*)",
       )
       .eq("status", "pending")
       .order("created_at", { ascending: false })
       .limit(100);
     if (error) {
       setPendingList([]);
-      setPendingError(`Memuat daftar pending gagal: ${error.message}`);
+      setPendingError(`Memuat daftar pending gagal: ${pesanError(error)}`);
       return;
     }
     setPendingList((data ?? []) as unknown as Transaction[]);
@@ -455,19 +478,35 @@ export default function KasirClient({
         stockGood: product?.stock_good ?? 0,
       };
     });
-    setItems(loaded);
+    const custType = tx.customers?.type ?? "umum";
+    const adaDiskon =
+      tx.discount_total > 0 || loaded.some((item) => item.discount > 0);
+    const hapusDiskon = adaDiskon && custType !== "reseller";
+    setItems(
+      hapusDiskon
+        ? loaded.map((item) => ({ ...item, discount: 0 }))
+        : loaded,
+    );
     setSelected(0);
-    setDiscountTotal(tx.discount_total);
+    setDiscountTotal(hapusDiskon ? 0 : tx.discount_total);
     setPendingId(tx.id);
     customerTouchedRef.current = true;
     setCustomer({
       id: tx.customer_id,
       name: tx.customers?.name ?? "UMUM",
+      type: custType,
     });
-    setNotice({
-      kind: "ok",
-      text: `Transaksi pending ${tx.customers?.name ?? "UMUM"} dilanjutkan.`,
-    });
+    setNotice(
+      hapusDiskon
+        ? {
+            kind: "error",
+            text: "Transaksi pending dilanjutkan, tetapi diskonnya dihapus: diskon hanya berlaku untuk pelanggan reseller.",
+          }
+        : {
+            kind: "ok",
+            text: `Transaksi pending ${tx.customers?.name ?? "UMUM"} dilanjutkan.`,
+          },
+    );
     closeModal();
   }
 
@@ -677,6 +716,8 @@ export default function KasirClient({
           <button
             type="button"
             className="btn"
+            disabled={!isReseller}
+            title={isReseller ? undefined : "Diskon khusus reseller"}
             onClick={() => focusRowInput(discountRefs.current)}
           >
             Diskon
@@ -687,7 +728,13 @@ export default function KasirClient({
             disabled={savingPending}
             onClick={() => void openPending()}
           >
-            {savingPending ? "Menyimpan..." : "Pending"}{" "}
+            {savingPending ? (
+              <>
+                <Spinner /> Menyimpan…
+              </>
+            ) : (
+              "Pending"
+            )}
           </button>
           <button type="button" className="btn" onClick={openCustomer}>
             Pelanggan
@@ -769,9 +816,15 @@ export default function KasirClient({
             />
             {dropdownOpen && (
               <div className="absolute inset-x-0 top-full z-30 mt-1 max-h-80 overflow-y-auto rounded-md border border-line bg-panel shadow-lg">
-                {searching && results.length === 0 ? (
-                  <p className="px-3 py-2 text-sm text-ink-soft">Mencari...</p>
-                ) : results.length === 0 ? (
+                {searching && (
+                  <p
+                    className="flex items-center gap-2 px-3 py-2 text-sm text-ink-soft"
+                    role="status"
+                  >
+                    <Spinner /> Mencari…
+                  </p>
+                )}
+                {!searching && results.length === 0 ? (
                   <p className="px-3 py-2 text-sm text-ink-soft">
                     Produk tidak ditemukan.
                   </p>
@@ -830,6 +883,11 @@ export default function KasirClient({
                   </th>
                   <th className="num" style={{ width: 120 }}>
                     Diskon
+                    {!isReseller && (
+                      <span className="block text-xs font-semibold text-ink-soft">
+                        khusus reseller
+                      </span>
+                    )}
                   </th>
                   <th className="num" style={{ width: 120 }}>
                     Subtotal
@@ -993,6 +1051,12 @@ export default function KasirClient({
                             style={{ ...rowInputStyle, width: 108 }}
                             inputMode="numeric"
                             placeholder="0"
+                            disabled={!isReseller}
+                            title={
+                              isReseller
+                                ? undefined
+                                : "Diskon khusus reseller"
+                            }
                             value={moneyValue(item.discount)}
                             onFocus={(e) => {
                               setSelected(i);
@@ -1044,7 +1108,10 @@ export default function KasirClient({
                 <p className="text-xs font-bold tracking-wide text-ink-soft uppercase">
                   Pelanggan
                 </p>
-                <p className="text-base font-extrabold">{customer.name}</p>
+                <p className="flex flex-wrap items-center gap-2 text-base font-extrabold">
+                  {customer.name}
+                  <CustomerBadge type={customer.type} />
+                </p>
               </div>
               <button type="button" className="btn" onClick={openCustomer}>
                 Ganti
@@ -1059,6 +1126,11 @@ export default function KasirClient({
               <div className="flex items-center justify-between gap-3">
                 <label htmlFor="diskon-total" className="text-ink-soft">
                   Diskon total
+                  {!isReseller && (
+                    <span className="block text-xs">
+                      Diskon khusus reseller
+                    </span>
+                  )}
                 </label>
                 <input
                   id="diskon-total"
@@ -1066,6 +1138,8 @@ export default function KasirClient({
                   style={{ width: 130, textAlign: "right" }}
                   inputMode="numeric"
                   placeholder="0"
+                  disabled={!isReseller}
+                  title={isReseller ? undefined : "Diskon khusus reseller"}
                   value={moneyValue(discountTotal)}
                   onFocus={(e) => e.target.select()}
                   onChange={(e) =>
@@ -1129,8 +1203,11 @@ export default function KasirClient({
             <div className="flex items-start justify-between">
               <div>
                 <h2 className="text-lg font-extrabold">Pembayaran</h2>
-                <p className="text-sm text-ink-soft">
-                  {customer.name} · {formatAngka(totQty)} item
+                <p className="flex flex-wrap items-center gap-2 text-sm text-ink-soft">
+                  <span>
+                    {customer.name} · {formatAngka(totQty)} item
+                  </span>
+                  <CustomerBadge type={customer.type} />
                 </p>
               </div>
               <p className="text-2xl font-extrabold text-pine">
@@ -1244,7 +1321,13 @@ export default function KasirClient({
                 disabled={paying || !isPaidEnough(paid, total)}
                 onClick={() => void doCheckout()}
               >
-                {paying ? "Memproses..." : "Bayar"}
+                {paying ? (
+                  <>
+                    <Spinner /> Memproses…
+                  </>
+                ) : (
+                  "Bayar"
+                )}
               </button>
             </div>
           </div>
@@ -1276,9 +1359,15 @@ export default function KasirClient({
               autoComplete="off"
             />
             <div className="max-h-80 overflow-y-auto rounded-md border border-line">
-              {custLoading && custResults.length === 0 ? (
-                <p className="px-3 py-2 text-sm text-ink-soft">Memuat...</p>
-              ) : custResults.length === 0 ? (
+              {custLoading && (
+                <p
+                  className="flex items-center gap-2 px-3 py-2 text-sm text-ink-soft"
+                  role="status"
+                >
+                  <Spinner /> Memuat pelanggan…
+                </p>
+              )}
+              {!custLoading && custResults.length === 0 ? (
                 <p className="px-3 py-2 text-sm text-ink-soft">
                   Pelanggan tidak ditemukan.
                 </p>
@@ -1293,7 +1382,10 @@ export default function KasirClient({
                     onMouseEnter={() => setCustHighlight(i)}
                     onClick={() => chooseCustomer(c)}
                   >
-                    <span className="block font-semibold">{c.name}</span>
+                    <span className="flex flex-wrap items-center gap-2 font-semibold">
+                      {c.name}
+                      <CustomerBadge type={c.type} />
+                    </span>
                     {(c.phone || c.address) && (
                       <span className="block text-xs text-ink-soft">
                         {[c.phone, c.address].filter(Boolean).join(" · ")}
@@ -1371,7 +1463,10 @@ export default function KasirClient({
                             {formatTanggalJam(tx.created_at)}
                           </td>
                           <td className="font-semibold">
-                            {tx.customers?.name ?? "UMUM"}
+                            <span className="flex flex-wrap items-center gap-2">
+                              {tx.customers?.name ?? "UMUM"}
+                              <CustomerBadge type={tx.customers?.type} />
+                            </span>
                           </td>
                           <td>{tx.profiles?.name ?? "-"}</td>
                           <td className="num">{formatAngka(qty)}</td>
@@ -1409,7 +1504,13 @@ export default function KasirClient({
                                   disabled={busy}
                                   onClick={() => void resumePending(tx)}
                                 >
-                                  {busy ? "Memuat..." : "Lanjutkan"}
+                                  {busy ? (
+                                    <>
+                                      <Spinner /> Memuat…
+                                    </>
+                                  ) : (
+                                    "Lanjutkan"
+                                  )}
                                 </button>
                                 <button
                                   type="button"

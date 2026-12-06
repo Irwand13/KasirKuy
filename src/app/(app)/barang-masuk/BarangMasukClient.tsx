@@ -7,6 +7,7 @@ import {
   PageHeader,
   SuccessBanner,
 } from "@/components/AdminUi";
+import Spinner from "@/components/Spinner";
 import { formatAngka, formatTanggalJam, hariIniWib } from "@/lib/format";
 import { pesanError } from "@/lib/errors";
 import { createClient } from "@/lib/supabase/client";
@@ -54,7 +55,7 @@ export default function BarangMasukClient({
     const supabase = createClient();
     let request = supabase
       .from("stock_movements")
-      .select("*, products(name), profiles(name)")
+      .select("*, products(name), profiles:profiles!stock_movements_user_id_fkey(name)")
       .eq("type", "in")
       .order("created_at", { ascending: false })
       .limit(100);
@@ -290,7 +291,7 @@ export default function BarangMasukClient({
         </div>
         <div className="mt-4">
           <button type="submit" className="btn btn-primary" disabled={busy}>
-            {busy ? "Menyimpan..." : "Simpan Barang Masuk"}
+            {busy ? <><Spinner /> Menyimpan…</> : "Simpan Barang Masuk"}
           </button>
         </div>
       </form>
@@ -319,7 +320,7 @@ export default function BarangMasukClient({
           disabled={filterBusy}
           onClick={() => void terapkanFilter()}
         >
-          {filterBusy ? "Memuat..." : "Terapkan Filter"}
+          {filterBusy ? <><Spinner /> Memuat…</> : "Terapkan Filter"}
         </button>
         {(dari || sampai) && (
           <button

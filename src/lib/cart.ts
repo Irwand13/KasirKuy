@@ -47,15 +47,22 @@ export function quickCashAmounts(total: number): number[] {
 
 // Validasi keranjang sebelum simpan pending / checkout. Mengembalikan
 // pesan kesalahan pertama, atau null bila keranjang layak diproses.
+// Diskon (item + total) hanya untuk pelanggan reseller; harga nego
+// boleh untuk semua. Default tipe "umum" adalah pilihan aman.
 export function validateCart(
   items: CartItem[],
   discountTotal: number,
+  customerType: "umum" | "reseller" = "umum",
 ): string | null {
+  const adaDiskon =
+    discountTotal > 0 || items.some((item) => item.discount > 0);
+  if (adaDiskon && customerType !== "reseller")
+    return "Diskon hanya berlaku untuk pelanggan reseller.";
   for (const item of items) {
     if (!Number.isInteger(item.qty) || item.qty < 1)
       return `Qty ${item.name} harus bilangan bulat minimal 1.`;
     if (item.priceSold < 1)
-      return `Harga jual ${item.name} tidak boleh 0. Isi harga nego, atau beri diskon penuh bila memang gratis.`;
+      return `Harga jual ${item.name} tidak boleh 0. Isi harga nego, atau beri diskon penuh (khusus reseller) bila memang gratis.`;
     if (item.discount < 0 || item.discount > item.priceSold * item.qty)
       return `Diskon ${item.name} melebihi nilai item.`;
   }
