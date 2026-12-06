@@ -18,9 +18,18 @@ export async function getProfile(): Promise<Profile | null> {
 }
 
 export async function requireProfile(): Promise<Profile> {
-  const profile = await getProfile();
-  if (!profile) redirect("/login");
-  return profile;
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) redirect("/login");
+  const { data } = await supabase
+    .from("profiles")
+    .select("id, name, role")
+    .eq("id", user.id)
+    .single();
+  if (!data) redirect("/tanpa-profil");
+  return data as Profile;
 }
 
 export async function requireOwner(): Promise<Profile> {
