@@ -722,3 +722,112 @@ a:focus-visible {
     right: auto;
   }
 }
+
+/* Login: lembar nota diletakkan di meja — masuk halus sekali jalan,
+   kop menggambar, lalu field menyusul berurutan. Seluruh rangkaian
+   selesai di bawah 700ms; fill backwards saja (bukan forwards) supaya
+   sesudah animasi elemen kembali ke gaya alaminya, mis. .btn:active
+   tetap bisa menekan tombol Masuk. */
+.login-sheet {
+  animation: login-lembar-masuk 440ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+@keyframes login-lembar-masuk {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Tas logo muncul lembut, sedikit membesar ke ukuran penuh. */
+.login-logo {
+  animation: login-logo-masuk 420ms cubic-bezier(0.22, 1, 0.36, 1) 70ms
+    backwards;
+}
+@keyframes login-logo-masuk {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.94);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+/* Judul + keterangan kop naik tipis bersama sesudah logo. */
+.login-kop-teks {
+  animation: login-naik-masuk 380ms cubic-bezier(0.22, 1, 0.36, 1) 130ms
+    backwards;
+}
+@keyframes login-naik-masuk {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Garis kop pine 2px (setebal garis kepala tabel) digambar dari kiri,
+   memisahkan kop dari isi lembar. */
+.login-kop-garis {
+  height: 2px;
+  background: var(--color-pine);
+  transform-origin: left center;
+  animation: login-kop-gambar 480ms cubic-bezier(0.22, 1, 0.36, 1) 180ms
+    backwards;
+}
+@keyframes login-kop-gambar {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+/* Field dan tombol masuk berurutan tipis sesudah kop. */
+.login-masuk {
+  animation: login-naik-masuk 340ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+.login-urutan-1 {
+  animation-delay: 230ms;
+}
+.login-urutan-2 {
+  animation-delay: 290ms;
+}
+.login-urutan-3 {
+  animation-delay: 350ms;
+}
+
+/* Pesan error turun tipis saat muncul sesudah submit gagal. */
+.login-error {
+  animation: login-error-masuk 240ms ease-out backwards;
+}
+@keyframes login-error-masuk {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .login-sheet,
+  .login-logo,
+  .login-kop-teks,
+  .login-kop-garis,
+  .login-masuk,
+  .login-error {
+    animation: none;
+  }
+}

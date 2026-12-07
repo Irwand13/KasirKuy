@@ -49,28 +49,33 @@ export default function LoginPage() {
 
   return (
     <main className="flex min-h-dvh items-center justify-center px-4 py-6">
-      <div className="sheet w-full max-w-sm p-6">
+      <div className="sheet login-sheet w-full max-w-sm p-6">
+        {/* Kop nota: logo + nama toko di tengah, lalu garis pine tebal
+            memisahkan kop dari isi, seperti kepala nota cetak. */}
         <div className="text-center">
-          <LogoKasirKuy ukuran={56} className="mx-auto text-pine" />
-          <h1 className="font-display mt-2 text-2xl font-extrabold tracking-tight">
+          <LogoKasirKuy ukuran={56} className="login-logo mx-auto text-pine" />
+          <h1 className="login-kop-teks font-display mt-2 text-2xl font-extrabold tracking-tight">
             KasirKuy
           </h1>
+          <p className="login-kop-teks mt-1 text-sm text-ink-soft">
+            Kasir online ELSEA GROSIR. Masuk untuk mulai.
+          </p>
         </div>
-        <p className="mt-1 text-center text-sm text-ink-soft">
-          Kasir online ELSEA GROSIR. Masuk untuk mulai.
-        </p>
+        <div aria-hidden="true" className="login-kop-garis mt-4" />
 
         {!configured && (
-          <p className="mt-4 rounded-md border border-amber-warn/40 bg-amber-50 p-3 text-sm text-amber-warn">
+          <p className="login-masuk login-urutan-1 mt-4 rounded-md border border-amber-warn/40 bg-amber-50 p-3 text-sm text-amber-warn">
             Supabase belum terhubung. Isi NEXT_PUBLIC_SUPABASE_URL dan
             NEXT_PUBLIC_SUPABASE_ANON_KEY (lihat README), lalu muat ulang
             halaman ini.
           </p>
         )}
 
-        <form onSubmit={onSubmit} className="mt-5 space-y-3">
-          <label className="block">
-            <span className="mb-1 block text-sm font-semibold">Email</span>
+        <form onSubmit={onSubmit} className="mt-4 space-y-3">
+          <label className="login-masuk login-urutan-1 block">
+            <span className="mb-1 block text-xs font-bold tracking-wide text-ink-soft uppercase">
+              Email
+            </span>
             <input
               className="input"
               type="email"
@@ -83,8 +88,8 @@ export default function LoginPage() {
               onChange={(e) => setEmail(e.target.value)}
             />
           </label>
-          <label className="block">
-            <span className="mb-1 block text-sm font-semibold">
+          <label className="login-masuk login-urutan-2 block">
+            <span className="mb-1 block text-xs font-bold tracking-wide text-ink-soft uppercase">
               Kata sandi
             </span>
             <input
@@ -99,7 +104,7 @@ export default function LoginPage() {
           {error && (
             <p
               role="alert"
-              className="rounded border border-danger/50 bg-danger/5 px-3 py-2 text-sm font-medium text-danger"
+              className="login-error rounded border border-danger/50 bg-danger/5 px-3 py-2 text-sm font-medium text-danger"
             >
               {error}
             </p>
@@ -108,7 +113,7 @@ export default function LoginPage() {
             type="submit"
             disabled={loading || !configured}
             aria-busy={loading}
-            className="btn btn-primary w-full"
+            className="btn btn-primary login-masuk login-urutan-3 w-full"
           >
             {loading ? (
               <>

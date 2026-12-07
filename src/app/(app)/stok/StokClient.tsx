@@ -18,6 +18,11 @@ import {
   selisihOpname,
   stokMenipis,
 } from "@/lib/gudang";
+import {
+  HORIZON_ORDER_HARI,
+  JENDELA_PENJUALAN_HARI,
+  hitungSaranOrder,
+} from "@/lib/saran-order";
 import { pesanError } from "@/lib/errors";
 import { createClient } from "@/lib/supabase/client";
 import type { Product, StockMovement } from "@/lib/types";
@@ -54,6 +59,12 @@ const LABEL_MUTASI: Record<StockMovement["type"], string> = {
   buka_eceran_masuk: "Buka eceran (masuk)",
 };
 
+// Angka desimal gaya Indonesia tanpa nol ekor: 2.5 -> "2,5", 10 -> "10",
+// 0.033 -> "0,03".
+function formatDesimal(nilai: number): string {
+  return nilai.toLocaleString("id-ID", { maximumFractionDigits: 2 });
+}
+
 // Qty bertanda: "-5" -> -5, "12" -> 12, "" -> 0.
 function parseQtyBertanda(teks: string): number {
   const t = teks.trim();
@@ -66,10 +77,16 @@ function parseQtyBertanda(teks: string): number {
 export default function StokClient({
   initialProducts,
   initialMovements,
+  initialTerjual,
+  initialSupplierTerakhir,
   initialError,
 }: {
   initialProducts: Product[];
   initialMovements: StockMovement[];
+  // Total qty terjual (completed) 30 hari terakhir per product_id.
+  initialTerjual: Record<string, number>;
+  // Nama supplier penerimaan terakhir per product_id.
+  initialSupplierTerakhir: Record<string, string>;
   initialError: string | null;
 }) {
   const [products, setProducts] = useState(initialProducts);
@@ -153,6 +170,23 @@ export default function StokClient({
 
   const ringkasan = useMemo(() => ringkasanStok(products), [products]);
   const menipis = useMemo(() => stokMenipis(products), [products]);
+  // Saran order dihitung dari stok produk terkini, jadi ikut segar
+  // sesudah stok masuk/opname/buka eceran tanpa muat ulang halaman.
+  const saranOrder = useMemo(
+    () =>
+      hitungSaranOrder(
+        products.map((p) => ({
+          productId: p.id,
+          nama: p.name,
+          merk: p.merk,
+          stokBaik: p.stock_good,
+          terjual: initialTerjual[p.id] ?? 0,
+          supplierTerakhir: initialSupplierTerakhir[p.id] ?? null,
+        })),
+      ),
+    [products, initialTerjual, initialSupplierTerakhir],
+  );
+  const saranSudahHabis = saranOrder.filter((s) => s.stokBaik <= 0).length;
   const opnameProduk = products.find((p) => p.id === opnameId) ?? null;
   const opnameFisikAngka =
     opnameFisik === "" ? null : Number(opnameFisik.replace(/[^\d]/g, ""));
@@ -592,6 +626,88 @@ export default function StokClient({
           </div>
         </form>
       </div>
+
+      <section className="sheet mb-4 px-4 py-4">
+        <div className="section-head">
+          <h2>Peringatan Stok &amp; Saran Order</h2>
+          <span className="text-xs text-ink-soft">
+            {saranOrder.length === 0
+              ? `Tidak ada produk perlu order`
+              : `${formatAngka(saranOrder.length)} produk perlu order${saranSudahHabis > 0 ? ` · ${formatAngka(saranSudahHabis)} sudah habis` : ""}`}
+          </span>
+        </div>
+        <p className="mb-3 text-sm text-ink-soft">
+          Dihitung dari penjualan selesai {JENDELA_PENJUALAN_HARI} hari
+          terakhir. Yang tampil hanya produk yang perkiraan stoknya habis
+          dalam {HORIZON_ORDER_HARI} hari ke depan, urut paling mendesak.
+          Saran order cukup untuk {HORIZON_ORDER_HARI} hari.
+        </p>
+        {saranOrder.length === 0 ? (
+          <p className="text-sm text-ink-soft">
+            {products.length === 0
+              ? "Belum ada produk aktif."
+              : `Stok semua produk yang laku masih cukup untuk lebih dari ${HORIZON_ORDER_HARI} hari ke depan.`}
+          </p>
+        ) : (
+          <div className="max-h-[28rem] overflow-auto">
+            <table className="tbl tbl-lebar">
+              <caption className="sr-only">
+                Produk yang perlu diorder berdasarkan laju penjualan{" "}
+                {JENDELA_PENJUALAN_HARI} hari terakhir, urut paling mendesak
+              </caption>
+              <thead>
+                <tr>
+                  <th style={{ minWidth: 200 }}>Produk</th>
+                  <th className="num">Stok Baik</th>
+                  <th className="num">
+                    Terjual {JENDELA_PENJUALAN_HARI} Hari
+                  </th>
+                  <th className="num">Laju per Hari</th>
+                  <th className="num">Perkiraan Habis</th>
+                  <th className="num">Saran Order</th>
+                  <th style={{ minWidth: 140 }}>Supplier Terakhir</th>
+                </tr>
+              </thead>
+              <tbody>
+                {saranOrder.map((s) => (
+                  <tr key={s.productId}>
+                    <td className="font-medium">
+                      {s.nama}
+                      {s.merk && (
+                        <span className="text-ink-soft"> · {s.merk}</span>
+                      )}
+                    </td>
+                    <td
+                      className={`num font-semibold ${s.stokBaik <= 0 ? "text-danger" : ""}`}
+                    >
+                      {formatAngka(s.stokBaik)}
+                    </td>
+                    <td className="num">{formatAngka(s.terjual)}</td>
+                    <td className="num">{formatDesimal(s.lajuPerHari)}</td>
+                    <td
+                      className={`num font-semibold whitespace-nowrap ${
+                        s.hariSampaiHabis <= 3
+                          ? "text-danger"
+                          : s.hariSampaiHabis <= 7
+                            ? "text-amber-warn"
+                            : ""
+                      }`}
+                    >
+                      {s.stokBaik <= 0
+                        ? "Sudah habis"
+                        : `± ${formatDesimal(s.hariSampaiHabis)} hari`}
+                    </td>
+                    <td className="num font-extrabold">
+                      {formatAngka(s.saranQty)}
+                    </td>
+                    <td>{s.supplierTerakhir ?? "—"}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
 
       <form onSubmit={mintaKonfirmasiEceran} className="sheet mb-4 px-4 py-4">
         <div className="section-head"><h2>Buka Eceran</h2></div>
