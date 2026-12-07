@@ -32,12 +32,10 @@ export default function Receipt({
           key={i}
           style={{
             whiteSpace: "pre",
-            textAlign: line.align === "center" ? "center" : undefined,
             fontWeight: line.bold ? 700 : 400,
-            fontSize: line.big ? "1.333em" : undefined,
           }}
         >
-          {line.text === "" ? " " : line.align === "center" ? line.text.trim() : line.text}
+          {line.text === "" ? " " : line.text}
         </div>
       ))}
     </div>

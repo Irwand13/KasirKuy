@@ -408,13 +408,11 @@ export default function KasirClient({
     opsi?: { dariPanel?: boolean },
   ) {
     const existingIndex = items.findIndex(
-      (item) =>
-        item.productId === product.id && item.priceSold === product.price,
+      (item) => item.productId === product.id,
     );
     setItems((sebelumnya) => {
       const idx = sebelumnya.findIndex(
-        (item) =>
-          item.productId === product.id && item.priceSold === product.price,
+        (item) => item.productId === product.id,
       );
       if (idx >= 0) {
         return sebelumnya.map((item, i) =>
@@ -423,6 +421,7 @@ export default function KasirClient({
                 ...item,
                 qty: item.qty + 1,
                 priceMaster: product.price,
+                priceSold: product.price,
                 stockGood: product.stock_good,
               }
             : item,
@@ -664,7 +663,7 @@ export default function KasirClient({
         productId: item.product_id,
         name: product?.name ?? item.product_name,
         priceMaster: product?.price ?? item.price_master,
-        priceSold: item.price_sold,
+        priceSold: product?.price ?? item.price_master,
         qty: item.qty,
         discount: item.discount,
         stockGood: product?.stock_good ?? 0,
@@ -799,7 +798,7 @@ export default function KasirClient({
       dateIso: new Date().toISOString(),
       items: cartSnapshot.map((item) => ({
         name: item.name,
-        priceSold: item.priceSold,
+        priceSold: item.priceMaster,
         qty: item.qty,
         discount: item.discount,
         subtotal: lineSubtotal(item),
@@ -1279,15 +1278,14 @@ export default function KasirClient({
           </div>
 
           {/* Keranjang HP/tablet (<1024px): satu baris nota per barang, semua fungsi
-              (harga nego, qty, diskon, hapus) tetap ada tanpa tabel
+              (harga, qty, diskon, hapus) tetap ada tanpa tabel
               yang harus digeser. */}
           <div className="mt-1 flex-1 lg:hidden">
             {items.length === 0 ? (
-              <KeranjangKosong petunjuk="Ketik nama produk di kotak pencarian di atas, lalu ketuk produknya untuk menambahkan. Harga jual bisa dinego per baris." />
+              <KeranjangKosong petunjuk="Ketik nama produk di kotak pencarian di atas, lalu ketuk produknya untuk menambahkan. Harga terkunci dari menu Produk; potongan lewat diskon." />
             ) : (
               <ul>
                 {items.map((item, i) => {
-                  const nego = item.priceSold !== item.priceMaster;
                   const overStock = item.qty > item.stockGood;
                   return (
                     <li
@@ -1317,7 +1315,6 @@ export default function KasirClient({
                             Stok {formatAngka(item.stockGood)}
                             {overStock ? " — qty melebihi stok" : ""} · Master{" "}
                             {formatAngka(item.priceMaster)}
-                            {nego ? " · nego" : ""}
                           </span>
                         </p>
                         <button
@@ -1332,37 +1329,14 @@ export default function KasirClient({
                         </button>
                       </div>
                       <div className="mt-1.5 grid grid-cols-2 gap-2">
-                        <label className="block">
+                        <div>
                           <span className="mb-0.5 block text-xs font-semibold text-ink-soft">
-                            Harga jual
+                            Harga
                           </span>
-                          <input
-                            className="input"
-                            style={{
-                              textAlign: "right",
-                              ...(nego
-                                ? {
-                                    borderColor: "var(--color-amber-warn)",
-                                    background: "#fffbeb",
-                                    fontWeight: 700,
-                                  }
-                                : {}),
-                            }}
-                            inputMode="numeric"
-                            placeholder="0"
-                            aria-label={`Harga jual ${item.name}`}
-                            value={moneyValue(item.priceSold)}
-                            onFocus={(e) => {
-                              setSelected(i);
-                              e.target.select();
-                            }}
-                            onChange={(e) =>
-                              updateItem(i, {
-                                priceSold: parseRupiahInput(e.target.value),
-                              })
-                            }
-                          />
-                        </label>
+                          <p className="flex min-h-11 items-center justify-end rounded border border-line bg-paper px-3 font-bold">
+                            {formatAngka(item.priceMaster)}
+                          </p>
+                        </div>
                         <label className="block">
                           <span className="mb-0.5 block text-xs font-semibold text-ink-soft">
                             Diskon{!isReseller ? " *" : ""}
@@ -1460,8 +1434,8 @@ export default function KasirClient({
             )}
             {!isReseller && items.length > 0 && (
               <p className="pt-2 text-xs text-ink-soft">
-                * Diskon hanya untuk pelanggan reseller. Harga jual tetap
-                bisa dinego untuk semua pelanggan.
+                * Diskon hanya untuk pelanggan reseller. Harga terkunci
+                dari menu Produk.
               </p>
             )}
           </div>
@@ -1475,11 +1449,8 @@ export default function KasirClient({
                 <tr>
                   <th style={{ width: 30 }}>No</th>
                   <th>Nama</th>
-                  <th className="num" style={{ width: 78 }}>
-                    Master
-                  </th>
-                  <th className="num" style={{ width: 102 }}>
-                    Harga jual
+                  <th className="num" style={{ width: 92 }}>
+                    Harga
                   </th>
                   <th className="num" style={{ width: 130 }}>
                     Qty
@@ -1499,16 +1470,15 @@ export default function KasirClient({
                 {items.length === 0 ? (
                   <tr>
                     <td
-                      colSpan={8}
+                      colSpan={7}
                       className="text-center text-ink-soft"
                       style={{ textAlign: "center", height: "52vh", borderBottom: "none" }}
                     >
-                      <KeranjangKosong petunjuk="Ketik nama produk di kotak pencarian di atas, lalu klik produknya untuk menambahkan. Harga jual bisa dinego per baris." />
+                      <KeranjangKosong petunjuk="Ketik nama produk di kotak pencarian di atas, lalu klik produknya untuk menambahkan. Harga terkunci dari menu Produk; potongan lewat diskon." />
                     </td>
                   </tr>
                 ) : (
                   items.map((item, i) => {
-                    const nego = item.priceSold !== item.priceMaster;
                     const overStock = item.qty > item.stockGood;
                     return (
                       <tr
@@ -1540,53 +1510,8 @@ export default function KasirClient({
                             {overStock ? " — qty melebihi stok" : ""}
                           </span>
                         </td>
-                        <td className="num text-ink-soft">
+                        <td className="num font-semibold">
                           {formatAngka(item.priceMaster)}
-                        </td>
-                        <td>
-                          <input
-                            className="input"
-                            style={{
-                              ...rowInputStyle,
-                              width: 88,
-                              ...(nego
-                                ? {
-                                    borderColor: "var(--color-amber-warn)",
-                                    background: "#fffbeb",
-                                    fontWeight: 700,
-                                  }
-                                : {}),
-                            }}
-                            inputMode="numeric"
-                            placeholder="0"
-                            aria-label={`Harga jual ${item.name}`}
-                            title={
-                              nego
-                                ? `Harga nego, master ${formatRupiah(item.priceMaster)}`
-                                : undefined
-                            }
-                            value={moneyValue(item.priceSold)}
-                            onFocus={(e) => {
-                              setSelected(i);
-                              e.target.select();
-                            }}
-                            onChange={(e) =>
-                              updateItem(i, {
-                                priceSold: parseRupiahInput(e.target.value),
-                              })
-                            }
-                            onKeyDown={(e) => {
-                              if (e.key === "Enter" || e.key === "Escape") {
-                                e.preventDefault();
-                                focusSearch();
-                              }
-                            }}
-                          />
-                          {nego && (
-                            <span className="block text-right text-xs font-bold text-amber-800">
-                              nego
-                            </span>
-                          )}
                         </td>
                         <td>
                           <div className="flex items-center justify-end gap-1">
@@ -1704,8 +1629,8 @@ export default function KasirClient({
             </table>
             {!isReseller && items.length > 0 && (
               <p className="pt-2 text-xs text-ink-soft">
-                * Diskon hanya untuk pelanggan reseller. Harga jual tetap
-                bisa dinego untuk semua pelanggan.
+                * Diskon hanya untuk pelanggan reseller. Harga terkunci
+                dari menu Produk.
               </p>
             )}
           </div>

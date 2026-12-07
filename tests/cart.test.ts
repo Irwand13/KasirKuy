@@ -24,10 +24,10 @@ const item = (patch: Partial<CartItem>): CartItem => ({
 });
 
 describe("keranjang", () => {
-  it("harga nego dipakai, bukan harga master", () => {
+  it("harga terkunci ke master, priceSold menyimpang diabaikan", () => {
     const items = [item({ priceSold: 78000, qty: 400 })];
-    expect(lineSubtotal(items[0])).toBe(31_200_000);
-    expect(cartSubtotal(items)).toBe(31_200_000);
+    expect(lineSubtotal(items[0])).toBe(31_600_000);
+    expect(cartSubtotal(items)).toBe(31_600_000);
   });
 
   it("diskon item mengurangi subtotal baris", () => {
@@ -38,7 +38,7 @@ describe("keranjang", () => {
   });
 
   it("total = subtotal - diskon total, tidak negatif", () => {
-    const items = [item({ qty: 2 }), item({ productId: "p2", priceSold: 1000 })];
+    const items = [item({ qty: 2 }), item({ productId: "p2", priceMaster: 1000, priceSold: 1000 })];
     expect(cartSubtotal(items)).toBe(159_000);
     expect(cartTotal(items, 9000)).toBe(150_000);
     expect(cartTotal(items, 999_999)).toBe(0);
@@ -65,7 +65,7 @@ describe("keranjang", () => {
 
   it("payload RPC hanya field yang dibutuhkan server", () => {
     expect(toRpcItems([item({ priceSold: 78000, qty: 3, discount: 1000 })])).toEqual([
-      { product_id: "p1", price_sold: 78000, qty: 3, discount: 1000 },
+      { product_id: "p1", price_sold: 79000, qty: 3, discount: 1000 },
     ]);
   });
 });

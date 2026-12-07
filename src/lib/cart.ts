@@ -9,7 +9,7 @@ export interface CartItem {
 }
 
 export function lineSubtotal(item: CartItem): number {
-  return item.priceSold * item.qty - item.discount;
+  return item.priceMaster * item.qty - item.discount;
 }
 
 export function cartSubtotal(items: CartItem[]): number {
@@ -47,8 +47,9 @@ export function quickCashAmounts(total: number): number[] {
 
 // Validasi keranjang sebelum simpan pending / checkout. Mengembalikan
 // pesan kesalahan pertama, atau null bila keranjang layak diproses.
-// Diskon (item + total) hanya untuk pelanggan reseller; harga nego
-// boleh untuk semua. Default tipe "umum" adalah pilihan aman.
+// Harga terkunci ke master Produk; potongan hanya lewat diskon.
+// Diskon (item + total) hanya untuk pelanggan reseller.
+// Default tipe "umum" adalah pilihan aman.
 export function validateCart(
   items: CartItem[],
   discountTotal: number,
@@ -61,9 +62,11 @@ export function validateCart(
   for (const item of items) {
     if (!Number.isInteger(item.qty) || item.qty < 1)
       return `Qty ${item.name} harus bilangan bulat minimal 1.`;
-    if (item.priceSold < 1)
-      return `Harga jual ${item.name} tidak boleh 0. Isi harga nego, atau beri diskon penuh (khusus reseller) bila memang gratis.`;
-    if (item.discount < 0 || item.discount > item.priceSold * item.qty)
+    if (item.priceMaster < 1)
+      return `Harga ${item.name} belum diisi di menu Produk.`;
+    if (item.priceSold !== item.priceMaster)
+      return `Harga ${item.name} terkunci ke harga master. Potongan hanya lewat diskon.`;
+    if (item.discount < 0 || item.discount > item.priceMaster * item.qty)
       return `Diskon ${item.name} melebihi nilai item.`;
   }
   if (discountTotal < 0) return "Diskon total tidak boleh negatif.";
@@ -75,7 +78,7 @@ export function validateCart(
 export function toRpcItems(items: CartItem[]) {
   return items.map((item) => ({
     product_id: item.productId,
-    price_sold: item.priceSold,
+    price_sold: item.priceMaster,
     qty: item.qty,
     discount: item.discount,
   }));

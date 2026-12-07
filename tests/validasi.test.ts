@@ -32,12 +32,16 @@ describe("validateCart", () => {
     // Reseller: keduanya lolos.
     expect(validateCart([item({ discount: 1000 })], 0, "reseller")).toBeNull();
     expect(validateCart([item({})], 1000, "reseller")).toBeNull();
-    // Umum tanpa diskon lolos; harga nego tetap boleh untuk umum.
-    expect(validateCart([item({ priceSold: 78000 })], 0, "umum")).toBeNull();
+    // Umum tanpa diskon lolos.
+    expect(validateCart([item({})], 0, "umum")).toBeNull();
   });
 
-  it("harga nego 0 ditolak", () => {
-    expect(validateCart([item({ priceSold: 0 })], 0)).toMatch(/tidak boleh 0/);
+  it("harga menyimpang dari master ditolak, potongan lewat diskon", () => {
+    expect(validateCart([item({ priceSold: 78000 })], 0)).toMatch(/terkunci/);
+    expect(validateCart([item({ priceSold: 0 })], 0)).toMatch(/terkunci/);
+    expect(
+      validateCart([item({ discount: 1000 })], 0, "reseller"),
+    ).toBeNull();
   });
 
   it("qty 0, negatif, dan desimal ditolak", () => {

@@ -1,8 +1,8 @@
 import type { Transaction, TransactionItem } from "@/lib/types";
 
 // Laba satu item transaksi selesai:
-// (harga jual nego - snapshot harga beli) x qty - diskon item.
-// Harga nego dan diskon item sama-sama mengurangi laba.
+// (harga jual tersimpan - snapshot harga beli) x qty - diskon item.
+// Transaksi lama bisa berisi harga nego; transaksi baru terkunci master.
 export function labaItem(
   item: Pick<TransactionItem, "price_sold" | "cost_price" | "qty" | "discount">,
 ): number {
