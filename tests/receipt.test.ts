@@ -56,6 +56,14 @@ describe("default printer TM-U220B", () => {
 describe("format struk 40 kolom", () => {
   const lines = buildReceiptLines(DEFAULT_SETTINGS, data);
 
+  it("kop nama toko huruf besar, footer tetap ada", () => {
+    expect(lines[0].text.trim()).toBe("ELSEA GROSIR");
+    expect(lines[0].big).toBe(true);
+    expect(lines[0].bold).toBe(true);
+    const gabungan = lines.map((l) => l.text).join(" ");
+    expect(gabungan).toContain("Terimakasih Atas Kunjungan Anda");
+  });
+
   it("semua baris muat dalam kolomnya", () => {
     for (const line of lines) {
       const limit = line.big ? bigColumns(40) : 40;

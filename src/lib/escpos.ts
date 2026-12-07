@@ -98,12 +98,13 @@ export function toAscii(text: string): string {
 }
 
 // Bangun byte ESC/POS dari format struk 40 kolom yang sama dengan
-// browser print. Huruf besar = double-height (GS ! 0x01), lebar tetap.
+// browser print. Huruf besar = dobel lebar+tinggi (GS ! 0x11),
+// kolom efektifnya separuh (20) agar tidak meluber.
 export function buildEscPosBytes(
   settings: StoreSettings,
   data: ReceiptData,
 ): Uint8Array {
-  const lines = buildReceiptLines(settings, data, { bigScale: 1 });
+  const lines = buildReceiptLines(settings, data, { bigScale: 2 });
   const bytes: number[] = [];
   const push = (...values: number[]) => bytes.push(...values);
   const pushText = (text: string) => {
@@ -121,7 +122,7 @@ export function buildEscPosBytes(
     }
     const wantBig = Boolean(line.big);
     if (wantBig !== big) {
-      push(0x1d, 0x21, wantBig ? 0x01 : 0x00); // GS ! double-height
+      push(0x1d, 0x21, wantBig ? 0x11 : 0x00); // GS ! dobel lebar+tinggi
       big = wantBig;
     }
     pushText(line.text.replace(/\s+$/, ""));
@@ -129,7 +130,10 @@ export function buildEscPosBytes(
   }
   if (bold) push(0x1b, 0x45, 0);
   if (big) push(0x1d, 0x21, 0x00);
-  push(0x1b, 0x64, 4); // ESC d 4: feed 4 baris sebelum potong
+  // Umpan 8 baris sebelum potong: jarak kepala cetak ke pisau
+  // TM-U220B lebih dari 4 baris, feed 4 memotong footer struk
+  // (terbukti di hasil cetak 2026-12-07).
+  push(0x1b, 0x64, 8); // ESC d 8: feed 8 baris sebelum potong
   push(0x1d, 0x56, 0x00); // GS V 0: potong kertas (autocutter)
   return new Uint8Array(bytes);
 }

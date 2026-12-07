@@ -51,7 +51,7 @@ describe("byte ESC/POS TM-U220B", () => {
 
   it("diawali inisialisasi ESC @ dan diakhiri feed + potong GS V", () => {
     expect([...bytes.slice(0, 2)]).toEqual([0x1b, 0x40]);
-    expect([...bytes.slice(-6)]).toEqual([0x1b, 0x64, 4, 0x1d, 0x56, 0x00]);
+    expect([...bytes.slice(-6)]).toEqual([0x1b, 0x64, 8, 0x1d, 0x56, 0x00]);
   });
 
   it("semua baris teks maks 40 kolom, pemisah tepat 40", () => {
@@ -62,22 +62,33 @@ describe("byte ESC/POS TM-U220B", () => {
     for (const sep of separators) expect(sep).toHaveLength(40);
   });
 
-  it("nama toko dan TOTAL bold, TOTAL double-height rata kanan", () => {
+  it("kop nama toko besar, TOTAL bold dobel lebar+tinggi", () => {
     const raw = Buffer.from(bytes).toString("latin1");
-    // ESC E 1 sebelum nama toko.
-    expect(raw).toContain("\x1bE\x01");
     expect(raw).toContain("ELSEA GROSIR");
-    // GS ! 0x01 (double-height) sebelum baris TOTAL.
+    expect(textLines(bytes)[0].trim()).toBe("ELSEA GROSIR");
+    expect(raw).toContain("\x1bE\x01");
+    expect(raw).toContain("\x1d!\x11");
+    // GS ! 0x11 (dobel lebar+tinggi) sebelum baris TOTAL.
     const totalAt = raw.indexOf("TOTAL :");
-    expect(raw.slice(0, totalAt)).toContain("\x1d!\x01");
+    expect(raw.slice(0, totalAt)).toContain("\x1d!\x11");
+    // Kolom efektif huruf dobel = 20, nilai tetap rata kanan.
     const totalLine = textLines(bytes).find((l) => l.startsWith("TOTAL"));
-    expect(totalLine).toHaveLength(40);
+    expect(totalLine).toHaveLength(20);
     expect(totalLine?.endsWith("15.198.000")).toBe(true);
+  });
+
+  it("footer tercetak sebelum feed dan potong", () => {
+    const lines = textLines(bytes);
+    const footerAt = lines.findIndex((l) =>
+      l.includes("Terimakasih Atas Kunjungan Anda"),
+    );
+    expect(footerAt).toBeGreaterThan(-1);
+    expect(lines[footerAt + 1]).toContain("Brg Yg Sdh Dibeli");
   });
 
   it("teks murni ASCII, karakter khusus ditransliterasi", () => {
     for (const b of bytes) {
-      expect(b === 0x0a || b === 0x1b || b === 0x1d || (b >= 0x20 && b <= 0x7e) || b <= 4).toBe(true);
+      expect(b === 0x0a || b === 0x1b || b === 0x1d || (b >= 0x20 && b <= 0x7e) || b === 0x00 || b === 0x01 || b === 0x08 || b === 0x11).toBe(true);
     }
     expect(toAscii("25KG — EDISI × PANEN é")).toBe("25KG - EDISI x PANEN e");
     const gabungan = textLines(bytes).join(" ");

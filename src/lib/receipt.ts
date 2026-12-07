@@ -105,8 +105,8 @@ export function rowLines(
 export function buildReceiptLines(
   settings: StoreSettings,
   data: ReceiptData,
-  // ESC/POS memakai huruf double-height: tinggi ganda, lebar tetap,
-  // jadi bigScale 1. Browser print memakai skala RECEIPT_BIG_SCALE.
+  // ESC/POS memakai huruf dobel lebar+tinggi (GS ! 0x11), jadi
+  // bigScale 2. Browser print memakai skala RECEIPT_BIG_SCALE.
   opts?: { bigScale?: number },
 ): ReceiptLine[] {
   const columns = settings.receipt_columns;
@@ -116,6 +116,7 @@ export function buildReceiptLines(
     lines.push({ text, ...opts });
   const separator = () => push("-".repeat(columns));
 
+  // Kop: nama toko huruf besar tebal, alamat/telepon normal.
   for (const line of wrapText(settings.store_name, bigCols)) {
     push(centerLine(line, bigCols), { bold: true, big: true });
   }

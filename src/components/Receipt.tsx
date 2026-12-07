@@ -5,8 +5,7 @@ export type { ReceiptData };
 
 // Struk teks monospace 40 kolom untuk Epson TM-U220B (kertas 76mm,
 // area cetak ±63mm). Baris-barisnya sudah diformat pas selebar kolom
-// di lib/receipt.ts; komponen ini hanya menampilkannya apa adanya,
-// jadi pratinjau di layar sama persis dengan hasil cetak.
+// di lib/receipt.ts; komponen ini hanya menampilkannya apa adanya.
 export default function Receipt({
   settings,
   data,
