@@ -44,6 +44,35 @@ const data: ReceiptData = {
   change: 2000,
 };
 
+describe("diskon per pcs di struk", () => {
+  it("48.000 diskon 1.000/pcs qty 50: label per pcs, total (50.000)", () => {
+    const contoh: ReceiptData = {
+      ...data,
+      items: [
+        {
+          name: "Air Mineral 600ML Dus Isi 24",
+          priceSold: 48000,
+          qty: 50,
+          discount: 50_000,
+          discountPerUnit: 1000,
+          subtotal: 2_350_000,
+        },
+      ],
+      subtotal: 2_350_000,
+      discountTotal: 0,
+      total: 2_350_000,
+      paid: 2_400_000,
+      change: 50_000,
+    };
+    const teks = buildReceiptLines(DEFAULT_SETTINGS, contoh).map((l) => l.text);
+    const barisDiskon = teks.find((t) => t.includes("Diskon"));
+    expect(barisDiskon).toContain("Diskon 1.000/pcs:");
+    expect(barisDiskon?.trimEnd().endsWith("(50.000)")).toBe(true);
+    expect(barisDiskon).toHaveLength(40);
+    expect(teks.some((t) => t.includes("2.350.000"))).toBe(true);
+  });
+});
+
 describe("default printer TM-U220B", () => {
   it("kertas 76mm dan 40 kolom", () => {
     expect(DEFAULT_SETTINGS.paper_width_mm).toBe(76);
@@ -63,6 +92,18 @@ describe("format struk 40 kolom", () => {
     expect(Math.abs(padKiri - padKanan)).toBeLessThanOrEqual(1);
     const gabungan = lines.map((l) => l.text).join(" ");
     expect(gabungan).toContain("Terimakasih Atas Kunjungan Anda");
+  });
+
+  it("dobel tinggi hanya kop nama toko dan INVOICE", () => {
+    const besar = lines.filter((l) => l.doubleHeight);
+    expect(besar.map((l) => l.text.trim())).toEqual([
+      "ELSEA GROSIR",
+      "INVOICE",
+    ]);
+    for (const line of besar) {
+      expect(line.bold).toBe(true);
+      expect(line.text).toHaveLength(40);
+    }
   });
 
   it("semua baris muat dalam kolomnya", () => {

@@ -202,7 +202,7 @@ a:focus-visible {
     top: 0;
     left: 0;
     width: var(--paper-width, 76mm);
-    /* Bawah lebih longgar supaya autocutter tidak memotong footer. */
+    /* Bawah lebih longgar: footer keluar penuh, ruang sobek manual. */
     padding: 2mm 0 8mm;
     font-family: "Courier New", ui-monospace, monospace;
     /* Courier New: lebar 1 karakter = 0,6em. Ukuran huruf dihitung

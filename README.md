@@ -121,7 +121,7 @@ tidak memakainya sama sekali.
 ## Printer struk (Epson TM-U220B)
 
 Printer asli toko: **Epson TM-U220B** dot matrix, kertas roll **76mm**,
-area cetak ±63mm, **40 kolom** karakter Font A, ESC/POS, ada autocutter.
+area cetak ±63mm, **40 kolom** karakter Font A, ESC/POS. Autocutter tidak dipakai: struk disobek manual.
 Format struk KasirKuy sudah dirancang untuk itu: teks monospace tepat
 40 kolom (nama produk panjang dibungkus, harga/qty/subtotal rata kanan,
 garis pemisah 40 karakter). Pengaturan di aplikasi (halaman Pengaturan):
@@ -138,8 +138,8 @@ Pasang di laptop kasir (Windows), sekali saja:
    TM-U220B sebagai **printer default** (matikan "Let Windows manage my
    default printer" bila perlu supaya tidak berpindah sendiri).
 3. Di **Printing preferences** printer itu, set ukuran kertas/paper size
-   ke **76mm** (roll paper / receipt) dan aktifkan autocutter
-   (paper cut) bila belum aktif.
+   ke **76mm** (roll paper / receipt) dan matikan paper cut /
+   autocutter (struk disobek manual).
 4. Tes cetak dari Windows (Print test page), lalu tes satu struk dari
    KasirKuy.
 
@@ -152,7 +152,7 @@ Ada **dua mode cetak**, dipilih di layar kasir / detail riwayat
    **dimatikan**.
 2. **USB langsung (cetak cepat)** — raw ESC/POS via WebUSB langsung ke
    printer, tanpa dialog print: font bawaan printer persis 40 kolom,
-   nama toko dan TOTAL bold double-height, autocutter memotong di akhir.
+   nama toko dan TOTAL bold, di akhir kertas diumpan untuk disobek manual.
    Sekali klik **Hubungkan Printer** dan pilih Epson TM-U220B; sesudah
    itu browser mengingatnya dan reconnect otomatis.
 

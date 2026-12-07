@@ -9,6 +9,7 @@ import PrintModeToggle, { usePrintMode } from "@/components/PrintModeToggle";
 import Spinner from "@/components/Spinner";
 import Receipt, { type ReceiptData } from "@/components/Receipt";
 import {
+  cekQtyStok,
   cartQty,
   cartSubtotal,
   cartTotal,
@@ -109,6 +110,9 @@ export default function KasirClient({
   const supabase = useMemo(() => createClient(), []);
 
   const [items, setItems] = useState<CartItem[]>([]);
+  // Pesan batas stok per produk, tampil di baris keranjang (dan panel
+  // Daftar) tepat saat qty ditolak karena melebihi stok.
+  const [pesanStok, setPesanStok] = useState<Record<string, string>>({});
   const [selected, setSelected] = useState(0);
   const [discountTotal, setDiscountTotal] = useState(0);
   const [customer, setCustomer] = useState<{
@@ -403,6 +407,22 @@ export default function KasirClient({
       katalogSearchRef.current?.focus();
   }, [panelKatalog]);
 
+  function catatPesanStok(productId: string, pesan: string | null) {
+    setPesanStok((sebelumnya) => {
+      if (!pesan) {
+        if (!(productId in sebelumnya)) return sebelumnya;
+        const berikut = { ...sebelumnya };
+        delete berikut[productId];
+        return berikut;
+      }
+      if (sebelumnya[productId] === pesan) return sebelumnya;
+      return { ...sebelumnya, [productId]: pesan };
+    });
+  }
+
+  // Tambah barang dijaga stok bagus katalog saat itu juga: qty yang
+  // melebihi stok langsung ditolak (qty tidak berubah), warning
+  // menyebut stok sisa berapa di baris keranjang/panel.
   function addProduct(
     product: KatalogProduk,
     opsi?: { dariPanel?: boolean },
@@ -410,6 +430,21 @@ export default function KasirClient({
     const existingIndex = items.findIndex(
       (item) => item.productId === product.id,
     );
+    const qtySekarang =
+      existingIndex >= 0 ? items[existingIndex].qty : 0;
+    const hasil = cekQtyStok(
+      product.name,
+      qtySekarang + 1,
+      product.stock_good,
+      qtySekarang,
+    );
+    if (hasil.qty === 0) {
+      // Belum ada baris keranjang untuk ditempeli pesan.
+      catatPesanStok(product.id, hasil.pesan);
+      setNotice({ kind: "error", text: hasil.pesan ?? "Stok habis." });
+      return;
+    }
+    catatPesanStok(product.id, hasil.pesan);
     setItems((sebelumnya) => {
       const idx = sebelumnya.findIndex(
         (item) => item.productId === product.id,
@@ -419,7 +454,7 @@ export default function KasirClient({
           i === idx
             ? {
                 ...item,
-                qty: item.qty + 1,
+                qty: hasil.qty,
                 priceMaster: product.price,
                 priceSold: product.price,
                 stockGood: product.stock_good,
@@ -434,8 +469,8 @@ export default function KasirClient({
           name: product.name,
           priceMaster: product.price,
           priceSold: product.price,
-          qty: 1,
-          discount: 0,
+          qty: hasil.qty,
+          discountPerUnit: 0,
           stockGood: product.stock_good,
         },
       ];
@@ -446,6 +481,21 @@ export default function KasirClient({
     setResults([]);
     setDropdownOpen(false);
     focusSearch();
+  }
+
+  // Ubah qty lewat tombol +/− atau input: qty melebihi stok bagus
+  // katalog terbaru langsung ditolak, qty lama dipertahankan dan
+  // warning sisa stok tampil di baris itu juga.
+  function ubahQty(index: number, qtyDiminta: number) {
+    const item = items[index];
+    if (!item) return;
+    const stokKatalog = katalog?.products.find(
+      (p) => p.id === item.productId,
+    )?.stock_good;
+    const stok = stokKatalog ?? item.stockGood;
+    const hasil = cekQtyStok(item.name, qtyDiminta, stok, item.qty);
+    catatPesanStok(item.productId, hasil.pesan);
+    updateItem(index, { qty: hasil.qty, stockGood: stok });
   }
 
   // Daftar panel: semua produk katalog dikelompokkan per kategori
@@ -494,6 +544,8 @@ export default function KasirClient({
   }
 
   function deleteItem(index: number) {
+    const terhapus = items[index];
+    if (terhapus) catatPesanStok(terhapus.productId, null);
     const next = items.filter((_, i) => i !== index);
     setItems(next);
     setSelected(Math.max(0, Math.min(index, next.length - 1)));
@@ -501,6 +553,7 @@ export default function KasirClient({
 
   function resetCart() {
     setItems([]);
+    setPesanStok({});
     setSelected(0);
     setDiscountTotal(0);
     setPendingId(null);
@@ -547,9 +600,9 @@ export default function KasirClient({
     setCustomer({ id: c.id, name: c.name, type });
     if (
       type !== "reseller" &&
-      (discountTotal > 0 || items.some((item) => item.discount > 0))
+      (discountTotal > 0 || items.some((item) => item.discountPerUnit > 0))
     ) {
-      setItems(items.map((item) => ({ ...item, discount: 0 })));
+      setItems(items.map((item) => ({ ...item, discountPerUnit: 0 })));
       setDiscountTotal(0);
       setNotice({
         kind: "error",
@@ -665,18 +718,35 @@ export default function KasirClient({
         priceMaster: product?.price ?? item.price_master,
         priceSold: product?.price ?? item.price_master,
         qty: item.qty,
-        discount: item.discount,
+        // Tersimpan sebagai total diskon baris; keranjang memakai
+        // diskon per pcs.
+        discountPerUnit:
+          item.qty > 0 ? Math.round(item.discount / item.qty) : 0,
         stockGood: product?.stock_good ?? 0,
       };
     });
     const custType = tx.customers?.type ?? "umum";
     const adaDiskon =
-      tx.discount_total > 0 || loaded.some((item) => item.discount > 0);
+      tx.discount_total > 0 || loaded.some((item) => item.discountPerUnit > 0);
     const hapusDiskon = adaDiskon && custType !== "reseller";
     setItems(
       hapusDiskon
-        ? loaded.map((item) => ({ ...item, discount: 0 }))
+        ? loaded.map((item) => ({ ...item, discountPerUnit: 0 }))
         : loaded,
+    );
+    // Pending tidak menahan stok: qty lama bisa melebihi stok kini.
+    // Tandai barisnya sejak awal, bukan menunggu pembayaran.
+    setPesanStok(
+      Object.fromEntries(
+        loaded
+          .filter((item) => item.qty > item.stockGood)
+          .map((item) => [
+            item.productId,
+            item.stockGood === 0
+              ? `Stok ${item.name} habis — hapus baris ini atau tunggu stok masuk.`
+              : `Stok ${item.name} hanya ${item.stockGood} — qty ${item.qty} melebihi stok, kurangi sampai ${item.stockGood}.`,
+          ]),
+      ),
     );
     setSelected(0);
     setDiscountTotal(hapusDiskon ? 0 : tx.discount_total);
@@ -800,7 +870,8 @@ export default function KasirClient({
         name: item.name,
         priceSold: item.priceMaster,
         qty: item.qty,
-        discount: item.discount,
+        discount: item.discountPerUnit * item.qty,
+        discountPerUnit: item.discountPerUnit,
         subtotal: lineSubtotal(item),
       })),
       subtotal: result.subtotal,
@@ -1264,6 +1335,11 @@ export default function KasirClient({
                           >
                             Stok {formatAngka(product.stock_good)}
                             {product.stock_good <= 0 ? " (habis)" : ""}
+                            {product.stock_good > 0 &&
+                            (qtyDiKeranjang.get(product.id) ?? 0) >=
+                              product.stock_good
+                              ? " (sudah maks di keranjang)"
+                              : ""}
                           </span>
                         </span>
                       </span>
@@ -1316,6 +1392,15 @@ export default function KasirClient({
                             {overStock ? " — qty melebihi stok" : ""} · Master{" "}
                             {formatAngka(item.priceMaster)}
                           </span>
+                          {pesanStok[item.productId] && (
+                            <span
+                              id={`pesan-stok-hp-${i}`}
+                              role="alert"
+                              className="mt-0.5 block text-xs font-bold text-danger"
+                            >
+                              {pesanStok[item.productId]}
+                            </span>
+                          )}
                         </p>
                         <button
                           type="button"
@@ -1341,7 +1426,7 @@ export default function KasirClient({
                         </div>
                         <label className="block">
                           <span className="mb-0.5 block text-xs font-semibold text-ink-soft">
-                            Diskon{!isReseller ? " *" : ""}
+                            Diskon/pcs{!isReseller ? " *" : ""}
                           </span>
                           <input
                             className="input"
@@ -1354,15 +1439,15 @@ export default function KasirClient({
                                 ? undefined
                                 : "Diskon khusus reseller"
                             }
-                            aria-label={`Diskon ${item.name}`}
-                            value={moneyValue(item.discount)}
+                            aria-label={`Diskon per pcs ${item.name}`}
+                            value={moneyValue(item.discountPerUnit)}
                             onFocus={(e) => {
                               setSelected(i);
                               e.target.select();
                             }}
                             onChange={(e) =>
                               updateItem(i, {
-                                discount: parseRupiahInput(e.target.value),
+                                discountPerUnit: parseRupiahInput(e.target.value),
                               })
                             }
                           />
@@ -1378,9 +1463,7 @@ export default function KasirClient({
                             onClick={(e) => {
                               e.stopPropagation();
                               setSelected(i);
-                              updateItem(i, {
-                                qty: Math.max(1, item.qty - 1),
-                              });
+                              ubahQty(i, Math.max(1, item.qty - 1));
                             }}
                           >
                             −
@@ -1395,15 +1478,19 @@ export default function KasirClient({
                             inputMode="numeric"
                             placeholder="0"
                             aria-label={`Qty ${item.name}`}
+                            aria-invalid={Boolean(pesanStok[item.productId])}
+                            aria-describedby={
+                              pesanStok[item.productId]
+                                ? `pesan-stok-hp-${i}`
+                                : undefined
+                            }
                             value={moneyValue(item.qty)}
                             onFocus={(e) => {
                               setSelected(i);
                               e.target.select();
                             }}
                             onChange={(e) =>
-                              updateItem(i, {
-                                qty: parseRupiahInput(e.target.value),
-                              })
+                              ubahQty(i, parseRupiahInput(e.target.value))
                             }
                           />
                           <button
@@ -1414,7 +1501,7 @@ export default function KasirClient({
                             onClick={(e) => {
                               e.stopPropagation();
                               setSelected(i);
-                              updateItem(i, { qty: item.qty + 1 });
+                              ubahQty(i, item.qty + 1);
                             }}
                           >
                             +
@@ -1427,6 +1514,12 @@ export default function KasirClient({
                           <span className="text-[0.95rem] font-extrabold">
                             {formatRupiah(lineSubtotal(item))}
                           </span>
+                          {item.discountPerUnit > 0 && item.qty > 1 && (
+                            <span className="block text-xs text-ink-soft">
+                              diskon total{" "}
+                              {formatRupiah(item.discountPerUnit * item.qty)}
+                            </span>
+                          )}
                         </p>
                       </div>
                     </li>
@@ -1458,7 +1551,7 @@ export default function KasirClient({
                     Qty
                   </th>
                   <th className="num" style={{ width: 88 }}>
-                    Diskon{!isReseller ? " *" : ""}
+                    Diskon/pcs{!isReseller ? " *" : ""}
                   </th>
                   <th className="num" style={{ width: 92 }}>
                     Subtotal
@@ -1511,6 +1604,15 @@ export default function KasirClient({
                             Stok {formatAngka(item.stockGood)}
                             {overStock ? " — qty melebihi stok" : ""}
                           </span>
+                          {pesanStok[item.productId] && (
+                            <span
+                              id={`pesan-stok-desktop-${i}`}
+                              role="alert"
+                              className="mt-0.5 block text-xs font-bold text-danger"
+                            >
+                              {pesanStok[item.productId]}
+                            </span>
+                          )}
                         </td>
                         <td className="num font-semibold">
                           {formatAngka(item.priceMaster)}
@@ -1525,9 +1627,7 @@ export default function KasirClient({
                               onClick={(e) => {
                                 e.stopPropagation();
                                 setSelected(i);
-                                updateItem(i, {
-                                  qty: Math.max(1, item.qty - 1),
-                                });
+                                ubahQty(i, Math.max(1, item.qty - 1));
                               }}
                             >
                               −
@@ -1541,15 +1641,19 @@ export default function KasirClient({
                             inputMode="numeric"
                             placeholder="0"
                             aria-label={`Qty ${item.name}`}
+                            aria-invalid={Boolean(pesanStok[item.productId])}
+                            aria-describedby={
+                              pesanStok[item.productId]
+                                ? `pesan-stok-desktop-${i}`
+                                : undefined
+                            }
                             value={moneyValue(item.qty)}
                             onFocus={(e) => {
                               setSelected(i);
                               e.target.select();
                             }}
                               onChange={(e) =>
-                                updateItem(i, {
-                                  qty: parseRupiahInput(e.target.value),
-                                })
+                                ubahQty(i, parseRupiahInput(e.target.value))
                               }
                               onKeyDown={(e) => {
                                 if (e.key === "Enter" || e.key === "Escape") {
@@ -1566,7 +1670,7 @@ export default function KasirClient({
                               onClick={(e) => {
                                 e.stopPropagation();
                                 setSelected(i);
-                                updateItem(i, { qty: item.qty + 1 });
+                                ubahQty(i, item.qty + 1);
                               }}
                             >
                               +
@@ -1582,21 +1686,21 @@ export default function KasirClient({
                             style={{ ...rowInputStyle, width: 72 }}
                             inputMode="numeric"
                             placeholder="0"
-                            aria-label={`Diskon ${item.name}`}
+                            aria-label={`Diskon per pcs ${item.name}`}
                             disabled={!isReseller}
                             title={
                               isReseller
                                 ? undefined
                                 : "Diskon khusus reseller"
                             }
-                            value={moneyValue(item.discount)}
+                            value={moneyValue(item.discountPerUnit)}
                             onFocus={(e) => {
                               setSelected(i);
                               e.target.select();
                             }}
                             onChange={(e) =>
                               updateItem(i, {
-                                discount: parseRupiahInput(e.target.value),
+                                discountPerUnit: parseRupiahInput(e.target.value),
                               })
                             }
                             onKeyDown={(e) => {
@@ -1609,6 +1713,12 @@ export default function KasirClient({
                         </td>
                         <td className="num font-bold">
                           {formatAngka(lineSubtotal(item))}
+                          {item.discountPerUnit > 0 && item.qty > 1 && (
+                            <span className="block text-xs font-normal text-ink-soft">
+                              diskon total{" "}
+                              {formatAngka(item.discountPerUnit * item.qty)}
+                            </span>
+                          )}
                         </td>
                         <td>
                           <button
@@ -2364,6 +2474,8 @@ export default function KasirClient({
                         const diKeranjang =
                           qtyDiKeranjang.get(product.id) ?? 0;
                         const habis = product.stock_good <= 0;
+                        const penuh =
+                          !habis && diKeranjang >= product.stock_good;
                         return (
                           <li key={product.id}>
                             <button
@@ -2397,8 +2509,17 @@ export default function KasirClient({
                                   >
                                     Stok {formatAngka(product.stock_good)}
                                     {habis ? " (habis)" : ""}
+                                    {penuh ? " (sudah maks di keranjang)" : ""}
                                   </span>
                                 </span>
+                                {pesanStok[product.id] && (
+                                  <span
+                                    role="alert"
+                                    className="block text-xs font-bold text-danger"
+                                  >
+                                    {pesanStok[product.id]}
+                                  </span>
+                                )}
                               </span>
                               <span className="flex-none font-bold">
                                 {formatRupiah(product.price)}

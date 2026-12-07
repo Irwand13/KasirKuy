@@ -514,7 +514,18 @@ export default function RiwayatClient({
                     <td className="num mobile-hidden">{formatRupiah(item.price_sold)}</td>
                     <td className="num">{formatAngka(item.qty)}</td>
                     <td className="num mobile-hidden">
-                      {item.discount > 0 ? formatRupiah(item.discount) : "—"}
+                      {item.discount > 0 ? (
+                        <>
+                          {formatRupiah(item.discount)}
+                          {item.qty > 1 && item.discount % item.qty === 0 && (
+                            <span className="block text-xs text-ink-soft">
+                              {formatRupiah(item.discount / item.qty)}/pcs
+                            </span>
+                          )}
+                        </>
+                      ) : (
+                        "—"
+                      )}
                     </td>
                     <td className="num">{formatRupiah(item.subtotal)}</td>
                   </tr>

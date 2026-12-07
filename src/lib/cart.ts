@@ -4,12 +4,14 @@ export interface CartItem {
   priceMaster: number;
   priceSold: number;
   qty: number;
-  discount: number;
+  // Diskon PER SATUAN produk (per pcs), bukan total baris: harga
+  // 48.000 diskon 1.000 qty 50 -> (48.000-1.000) x 50 = 2.350.000.
+  discountPerUnit: number;
   stockGood: number;
 }
 
 export function lineSubtotal(item: CartItem): number {
-  return item.priceMaster * item.qty - item.discount;
+  return (item.priceMaster - item.discountPerUnit) * item.qty;
 }
 
 export function cartSubtotal(items: CartItem[]): number {
@@ -30,6 +32,43 @@ export function changeAmount(paid: number, total: number): number {
 
 export function isPaidEnough(paid: number, total: number): boolean {
   return paid >= total;
+}
+
+// Penjaga qty terhadap stok bagus katalog, dipakai saat menambah
+// barang (pencarian/Daftar) dan saat mengubah qty (+/input), supaya
+// kasir tahu saat itu juga — bukan menunggu card pembayaran.
+// Qty yang diminta melebihi stok LANGSUNG DITOLAK: qty tidak berubah
+// dari nilai sah sebelumnya (bukan dibatasi/diclamp ke stok maksimum)
+// dan warning menyebut stok sisa berapa. Satu-satunya pengecualian:
+// mengurangi qty yang masih di atas stok (mis. pending lama sesudah
+// stok berubah) tetap diterima supaya kasir bisa turun ke qty sah,
+// dengan pesan tetap tampil sampai qty tidak lagi melebihi stok.
+export interface HasilCekQty {
+  qty: number;
+  pesan: string | null;
+}
+
+export function cekQtyStok(
+  name: string,
+  qtyDiminta: number,
+  stockGood: number,
+  qtySekarang = 0,
+): HasilCekQty {
+  const stok = Math.max(0, Math.floor(stockGood) || 0);
+  const diminta = Math.max(0, Math.floor(qtyDiminta) || 0);
+  if (diminta <= stok) return { qty: diminta, pesan: null };
+  if (diminta < qtySekarang)
+    return {
+      qty: diminta,
+      pesan: `Stok ${name} sisa ${stok} — qty ${diminta} masih melebihi stok, kurangi sampai ${stok}.`,
+    };
+  return {
+    qty: qtySekarang,
+    pesan:
+      stok === 0
+        ? `Stok ${name} sisa 0 — habis.`
+        : `Stok ${name} sisa ${stok}.`,
+  };
 }
 
 // Nominal cepat untuk modal bayar: pas, lalu pembulatan ke atas.
@@ -56,18 +95,23 @@ export function validateCart(
   customerType: "umum" | "reseller" = "umum",
 ): string | null {
   const adaDiskon =
-    discountTotal > 0 || items.some((item) => item.discount > 0);
+    discountTotal > 0 || items.some((item) => item.discountPerUnit > 0);
   if (adaDiskon && customerType !== "reseller")
     return "Diskon hanya berlaku untuk pelanggan reseller.";
   for (const item of items) {
     if (!Number.isInteger(item.qty) || item.qty < 1)
       return `Qty ${item.name} harus bilangan bulat minimal 1.`;
+    // Penjaga terakhir di keranjang (mis. pending lama atau stok
+    // berubah): qty tidak boleh melebihi stok bagus katalog.
+    // Checkout server tetap memutuskan stok sebenarnya.
+    if (item.qty > item.stockGood)
+      return `Stok ${item.name} tidak cukup: tersedia ${item.stockGood}, qty di keranjang ${item.qty}. Kurangi qty sebelum bayar.`;
     if (item.priceMaster < 1)
       return `Harga ${item.name} belum diisi di menu Produk.`;
     if (item.priceSold !== item.priceMaster)
       return `Harga ${item.name} terkunci ke harga master. Potongan hanya lewat diskon.`;
-    if (item.discount < 0 || item.discount > item.priceMaster * item.qty)
-      return `Diskon ${item.name} melebihi nilai item.`;
+    if (item.discountPerUnit < 0 || item.discountPerUnit > item.priceMaster)
+      return `Diskon per pcs ${item.name} melebihi harga satuan.`;
   }
   if (discountTotal < 0) return "Diskon total tidak boleh negatif.";
   if (discountTotal > cartSubtotal(items))
@@ -75,11 +119,15 @@ export function validateCart(
   return null;
 }
 
+// Payload RPC: kolom discount di database menyimpan TOTAL diskon
+// baris (subtotal = harga x qty - discount), jadi diskon per pcs
+// dikalikan qty di sini. Data lama dan laporan tetap konsisten,
+// tidak perlu migrasi.
 export function toRpcItems(items: CartItem[]) {
   return items.map((item) => ({
     product_id: item.productId,
     price_sold: item.priceMaster,
     qty: item.qty,
-    discount: item.discount,
+    discount: item.discountPerUnit * item.qty,
   }));
 }

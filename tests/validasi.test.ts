@@ -9,7 +9,7 @@ const item = (patch: Partial<CartItem>): CartItem => ({
   priceMaster: 79000,
   priceSold: 79000,
   qty: 1,
-  discount: 0,
+  discountPerUnit: 0,
   stockGood: 924,
   ...patch,
 });
@@ -18,19 +18,19 @@ describe("validateCart", () => {
   it("keranjang normal lolos, termasuk diskon penuh reseller (bonus)", () => {
     expect(validateCart([item({ qty: 2 })], 0)).toBeNull();
     expect(
-      validateCart([item({ qty: 1, discount: 79000 })], 0, "reseller"),
+      validateCart([item({ qty: 1, discountPerUnit: 79000 })], 0, "reseller"),
     ).toBeNull();
   });
 
   it("diskon hanya untuk reseller", () => {
     const pesan = /Diskon hanya berlaku untuk pelanggan reseller/;
     // Umum: diskon item dan diskon total sama-sama ditolak.
-    expect(validateCart([item({ discount: 1000 })], 0, "umum")).toMatch(pesan);
+    expect(validateCart([item({ discountPerUnit: 1000 })], 0, "umum")).toMatch(pesan);
     expect(validateCart([item({})], 1000, "umum")).toMatch(pesan);
     // Default tanpa tipe = umum (aman).
-    expect(validateCart([item({ discount: 1000 })], 0)).toMatch(pesan);
+    expect(validateCart([item({ discountPerUnit: 1000 })], 0)).toMatch(pesan);
     // Reseller: keduanya lolos.
-    expect(validateCart([item({ discount: 1000 })], 0, "reseller")).toBeNull();
+    expect(validateCart([item({ discountPerUnit: 1000 })], 0, "reseller")).toBeNull();
     expect(validateCart([item({})], 1000, "reseller")).toBeNull();
     // Umum tanpa diskon lolos.
     expect(validateCart([item({})], 0, "umum")).toBeNull();
@@ -40,7 +40,7 @@ describe("validateCart", () => {
     expect(validateCart([item({ priceSold: 78000 })], 0)).toMatch(/terkunci/);
     expect(validateCart([item({ priceSold: 0 })], 0)).toMatch(/terkunci/);
     expect(
-      validateCart([item({ discount: 1000 })], 0, "reseller"),
+      validateCart([item({ discountPerUnit: 1000 })], 0, "reseller"),
     ).toBeNull();
   });
 
@@ -50,8 +50,15 @@ describe("validateCart", () => {
     expect(validateCart([item({ qty: 1.5 })], 0)).toMatch(/Qty/);
   });
 
+  it("qty melebihi stok bagus ditolak sebelum bayar", () => {
+    expect(validateCart([item({ qty: 7, stockGood: 5 })], 0)).toMatch(
+      /Stok WAROK BIRU 5KG tidak cukup: tersedia 5, qty di keranjang 7/,
+    );
+    expect(validateCart([item({ qty: 5, stockGood: 5 })], 0)).toBeNull();
+  });
+
   it("diskon item dan diskon total melebihi nilai ditolak", () => {
-    expect(validateCart([item({ discount: 80000 })], 0, "reseller")).toMatch(
+    expect(validateCart([item({ discountPerUnit: 80000 })], 0, "reseller")).toMatch(
       /Diskon/,
     );
     expect(validateCart([item({})], 80000, "reseller")).toMatch(

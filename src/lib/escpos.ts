@@ -98,9 +98,12 @@ export function toAscii(text: string): string {
 }
 
 // Bangun byte ESC/POS dari format struk 40 kolom yang sama dengan
-// browser print. Hanya ESC @, ESC E (bold), ESC d (feed), GS V
-// (potong): perintah ukuran huruf/justification terbukti menggeser
-// baris di TM-U220B, tata letak cukup pad spasi formatter.
+// browser print. Perintahnya hanya ESC @, ESC E (bold), ESC d
+// (feed), plus ESC ! dobel tinggi khusus baris kop nama toko dan
+// INVOICE. Justification (ESC a), GS !, dan dobel lebar terbukti
+// menggeser baris di TM-U220B, jadi tidak dipakai; tata letak
+// cukup pad spasi formatter. Tanpa perintah potong: autocutter
+// dimatikan atas permintaan toko, struk disobek manual.
 export function buildEscPosBytes(
   settings: StoreSettings,
   data: ReceiptData,
@@ -120,15 +123,25 @@ export function buildEscPosBytes(
       push(0x1b, 0x45, wantBold ? 1 : 0); // ESC E bold on/off
       bold = wantBold;
     }
+    if (line.doubleHeight) {
+      // ESC ! bit double-height (0x10) saja, tanpa double-width:
+      // lebar huruf tetap 40 kolom, pad center tidak berubah.
+      // Bit emphasized (0x08) ikut supaya tebal ESC E tidak mati.
+      push(0x1b, 0x21, 0x10 | (wantBold ? 0x08 : 0x00));
+    }
     pushText(line.text.replace(/\s+$/, ""));
+    if (line.doubleHeight) {
+      // Reset ukuran SEBELUM LF agar umpan baris berikutnya normal
+      // dan tidak ada baris lain yang ikut membesar/bergeser.
+      push(0x1b, 0x21, 0x00);
+    }
     push(0x0a); // LF
   }
   if (bold) push(0x1b, 0x45, 0);
-  // Umpan 8 baris sebelum potong: jarak kepala cetak ke pisau
-  // TM-U220B lebih dari 4 baris, feed 4 memotong footer struk
-  // (terbukti di hasil cetak 2026-12-07).
-  push(0x1b, 0x64, 8); // ESC d 8: feed 8 baris sebelum potong
-  push(0x1d, 0x56, 0x00); // GS V 0: potong kertas (autocutter)
+  // Umpan 8 baris di akhir: footer keluar penuh dari kepala cetak
+  // dan ada ruang kertas untuk menyobek manual di tepi printer.
+  // Tanpa GS V: autocutter tidak dipakai.
+  push(0x1b, 0x64, 8); // ESC d 8: feed 8 baris, sobek manual
   return new Uint8Array(bytes);
 }
 
