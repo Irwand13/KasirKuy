@@ -80,7 +80,16 @@ describe("kesamaan jalur cetak checkout dan cetak ulang", () => {
     expect([...byteCetakUlang.slice(0, 2)]).toEqual([0x1b, 0x40]);
     const raw = Buffer.from(byteCetakUlang).toString("latin1");
     const totalAt = raw.indexOf("TOTAL :");
-    expect(raw.slice(0, totalAt)).toContain("\x1d!\x11");
+    expect(raw.slice(0, totalAt)).toContain("\x1b!\x38");
+    // Cetak ulang: kop center dan nominal BAYAR rata kanan kolom 40,
+    // sama seperti checkout (byte identik di atas).
+    expect(raw).toContain("\x1ba\x01");
+    expect(raw).toContain("ELSEA GROSIR");
+    const barisBayar = raw
+      .split("\n")
+      .find((l) => l.includes("BAYAR :"));
+    expect(barisBayar?.replace(/[\x00-\x1f]/g, "")).toHaveLength(40);
+    expect(barisBayar?.endsWith("129.700")).toBe(true);
   });
 
   it("mode tersimpan bridge/usb terbaca segar, nilai lain browser", () => {

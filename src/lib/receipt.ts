@@ -21,8 +21,10 @@ export interface ReceiptData {
   subtotal: number;
   discountTotal: number;
   total: number;
-  paid: number;
-  change: number;
+  // null = data bayar tidak tercatat (transaksi lama/void): struk
+  // menampilkan "-" apa adanya, bukan 0 yang menyesatkan.
+  paid: number | null;
+  change: number | null;
 }
 
 // Data struk dari transaksi tersimpan (cetak ulang Riwayat). Bentuknya
@@ -44,8 +46,11 @@ export function receiptDataDariTransaksi(tx: Transaction): ReceiptData {
     subtotal: tx.subtotal,
     discountTotal: tx.discount_total,
     total: tx.total,
-    paid: tx.paid,
-    change: tx.change_amount,
+    // paid/change_amount memang tersimpan di transaksi (RPC checkout
+    // menulis keduanya). paid 0 pada transaksi selesai berarti data
+    // bayar tidak tercatat, jadi tampilkan "-" bukan 0.
+    paid: tx.paid > 0 ? tx.paid : null,
+    change: tx.paid > 0 ? tx.change_amount : null,
   };
 }
 
@@ -55,6 +60,12 @@ export interface ReceiptLine {
   // Huruf lebih besar (nama toko, TOTAL): lebar karakternya ikut membesar,
   // jadi barisnya dirancang dengan kolom efektif yang lebih sedikit.
   big?: boolean;
+  // Baris tengah (kop, INVOICE, footer): ESC/POS memakai perintah
+  // justification ESC a 1 supaya printer sendiri yang menengahkan,
+  // bukan mengandalkan spasi awal yang lebarnya berubah mengikuti
+  // mode huruf dobel. Teks tetap dipadatkan centerLine untuk
+  // pratinjau/browser.
+  align?: "center";
 }
 
 // Rasio ukuran huruf besar terhadap huruf biasa di CSS print.
@@ -129,7 +140,7 @@ export function rowLines(
 export function buildReceiptLines(
   settings: StoreSettings,
   data: ReceiptData,
-  // ESC/POS memakai huruf dobel lebar+tinggi (GS ! 0x11), jadi
+  // ESC/POS memakai huruf dobel lebar+tinggi (ESC ! TM-U220), jadi
   // bigScale 2. Browser print memakai skala RECEIPT_BIG_SCALE.
   opts?: { bigScale?: number },
 ): ReceiptLine[] {
@@ -142,15 +153,15 @@ export function buildReceiptLines(
 
   // Kop: nama toko huruf besar tebal, alamat/telepon normal.
   for (const line of wrapText(settings.store_name, bigCols)) {
-    push(centerLine(line, bigCols), { bold: true, big: true });
+    push(centerLine(line, bigCols), { bold: true, big: true, align: "center" });
   }
   for (const line of wrapText(settings.store_address, columns)) {
-    push(centerLine(line, columns));
+    push(centerLine(line, columns), { align: "center" });
   }
   if (settings.store_phone) {
-    push(centerLine(settings.store_phone, columns));
+    push(centerLine(settings.store_phone, columns), { align: "center" });
   }
-  push(centerLine("INVOICE", columns), { bold: true });
+  push(centerLine("INVOICE", columns), { bold: true, align: "center" });
   for (const line of rowLines(data.invoiceNo, data.customerName, columns)) {
     push(line);
   }
@@ -200,10 +211,18 @@ export function buildReceiptLines(
   for (const line of rowLines("TOTAL :", formatAngka(data.total), bigCols)) {
     push(line, { bold: true, big: true });
   }
-  for (const line of rowLines("BAYAR :", formatAngka(data.paid), columns)) {
+  for (const line of rowLines(
+    "BAYAR :",
+    data.paid === null ? "-" : formatAngka(data.paid),
+    columns,
+  )) {
     push(line);
   }
-  for (const line of rowLines("KEMBALI :", formatAngka(data.change), columns)) {
+  for (const line of rowLines(
+    "KEMBALI :",
+    data.change === null ? "-" : formatAngka(data.change),
+    columns,
+  )) {
     push(line);
   }
   separator();
@@ -211,7 +230,7 @@ export function buildReceiptLines(
   for (const footer of [settings.receipt_footer_1, settings.receipt_footer_2]) {
     if (!footer) continue;
     for (const line of wrapText(footer, columns)) {
-      push(centerLine(line, columns));
+      push(centerLine(line, columns), { align: "center" });
     }
   }
   return lines;

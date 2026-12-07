@@ -98,8 +98,12 @@ export function toAscii(text: string): string {
 }
 
 // Bangun byte ESC/POS dari format struk 40 kolom yang sama dengan
-// browser print. Huruf besar = dobel lebar+tinggi (GS ! 0x11),
-// kolom efektifnya separuh (20) agar tidak meluber.
+// browser print. Huruf besar = dobel lebar+tinggi lewat ESC !
+// (bit 4+5; bit 3 = emphasized). TM-U220 TIDAK mendukung GS !
+// (perintah ukuran huruf printer thermal) — memakainya membuat
+// kop/TOTAL tidak membesar dan nilai baris berikutnya bergeser
+// naik menimpa baris TOTAL (terbukti di hasil cetak 2026-12-07).
+// Kolom efektif huruf besar separuh (20) agar tidak meluber.
 export function buildEscPosBytes(
   settings: StoreSettings,
   data: ReceiptData,
@@ -112,24 +116,39 @@ export function buildEscPosBytes(
   };
 
   push(0x1b, 0x40); // ESC @ inisialisasi
+  // Justification kiri eksplisit: state printer bisa tertinggal dari
+  // job sebelumnya (header program lama), dan baris rata kanan
+  // (BAYAR/KEMBALI) mengandalkan spasi dalam 40 kolom dari kiri.
+  push(0x1b, 0x61, 0); // ESC a 0: rata kiri
   let bold = false;
-  let big = false;
   for (const line of lines) {
+    const centered = line.align === "center";
+    if (centered) push(0x1b, 0x61, 1); // ESC a 1: printer menengahkan
     const wantBold = Boolean(line.bold);
     if (wantBold !== bold) {
       push(0x1b, 0x45, wantBold ? 1 : 0); // ESC E bold on/off
       bold = wantBold;
     }
     const wantBig = Boolean(line.big);
-    if (wantBig !== big) {
-      push(0x1d, 0x21, wantBig ? 0x11 : 0x00); // GS ! dobel lebar+tinggi
-      big = wantBig;
+    if (wantBig) {
+      // ESC ! : dobel tinggi (0x10) + dobel lebar (0x20),
+      // emphasized (0x08) mengikuti bold baris ini.
+      push(0x1b, 0x21, 0x30 | (wantBold ? 0x08 : 0x00));
     }
-    pushText(line.text.replace(/\s+$/, ""));
+    // Baris tengah dikirim tanpa pad spasi: printer yang
+    // menengahkan teksnya, termasuk kop huruf dobel lebar.
+    pushText(centered ? line.text.trim() : line.text.replace(/\s+$/, ""));
+    if (wantBig) {
+      // Kembalikan mode normal SEBELUM LF supaya umpan baris
+      // berikutnya normal dan nilainya tidak bergeser naik.
+      // ESC ! 0x00 sekaligus mematikan emphasized.
+      push(0x1b, 0x21, 0x00);
+      bold = false;
+    }
+    if (centered) push(0x1b, 0x61, 0); // kembali rata kiri
     push(0x0a); // LF
   }
   if (bold) push(0x1b, 0x45, 0);
-  if (big) push(0x1d, 0x21, 0x00);
   // Umpan 8 baris sebelum potong: jarak kepala cetak ke pisau
   // TM-U220B lebih dari 4 baris, feed 4 memotong footer struk
   // (terbukti di hasil cetak 2026-12-07).
