@@ -130,7 +130,7 @@ export function buildEscPosBytes(
   // Umpan 8 baris di akhir: footer keluar penuh dari kepala cetak
   // dan ada ruang kertas untuk menyobek manual di tepi printer.
   // Tanpa GS V: autocutter tidak dipakai.
-  push(0x1b, 0x64, 8); // ESC d 8: feed 8 baris, sobek manual
+  push(0x1b, 0x64, 5); // ESC d 5: feed 5 baris, sobek manual
   return new Uint8Array(bytes);
 }
 

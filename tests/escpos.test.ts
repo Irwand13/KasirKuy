@@ -49,7 +49,7 @@ describe("byte ESC/POS TM-U220B", () => {
 
   it("diawali ESC @, diakhiri feed, tanpa perintah potong", () => {
     expect([...bytes.slice(0, 2)]).toEqual([0x1b, 0x40]);
-    expect([...bytes.slice(-3)]).toEqual([0x1b, 0x64, 8]);
+    expect([...bytes.slice(-3)]).toEqual([0x1b, 0x64, 5]);
     // Autocutter mati: tidak ada GS V (0x1d 0x56) di mana pun,
     // struk disobek manual.
     expect(bytes.includes(0x1d)).toBe(false);
@@ -99,7 +99,7 @@ describe("byte ESC/POS TM-U220B", () => {
 
   it("teks murni ASCII, karakter khusus ditransliterasi", () => {
     for (const b of bytes) {
-      expect(b === 0x0a || b === 0x1b || (b >= 0x20 && b <= 0x7e) || b === 0x00 || b === 0x01 || b === 0x08).toBe(true);
+      expect(b === 0x0a || b === 0x1b || (b >= 0x20 && b <= 0x7e) || b === 0x00 || b === 0x01 || b === 0x05).toBe(true);
     }
     expect(toAscii("25KG — EDISI × PANEN é")).toBe("25KG - EDISI x PANEN e");
     const gabungan = textLines(bytes).join(" ");
