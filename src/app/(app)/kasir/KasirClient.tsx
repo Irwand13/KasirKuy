@@ -839,9 +839,11 @@ export default function KasirClient({
       text: `Transaksi ${result.invoice_no} selesai. Kembalian ${formatRupiah(result.change_amount)}.`,
     });
     setPrintError(null);
-    if (printer.mode === "usb") {
+    if (printer.mode === "usb" || printer.mode === "bridge") {
       // Cetak gagal tidak membatalkan transaksi; tawarkan fallback browser.
-      void printer.printUsb(settings, receiptData).then((err) => {
+      const cetak =
+        printer.mode === "usb" ? printer.printUsb : printer.printBridge;
+      void cetak(settings, receiptData).then((err) => {
         if (err) setPrintError(err);
       });
       focusSearch();
@@ -1068,7 +1070,12 @@ export default function KasirClient({
         <details className="relative ml-auto">
           <summary className="aksi-teks cursor-pointer list-none text-ink-soft [&::-webkit-details-marker]:hidden">
             <Ikon nama="cetak" ukuran={16} />
-            Cetak: {printer.mode === "usb" ? "USB langsung" : "Browser"}
+            Cetak:{" "}
+            {printer.mode === "usb"
+              ? "USB langsung"
+              : printer.mode === "bridge"
+                ? "Jembatan lokal"
+                : "Browser"}
             <Ikon nama="panah-bawah" ukuran={14} />
           </summary>
           <div className="sheet absolute top-full right-0 z-30 mt-1 w-72 max-w-[calc(100vw-2rem)] p-3">
@@ -1080,6 +1087,8 @@ export default function KasirClient({
               onPair={() => {
                 void printer.pair().then((err) => setPrintError(err));
               }}
+              bridgeStatus={printer.bridgeStatus}
+              bridgePrinter={printer.bridgePrinter}
             />
           </div>
         </details>

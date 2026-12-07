@@ -128,12 +128,16 @@ export default function RiwayatClient({
 
   async function cetakUlang(tx: Transaction) {
     setPrintError(null);
-    if (printer.mode === "usb") {
-      const err = await printer.printUsb(settings, keReceiptData(tx));
+    if (printer.mode === "usb" || printer.mode === "bridge") {
+      const cetak =
+        printer.mode === "usb" ? printer.printUsb : printer.printBridge;
+      const err = await cetak(settings, keReceiptData(tx));
       if (err) {
         setPrintError(err);
       } else {
-        setInfo(`Struk ${tx.invoice_no ?? ""} tercetak via USB.`);
+        setInfo(
+          `Struk ${tx.invoice_no ?? ""} tercetak via ${printer.mode === "usb" ? "USB" : "jembatan lokal"}.`,
+        );
       }
       return;
     }
@@ -571,6 +575,8 @@ export default function RiwayatClient({
                 onPair={() => {
                   void printer.pair().then((err) => setPrintError(err));
                 }}
+                bridgeStatus={printer.bridgeStatus}
+                bridgePrinter={printer.bridgePrinter}
               />
             </div>
 

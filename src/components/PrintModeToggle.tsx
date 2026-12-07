@@ -8,24 +8,32 @@ import {
   printReceiptUsb,
   type UsbPrinterDevice,
 } from "@/lib/escpos";
+import { pingPrintBridge, printReceiptBridge } from "@/lib/print-bridge";
 import type { ReceiptData } from "@/lib/receipt";
 import type { StoreSettings } from "@/lib/types";
 
-export type PrintMode = "browser" | "usb";
+export type PrintMode = "browser" | "usb" | "bridge";
 
 const STORAGE_KEY = "kasirkuy-print-mode";
 
-// Mode cetak struk: Browser (default, lewat driver Windows) atau
-// USB langsung (raw ESC/POS via WebUSB ke Epson TM-U220B).
+// Mode cetak struk: Browser (default, lewat driver Windows), USB
+// langsung (raw ESC/POS via WebUSB), atau Jembatan lokal (agen
+// PowerShell di laptop toko mencetak RAW lewat Windows spooler,
+// driver tidak diganti sehingga aplikasi lama tetap bisa print).
 export function usePrintMode() {
   const [mode, setModeState] = useState<PrintMode>("browser");
   const [deviceName, setDeviceName] = useState<string | null>(null);
   const [pairing, setPairing] = useState(false);
+  const [bridgeStatus, setBridgeStatus] = useState<
+    "cek" | "hidup" | "mati" | null
+  >(null);
+  const [bridgePrinter, setBridgePrinter] = useState<string | null>(null);
   const deviceRef = useRef<UsbPrinterDevice | null>(null);
 
   useEffect(() => {
     const saved = window.localStorage.getItem(STORAGE_KEY);
-    if (saved === "usb" || saved === "browser") setModeState(saved);
+    if (saved === "usb" || saved === "browser" || saved === "bridge")
+      setModeState(saved);
     // Reconnect otomatis ke printer yang sudah pernah dipasangkan.
     void findPairedUsbPrinter().then((device) => {
       if (device) {
@@ -79,7 +87,51 @@ export function usePrintMode() {
     [],
   );
 
-  return { mode, setMode, deviceName, pairing, pair, printUsb };
+  // Status agen jembatan dicek saat mode dipilih.
+  useEffect(() => {
+    if (mode !== "bridge") return;
+    let batal = false;
+    setBridgeStatus("cek");
+    void pingPrintBridge().then((status) => {
+      if (batal) return;
+      setBridgeStatus(status.ok ? "hidup" : "mati");
+      setBridgePrinter(status.printer ?? null);
+    });
+    return () => {
+      batal = true;
+    };
+  }, [mode]);
+
+  const printBridge = useCallback(
+    async (
+      settings: StoreSettings,
+      data: ReceiptData,
+    ): Promise<string | null> => {
+      try {
+        await printReceiptBridge(settings, data);
+        setBridgeStatus("hidup");
+        return null;
+      } catch (err) {
+        setBridgeStatus("mati");
+        return err instanceof Error
+          ? err.message
+          : "Gagal mencetak via jembatan lokal.";
+      }
+    },
+    [],
+  );
+
+  return {
+    mode,
+    setMode,
+    deviceName,
+    pairing,
+    pair,
+    printUsb,
+    bridgeStatus,
+    bridgePrinter,
+    printBridge,
+  };
 }
 
 export default function PrintModeToggle({
@@ -88,12 +140,16 @@ export default function PrintModeToggle({
   deviceName,
   pairing,
   onPair,
+  bridgeStatus,
+  bridgePrinter,
 }: {
   mode: PrintMode;
   onChange: (mode: PrintMode) => void;
   deviceName: string | null;
   pairing: boolean;
   onPair: () => void;
+  bridgeStatus?: "cek" | "hidup" | "mati" | null;
+  bridgePrinter?: string | null;
 }) {
   // WebUSB hanya ada di browser; mulai false supaya render server dan
   // client sama (tidak hydration mismatch), lalu cek sesudah mount.
@@ -126,6 +182,27 @@ export default function PrintModeToggle({
       >
         USB langsung
       </button>
+      <button
+        type="button"
+        className={mode === "bridge" ? "btn btn-primary btn-kecil" : "btn btn-kecil"}
+        onClick={() => onChange("bridge")}
+        aria-pressed={mode === "bridge"}
+        title="Cetak teks langsung lewat agen lokal di laptop toko"
+      >
+        Jembatan lokal
+      </button>
+      {mode === "bridge" &&
+        (bridgeStatus === "hidup" ? (
+          <span className="text-xs font-medium text-accent-dark">
+            Agen hidup{bridgePrinter ? `: ${bridgePrinter}` : ""}
+          </span>
+        ) : bridgeStatus === "mati" ? (
+          <span className="text-xs font-medium text-danger">
+            Agen tidak menjawab. Jalankan KasirKuy Print Bridge di laptop ini.
+          </span>
+        ) : (
+          <span className="text-xs text-ink-soft">Mengecek agen...</span>
+        ))}
       {mode === "usb" &&
         (deviceName ? (
           <span className="text-xs font-medium text-accent-dark">
