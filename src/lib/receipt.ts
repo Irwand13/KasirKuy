@@ -63,10 +63,6 @@ export function receiptDataDariTransaksi(tx: Transaction): ReceiptData {
 export interface ReceiptLine {
   text: string;
   bold?: boolean;
-  // Dobel tinggi saja (lebar huruf tetap): hanya kop nama toko dan
-  // INVOICE, atas permintaan toko. Jalur ESC/POS menerjemahkannya
-  // jadi ESC ! bit double-height, direset sebelum LF.
-  doubleHeight?: boolean;
 }
 
 // Potong teks jadi baris-baris selebar kolom, utamakan batas kata.
@@ -129,10 +125,9 @@ export function rowLines(
 }
 
 // Tata letak murni pad spasi dalam kolom penuh. Justification
-// (ESC a), GS !, dan dobel lebar terbukti menggeser baris lain di
-// TM-U220B hasil cetak 2026-12-07, jadi tidak dipakai. Satu-satunya
-// pengecualian: kop nama toko dan INVOICE dobel tinggi saja (lebar
-// huruf tetap, pad center 40 kolom tidak berubah).
+// (ESC a), GS !, ESC ! dobel tinggi, dan dobel lebar terbukti
+// menggeser baris lain di TM-U220B hasil cetak 2026-12-07, jadi
+// tidak dipakai. Kop dan INVOICE ukuran normal tebal.
 export function buildReceiptLines(
   settings: StoreSettings,
   data: ReceiptData,
@@ -143,10 +138,10 @@ export function buildReceiptLines(
     lines.push({ text, ...opts });
   const separator = () => push("-".repeat(columns));
 
-  // Kop: nama toko tebal dobel tinggi center pad spasi,
+  // Kop: nama toko tebal ukuran normal center pad spasi,
   // alamat/telepon normal.
   for (const line of wrapText(settings.store_name, columns)) {
-    push(centerLine(line, columns), { bold: true, doubleHeight: true });
+    push(centerLine(line, columns), { bold: true });
   }
   for (const line of wrapText(settings.store_address, columns)) {
     push(centerLine(line, columns));
@@ -154,7 +149,7 @@ export function buildReceiptLines(
   if (settings.store_phone) {
     push(centerLine(settings.store_phone, columns));
   }
-  push(centerLine("INVOICE", columns), { bold: true, doubleHeight: true });
+  push(centerLine("INVOICE", columns), { bold: true });
   for (const line of rowLines(data.invoiceNo, data.customerName, columns)) {
     push(line);
   }

@@ -94,16 +94,11 @@ describe("format struk 40 kolom", () => {
     expect(gabungan).toContain("Terimakasih Atas Kunjungan Anda");
   });
 
-  it("dobel tinggi hanya kop nama toko dan INVOICE", () => {
-    const besar = lines.filter((l) => l.doubleHeight);
-    expect(besar.map((l) => l.text.trim())).toEqual([
-      "ELSEA GROSIR",
-      "INVOICE",
-    ]);
-    for (const line of besar) {
-      expect(line.bold).toBe(true);
-      expect(line.text).toHaveLength(40);
-    }
+  it("kop dan INVOICE ukuran normal tebal center", () => {
+    const invoice = lines.find((l) => l.text.trim() === "INVOICE");
+    expect(lines[0].bold).toBe(true);
+    expect(invoice?.bold).toBe(true);
+    expect(invoice?.text).toHaveLength(40);
   });
 
   it("semua baris muat dalam kolomnya", () => {

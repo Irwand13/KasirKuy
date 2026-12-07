@@ -98,12 +98,12 @@ export function toAscii(text: string): string {
 }
 
 // Bangun byte ESC/POS dari format struk 40 kolom yang sama dengan
-// browser print. Perintahnya hanya ESC @, ESC E (bold), ESC d
-// (feed), plus ESC ! dobel tinggi khusus baris kop nama toko dan
-// INVOICE. Justification (ESC a), GS !, dan dobel lebar terbukti
-// menggeser baris di TM-U220B, jadi tidak dipakai; tata letak
-// cukup pad spasi formatter. Tanpa perintah potong: autocutter
-// dimatikan atas permintaan toko, struk disobek manual.
+// browser print. Perintahnya hanya ESC @, ESC E (bold), dan ESC d
+// (feed). Justification (ESC a), GS !, ESC ! dobel tinggi, dan
+// dobel lebar terbukti menggeser baris di TM-U220B, jadi tidak
+// dipakai; tata letak cukup pad spasi formatter. Tanpa perintah
+// potong: autocutter dimatikan atas permintaan toko, struk
+// disobek manual.
 export function buildEscPosBytes(
   settings: StoreSettings,
   data: ReceiptData,
@@ -123,18 +123,7 @@ export function buildEscPosBytes(
       push(0x1b, 0x45, wantBold ? 1 : 0); // ESC E bold on/off
       bold = wantBold;
     }
-    if (line.doubleHeight) {
-      // ESC ! bit double-height (0x10) saja, tanpa double-width:
-      // lebar huruf tetap 40 kolom, pad center tidak berubah.
-      // Bit emphasized (0x08) ikut supaya tebal ESC E tidak mati.
-      push(0x1b, 0x21, 0x10 | (wantBold ? 0x08 : 0x00));
-    }
     pushText(line.text.replace(/\s+$/, ""));
-    if (line.doubleHeight) {
-      // Reset ukuran SEBELUM LF agar umpan baris berikutnya normal
-      // dan tidak ada baris lain yang ikut membesar/bergeser.
-      push(0x1b, 0x21, 0x00);
-    }
     push(0x0a); // LF
   }
   if (bold) push(0x1b, 0x45, 0);
