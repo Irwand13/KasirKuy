@@ -839,21 +839,21 @@ export default function KasirClient({
       text: `Transaksi ${result.invoice_no} selesai. Kembalian ${formatRupiah(result.change_amount)}.`,
     });
     setPrintError(null);
-    if (printer.mode === "usb" || printer.mode === "bridge") {
+    // Jalur cetak sama persis dengan cetak ulang Riwayat: mode dibaca
+    // segar dari localStorage di dalam cetakStruk.
+    void printer.cetakStruk(settings, receiptData).then((hasil) => {
+      if (hasil.jalur === "browser") {
+        // Beri waktu struk ter-render sebelum print.
+        setTimeout(() => {
+          focusSearch();
+          window.print();
+        }, 80);
+        return;
+      }
       // Cetak gagal tidak membatalkan transaksi; tawarkan fallback browser.
-      const cetak =
-        printer.mode === "usb" ? printer.printUsb : printer.printBridge;
-      void cetak(settings, receiptData).then((err) => {
-        if (err) setPrintError(err);
-      });
+      if (hasil.error) setPrintError(hasil.error);
       focusSearch();
-    } else {
-      // Beri waktu struk ter-render sebelum print.
-      setTimeout(() => {
-        focusSearch();
-        window.print();
-      }, 80);
-    }
+    });
   }
 
   function focusRowInput(refs: (HTMLInputElement | null)[]) {

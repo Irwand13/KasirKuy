@@ -1,5 +1,5 @@
 import { formatAngka, formatTanggalJam } from "./format";
-import type { StoreSettings } from "./types";
+import type { StoreSettings, Transaction } from "./types";
 
 // Format struk teks monospace untuk printer dot matrix Epson TM-U220B:
 // kertas roll 76mm, area cetak ±63mm, Font A = 40 kolom karakter.
@@ -23,6 +23,30 @@ export interface ReceiptData {
   total: number;
   paid: number;
   change: number;
+}
+
+// Data struk dari transaksi tersimpan (cetak ulang Riwayat). Bentuknya
+// sama persis dengan data struk checkout supaya byte ESC/POS kedua
+// jalur identik untuk transaksi yang sama.
+export function receiptDataDariTransaksi(tx: Transaction): ReceiptData {
+  return {
+    invoiceNo: tx.invoice_no ?? "-",
+    customerName: tx.customers?.name ?? "Umum",
+    cashierName: tx.profiles?.name ?? "-",
+    dateIso: tx.completed_at ?? tx.created_at,
+    items: (tx.transaction_items ?? []).map((i) => ({
+      name: i.product_name,
+      priceSold: i.price_sold,
+      qty: i.qty,
+      discount: i.discount,
+      subtotal: i.subtotal,
+    })),
+    subtotal: tx.subtotal,
+    discountTotal: tx.discount_total,
+    total: tx.total,
+    paid: tx.paid,
+    change: tx.change_amount,
+  };
 }
 
 export interface ReceiptLine {

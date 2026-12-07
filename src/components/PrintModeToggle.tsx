@@ -9,12 +9,19 @@ import {
   type UsbPrinterDevice,
 } from "@/lib/escpos";
 import { pingPrintBridge, printReceiptBridge } from "@/lib/print-bridge";
+import {
+  bacaModeTersimpan,
+  cetakStrukSesuaiMode,
+  PRINT_MODE_STORAGE_KEY,
+  type HasilCetakStruk,
+  type PrintMode,
+} from "@/lib/cetak-struk";
 import type { ReceiptData } from "@/lib/receipt";
 import type { StoreSettings } from "@/lib/types";
 
-export type PrintMode = "browser" | "usb" | "bridge";
+export type { PrintMode };
 
-const STORAGE_KEY = "kasirkuy-print-mode";
+const STORAGE_KEY = PRINT_MODE_STORAGE_KEY;
 
 // Mode cetak struk: Browser (default, lewat driver Windows), USB
 // langsung (raw ESC/POS via WebUSB), atau Jembatan lokal (agen
@@ -31,9 +38,7 @@ export function usePrintMode() {
   const deviceRef = useRef<UsbPrinterDevice | null>(null);
 
   useEffect(() => {
-    const saved = window.localStorage.getItem(STORAGE_KEY);
-    if (saved === "usb" || saved === "browser" || saved === "bridge")
-      setModeState(saved);
+    setModeState(bacaModeTersimpan());
     // Reconnect otomatis ke printer yang sudah pernah dipasangkan.
     void findPairedUsbPrinter().then((device) => {
       if (device) {
@@ -121,6 +126,26 @@ export function usePrintMode() {
     [],
   );
 
+  // Cetak struk sesuai mode tersimpan, dibaca segar saat ditekan agar
+  // tidak memakai state awal "browser" sebelum pemulihan localStorage
+  // selesai. Dipakai checkout Kasir dan cetak ulang Riwayat supaya
+  // kedua jalur selalu sama. Jalur browser dikembalikan ke pemanggil
+  // untuk window.print() sesudah struk ter-render.
+  const cetakStruk = useCallback(
+    async (
+      settings: StoreSettings,
+      data: ReceiptData,
+    ): Promise<HasilCetakStruk> => {
+      const modeSegar = bacaModeTersimpan();
+      setModeState(modeSegar);
+      return cetakStrukSesuaiMode(modeSegar, settings, data, {
+        printUsb,
+        printBridge,
+      });
+    },
+    [printUsb, printBridge],
+  );
+
   return {
     mode,
     setMode,
@@ -131,6 +156,7 @@ export function usePrintMode() {
     bridgeStatus,
     bridgePrinter,
     printBridge,
+    cetakStruk,
   };
 }
 

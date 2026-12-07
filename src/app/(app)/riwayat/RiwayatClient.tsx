@@ -7,7 +7,8 @@ import KonfirmasiDialog from "@/components/KonfirmasiDialog";
 import { ThUrut, useUrutan } from "@/components/KolomUrut";
 import Spinner from "@/components/Spinner";
 import PrintModeToggle, { usePrintMode } from "@/components/PrintModeToggle";
-import Receipt, { type ReceiptData } from "@/components/Receipt";
+import Receipt from "@/components/Receipt";
+import { receiptDataDariTransaksi } from "@/lib/receipt";
 import {
   formatAngka,
   formatRupiah,
@@ -30,26 +31,7 @@ const LABEL_METODE: Record<PaymentMethod, string> = {
   edc: "EDC",
 };
 
-function keReceiptData(tx: Transaction): ReceiptData {
-  return {
-    invoiceNo: tx.invoice_no ?? "-",
-    customerName: tx.customers?.name ?? "Umum",
-    cashierName: tx.profiles?.name ?? "-",
-    dateIso: tx.completed_at ?? tx.created_at,
-    items: (tx.transaction_items ?? []).map((i) => ({
-      name: i.product_name,
-      priceSold: i.price_sold,
-      qty: i.qty,
-      discount: i.discount,
-      subtotal: i.subtotal,
-    })),
-    subtotal: tx.subtotal,
-    discountTotal: tx.discount_total,
-    total: tx.total,
-    paid: tx.paid,
-    change: tx.change_amount,
-  };
-}
+const keReceiptData = receiptDataDariTransaksi;
 
 export const PER_HALAMAN = 25;
 
@@ -128,20 +110,20 @@ export default function RiwayatClient({
 
   async function cetakUlang(tx: Transaction) {
     setPrintError(null);
-    if (printer.mode === "usb" || printer.mode === "bridge") {
-      const cetak =
-        printer.mode === "usb" ? printer.printUsb : printer.printBridge;
-      const err = await cetak(settings, keReceiptData(tx));
-      if (err) {
-        setPrintError(err);
-      } else {
-        setInfo(
-          `Struk ${tx.invoice_no ?? ""} tercetak via ${printer.mode === "usb" ? "USB" : "jembatan lokal"}.`,
-        );
-      }
+    // Jalur cetak sama persis dengan checkout Kasir: mode dibaca segar
+    // dari localStorage di dalam cetakStruk, byte ESC/POS identik.
+    const hasil = await printer.cetakStruk(settings, keReceiptData(tx));
+    if (hasil.jalur === "browser") {
+      cetakBrowser(tx);
       return;
     }
-    cetakBrowser(tx);
+    if (hasil.error) {
+      setPrintError(hasil.error);
+    } else {
+      setInfo(
+        `Struk ${tx.invoice_no ?? ""} tercetak via ${hasil.jalur === "usb" ? "USB" : "jembatan lokal"}.`,
+      );
+    }
   }
 
 
