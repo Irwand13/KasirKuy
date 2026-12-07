@@ -63,6 +63,26 @@ export default function Shell({
   // Indikator pindah halaman: progress bar sampai pathname berubah.
   const [pendingHref, setPendingHref] = useState<string | null>(null);
   const [lainnyaOpen, setLainnyaOpen] = useState(false);
+  // Sidebar desktop bisa dilipat supaya konten dapat lebar penuh;
+  // pilihan tersimpan di perangkat ini. HP tidak terpengaruh.
+  const [sidebarTutup, setSidebarTutup] = useState(false);
+  useEffect(() => {
+    try {
+      setSidebarTutup(
+        window.localStorage.getItem("kasirkuy:sidebar-tutup") === "1",
+      );
+    } catch {
+      // Penyimpanan tidak tersedia: sidebar tetap terbuka.
+    }
+  }, []);
+  function lipatSidebar(tutup: boolean) {
+    setSidebarTutup(tutup);
+    try {
+      window.localStorage.setItem("kasirkuy:sidebar-tutup", tutup ? "1" : "0");
+    } catch {
+      // Abaikan: keadaan sesi ini tetap berlaku.
+    }
+  }
   useEffect(() => {
     setPendingHref(null);
     setLainnyaOpen(false);
@@ -110,15 +130,26 @@ export default function Shell({
 
       {/* Sidebar: desktop saja. Di HP diganti kop ramping + navigasi
           bawah supaya konten dapat lebar penuh. */}
+      {!sidebarTutup && (
       <aside className="mobile-hidden sticky top-0 flex h-screen w-48 shrink-0 flex-col bg-pine text-white">
-        <div className="flex items-center gap-2.5 border-b-2 border-accent px-4 py-3">
-          <LogoKasirKuy ukuran={38} />
-          <div className="min-w-0">
+        <div className="flex items-center gap-2.5 border-b-2 border-accent px-3 py-3">
+          <LogoKasirKuy ukuran={34} />
+          <div className="min-w-0 flex-1">
             <p className="font-display text-lg leading-tight font-extrabold tracking-tight">
               KasirKuy
             </p>
             <p className="truncate text-xs text-white/60">{storeName}</p>
           </div>
+          <button
+            type="button"
+            onClick={() => lipatSidebar(true)}
+            aria-label="Sembunyikan sidebar"
+            title="Sembunyikan sidebar"
+            aria-expanded={true}
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded text-white/85 hover:bg-white/10 hover:text-white"
+          >
+            <Ikon nama="lipat-kiri" ukuran={19} />
+          </button>
         </div>
         <nav aria-label="Menu utama" className="flex-1 overflow-y-auto px-2 py-2">
           {grup.map((g) => (
@@ -172,6 +203,7 @@ export default function Shell({
           <LogoutButton />
         </div>
       </aside>
+      )}
 
       <div className="min-w-0 flex-1">
         {/* Kop HP: identitas toko + akun, setinggi 3rem. */}
@@ -194,6 +226,26 @@ export default function Shell({
             </span>
           </p>
         </header>
+
+        {/* Tombol munculkan sidebar lagi (desktop, saat terlipat). */}
+        {sidebarTutup && (
+          <div className="mobile-hidden sticky top-0 z-40 flex items-center gap-2 border-b-2 border-accent bg-pine px-3 py-1.5 text-white">
+            <button
+              type="button"
+              onClick={() => lipatSidebar(false)}
+              aria-label="Tampilkan sidebar"
+              title="Tampilkan sidebar"
+              aria-expanded={false}
+              className="flex h-9 w-9 items-center justify-center rounded text-white/85 hover:bg-white/10 hover:text-white"
+            >
+              <Ikon nama="lipat-kanan" ukuran={19} />
+            </button>
+            <span className="font-display text-sm font-extrabold tracking-tight">
+              KasirKuy
+            </span>
+            <span className="truncate text-xs text-white/60">{storeName}</span>
+          </div>
+        )}
 
         <main className="px-3 pt-2.5 pb-28 md:px-5 md:py-4">
           <div key={pathname} className="page-enter">

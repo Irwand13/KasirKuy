@@ -11,6 +11,7 @@ import { formatAngka } from "@/lib/format";
 import { pesanError } from "@/lib/errors";
 import { createClient } from "@/lib/supabase/client";
 import CustomerBadge from "@/components/CustomerBadge";
+import Ikon from "@/components/Ikon";
 import KonfirmasiDialog from "@/components/KonfirmasiDialog";
 import { ThUrut, useUrutan } from "@/components/KolomUrut";
 import { urutkanBaris } from "@/lib/urutan";
@@ -298,10 +299,12 @@ export default function PelangganClient({
                   <button
                     type="button"
                     className="btn btn-kecil text-danger"
+                    aria-label={`Hapus pelanggan ${c.name}`}
+                    title="Hapus"
                     onClick={() => setKonfirmasiHapus(c)}
                     disabled={busy}
                   >
-                    Hapus
+                    <Ikon nama="sampah" ukuran={16} />
                   </button>
                 </td>
               </tr>

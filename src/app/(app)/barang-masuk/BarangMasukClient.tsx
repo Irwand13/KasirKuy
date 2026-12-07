@@ -10,6 +10,7 @@ import {
   SuccessBanner,
 } from "@/components/AdminUi";
 import KonfirmasiDialog from "@/components/KonfirmasiDialog";
+import Ikon from "@/components/Ikon";
 import Spinner from "@/components/Spinner";
 import {
   formatAngka,
@@ -903,12 +904,13 @@ export default function BarangMasukClient({
                     type="button"
                     className="inline-flex min-h-11 min-w-11 items-center justify-center rounded px-2 md:min-h-9 text-sm font-semibold text-danger hover:underline focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-40"
                     aria-label={`Hapus baris ${index + 1}`}
+                    title="Hapus"
                     disabled={busy || baris.length === 1}
                     onClick={() =>
                       setBaris((prev) => prev.filter((x) => x.key !== b.key))
                     }
                   >
-                    Hapus
+                    <Ikon nama="sampah" ukuran={18} />
                   </button>
                 </td>
               </tr>

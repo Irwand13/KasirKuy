@@ -32,7 +32,9 @@ export type NamaIkon =
   | "uang"
   | "tukar"
   | "kartu"
-  | "panah-bawah";
+  | "panah-bawah"
+  | "lipat-kiri"
+  | "lipat-kanan";
 
 const JALUR: Record<NamaIkon, React.ReactNode> = {
   // Keranjang belanja.
@@ -230,6 +232,9 @@ const JALUR: Record<NamaIkon, React.ReactNode> = {
     </>
   ),
   "panah-bawah": <path d="m6 9 6 6 6-6" />,
+  // Chevron ganda: lipat / munculkan sidebar.
+  "lipat-kiri": <path d="m11 6-6 6 6 6M18 6l-6 6 6 6" />,
+  "lipat-kanan": <path d="m6 6 6 6-6 6M13 6l6 6-6 6" />,
 };
 
 export default function Ikon({

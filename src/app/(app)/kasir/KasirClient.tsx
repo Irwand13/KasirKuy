@@ -1319,13 +1319,15 @@ export default function KasirClient({
                         </p>
                         <button
                           type="button"
-                          className={`inline-flex min-h-11 shrink-0 items-center rounded px-2 text-sm font-semibold text-danger ${fokusInset}`}
+                          className={`inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded px-2 text-danger ${fokusInset}`}
+                          aria-label={`Hapus ${item.name} dari keranjang`}
+                          title="Hapus"
                           onClick={(e) => {
                             e.stopPropagation();
                             deleteItem(i);
                           }}
                         >
-                          Hapus
+                          <Ikon nama="sampah" ukuran={20} />
                         </button>
                       </div>
                       <div className="mt-1.5 grid grid-cols-2 gap-2">
@@ -1611,14 +1613,16 @@ export default function KasirClient({
                         <td>
                           <button
                             type="button"
-                            className={`inline-flex min-h-10 w-full items-center justify-center rounded text-sm font-semibold text-danger hover:underline ${fokusInset}`}
+                            className={`inline-flex min-h-10 w-full items-center justify-center rounded text-danger ${fokusInset}`}
+                            aria-label={`Hapus ${item.name} dari keranjang`}
+                            title="Hapus"
                             onClick={(e) => {
                               e.stopPropagation();
                               deleteItem(i);
                               focusSearch();
                             }}
                           >
-                            Hapus
+                            <Ikon nama="sampah" ukuran={19} />
                           </button>
                         </td>
                       </tr>
@@ -2261,11 +2265,13 @@ export default function KasirClient({
                                 </button>
                                 <button
                                   type="button"
-                                  className="btn"
+                                  className="btn text-danger"
                                   disabled={busy}
+                                  aria-label="Hapus transaksi pending"
+                                  title="Hapus"
                                   onClick={() => setKonfirmasiHapusPending(tx)}
                                 >
-                                  Hapus
+                                  <Ikon nama="sampah" ukuran={18} />
                                 </button>
                               </span>
                             }
