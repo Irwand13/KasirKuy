@@ -838,92 +838,30 @@ details[open] > summary svg[data-ikon="panah-bawah"] {
   }
 }
 
-/* Motif padi khas ELSEA sebagai watermark panel: besar, redup,
-   menempel tepi kanan-bawah, hanya di layar lebar. Warna emas
-   mengikuti padi di logo resmi. */
-.login-padi {
+/* Gambar padi pilihan Irwand di panel login: latar transparan,
+   berdiri di bawah headline. Hanya layar lebar; di HP panel
+   menyusut jadi pita kop tanpa gambar. */
+.login-padi-foto {
   display: none;
 }
 @media (min-width: 1024px) {
-  .login-padi {
+  .login-padi-foto {
     display: block;
-    position: absolute;
-    right: 1.5rem;
-    bottom: 5.5rem;
-    height: 44%;
-    color: #e8a33d;
-    opacity: 0.22;
-    pointer-events: none;
+    width: min(21rem, 62%);
+    margin-top: 1.75rem;
+    animation: login-padi-masuk 520ms cubic-bezier(0.22, 1, 0.36, 1) 160ms
+      backwards;
   }
 }
-
-/* Lembar nota contoh di panel: kertas putih bergerigi di tepi atas
-   dan bawah seperti sobekan printer, miring tipis di atas meja. */
-.login-nota {
-  position: relative;
-  width: 20rem;
-  margin-top: 2.25rem;
-  padding: 1.15rem 1.25rem 1.05rem;
-  background: #fff;
-  /* Nota kertas selalu putih: warna teks dikunci gelap, tidak ikut
-     token yang berbalik di mode gelap. */
-  color: #1c2b26;
-  box-shadow: 0 18px 40px rgb(0 0 0 / 0.35);
-  transform: rotate(-1.2deg);
-  animation: login-nota-masuk 520ms cubic-bezier(0.22, 1, 0.36, 1) 160ms
-    backwards;
-}
-@keyframes login-nota-masuk {
+@keyframes login-padi-masuk {
   from {
     opacity: 0;
-    transform: translateY(16px) rotate(-1.2deg);
+    transform: translateY(16px);
   }
   to {
     opacity: 1;
-    transform: translateY(0) rotate(-1.2deg);
+    transform: translateY(0);
   }
-}
-.login-nota::before,
-.login-nota::after {
-  content: "";
-  position: absolute;
-  left: 0;
-  right: 0;
-  height: 7px;
-  background-repeat: repeat-x;
-  background-size: 14px 7px;
-}
-.login-nota::before {
-  top: -7px;
-  background-image: radial-gradient(
-    circle at 7px 7px,
-    #fff 6.5px,
-    transparent 7px
-  );
-}
-.login-nota::after {
-  bottom: -7px;
-  background-image: radial-gradient(
-    circle at 7px 0,
-    #fff 6.5px,
-    transparent 7px
-  );
-}
-.login-nota-garis {
-  margin: 0.7rem 0;
-  border-top: 1.5px dashed #7e9486;
-}
-.login-nota-total {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  margin-top: 0.7rem;
-  padding-top: 0.55rem;
-  border-top: 3px double #17352a;
-  font-family: var(--font-display);
-  font-size: 1rem;
-  font-weight: 800;
-  letter-spacing: 0.02em;
 }
 
 /* Field login lebih tinggi dari input tabel: target sentuh 44px,
@@ -1007,7 +945,7 @@ details[open] > summary svg[data-ikon="panah-bawah"] {
 
 @media (prefers-reduced-motion: reduce) {
   .login-panel,
-  .login-nota,
+  .login-padi-foto,
   .login-masuk,
   .login-error {
     animation: none;
@@ -1062,9 +1000,9 @@ html.dark .aksi-teks {
 }
 
 /* Teks di atas nota putih login: kunci warna terang-mode. */
-.login-nota .text-ink {
+.login-panel .text-ink {
   color: #1c2b26;
 }
-.login-nota .text-ink-soft {
+.login-panel .text-ink-soft {
   color: #5a6b61;
 }

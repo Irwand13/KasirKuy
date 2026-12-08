@@ -6,42 +6,7 @@ import { pesanError } from "@/lib/errors";
 import Ikon, { LogoKasirKuy } from "@/components/Ikon";
 import Spinner from "@/components/Spinner";
 import { createClient, supabaseConfigured } from "@/lib/supabase/client";
-
-// Baris contoh di lembar nota panel kiri: barang grosir ELSEA apa
-// adanya, angka tabular rata kanan seperti nota cetak toko.
-const CONTOH_NOTA = [
-  { nama: "Beras Premium 25 kg", rincian: "20 × 370.000", jumlah: "7.400.000" },
-  { nama: "Beras Medium 25 kg", rincian: "15 × 335.000", jumlah: "5.025.000" },
-  { nama: "Gula Pasir 50 kg", rincian: "4 × 785.000", jumlah: "3.140.000" },
-];
-
-// Ikon padi besar di panel: ikon "wheat" Lucide (lisensi ISC),
-// referensi dari pencarian ikon 21st.dev yang mengindeks Lucide.
-// Garisnya ditipiskan karena ditampilkan jauh lebih besar dari
-// ukuran ikon aslinya.
-function PadiMotif({ className }: { className?: string }) {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="0.55"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-      className={className}
-    >
-      <path d="M2 22 16 8" />
-      <path d="M3.47 12.53 5 11l1.53 1.53a3.5 3.5 0 0 1 0 4.94L5 19l-1.53-1.53a3.5 3.5 0 0 1 0-4.94Z" />
-      <path d="M7.47 8.53 9 7l1.53 1.53a3.5 3.5 0 0 1 0 4.94L9 15l-1.53-1.53a3.5 3.5 0 0 1 0-4.94Z" />
-      <path d="M11.47 4.53 13 3l1.53 1.53a3.5 3.5 0 0 1 0 4.94L13 11l-1.53-1.53a3.5 3.5 0 0 1 0-4.94Z" />
-      <path d="M20 2h2v2a4 4 0 0 1-4 4h-2V6a4 4 0 0 1 4-4Z" />
-      <path d="M11.47 17.47 13 19l-1.53 1.53a3.5 3.5 0 0 1-4.94 0L5 19l1.53-1.53a3.5 3.5 0 0 1 4.94 0Z" />
-      <path d="M15.47 13.47 17 15l-1.53 1.53a3.5 3.5 0 0 1-4.94 0L9 15l1.53-1.53a3.5 3.5 0 0 1 4.94 0Z" />
-      <path d="M19.47 9.47 21 11l-1.53 1.53a3.5 3.5 0 0 1-4.94 0L13 11l1.53-1.53a3.5 3.5 0 0 1 4.94 0Z" />
-    </svg>
-  );
-}
+import { PADI_IMAGE } from "@/lib/padi-image";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -86,11 +51,10 @@ export default function LoginPage() {
 
   return (
     <main className="grid min-h-dvh grid-rows-[auto_1fr] lg:grid-cols-[1.05fr_1fr] lg:grid-rows-1">
-      {/* Panel merek: meja pine dengan lembar nota ELSEA di atasnya.
-          Di HP panel menyusut jadi pita kop, nota disembunyikan —
+      {/* Panel merek teal dengan gambar padi pilihan Irwand.
+          Di HP panel menyusut jadi pita kop, gambar disembunyikan —
           form yang utama, bukan hiasannya. */}
       <section aria-hidden="true" className="login-panel relative overflow-hidden">
-        <PadiMotif className="login-padi" />
         <div className="relative flex items-center gap-2.5">
           <LogoKasirKuy ukuran={30} className="text-[#e7ebe8]" />
           <span className="font-display text-lg font-extrabold tracking-tight text-[#e7ebe8]">
@@ -109,37 +73,8 @@ export default function LoginPage() {
             Sembako lengkap untuk warung dan toko.
           </p>
 
-          <div className="login-nota">
-            <p className="font-display text-center text-sm font-extrabold tracking-wide">
-              ELSEA GROSIR
-            </p>
-            <p className="mt-0.5 text-center text-[11px] leading-snug text-ink-soft">
-              Jl. Balai Desa Kepuharjo, Ngijo
-              <br />
-              Karangploso, Malang
-            </p>
-            <div className="login-nota-garis" />
-            <dl className="space-y-2 text-[13px]">
-              {CONTOH_NOTA.map((baris) => (
-                <div key={baris.nama}>
-                  <dt className="font-medium">{baris.nama}</dt>
-                  <dd className="flex items-baseline justify-between text-ink-soft">
-                    <span>{baris.rincian}</span>
-                    <span className="font-medium text-ink">
-                      {baris.jumlah}
-                    </span>
-                  </dd>
-                </div>
-              ))}
-            </dl>
-            <div className="login-nota-total">
-              <span>TOTAL</span>
-              <span>15.565.000</span>
-            </div>
-            <p className="mt-2 text-center text-[11px] text-ink-soft">
-              Terima kasih sudah belanja di ELSEA.
-            </p>
-          </div>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={PADI_IMAGE} alt="" className="login-padi-foto" />
         </div>
 
         <p className="login-panel-kaki relative">
