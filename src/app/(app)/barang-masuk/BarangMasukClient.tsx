@@ -16,19 +16,15 @@ import {
   formatAngka,
   formatRupiah,
   formatTanggal,
-  formatTanggalJam,
   hariIniWib,
   parseRupiahInput,
 } from "@/lib/format";
 import { pesanError } from "@/lib/errors";
 import { createClient } from "@/lib/supabase/client";
-import { hariBerikutnya } from "@/lib/tanggal";
-import type { Product, StockMovement, StockReceipt, Supplier } from "@/lib/types";
+import type { Product, StockReceipt, Supplier } from "@/lib/types";
 
 const SELECT_RECEIPTS =
   "*, suppliers(name), profiles:profiles!stock_receipts_created_by_fkey(name), stock_movements(*, products(name))";
-const SELECT_LEGACY =
-  "*, products(name), profiles:profiles!stock_movements_user_id_fkey(name)";
 
 interface Baris {
   key: number;
@@ -53,19 +49,16 @@ export default function BarangMasukClient({
   initialProducts,
   initialSuppliers,
   initialReceipts,
-  initialLegacy,
   initialError,
 }: {
   initialProducts: Product[];
   initialSuppliers: Supplier[];
   initialReceipts: StockReceipt[];
-  initialLegacy: StockMovement[];
   initialError: string | null;
 }) {
   const [products, setProducts] = useState(initialProducts);
   const [suppliers, setSuppliers] = useState(initialSuppliers);
   const [receipts, setReceipts] = useState(initialReceipts);
-  const [legacy, setLegacy] = useState(initialLegacy);
   const [error, setError] = useState<string | null>(initialError);
   const [info, setInfo] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -223,33 +216,9 @@ export default function BarangMasukClient({
     if (sampaiTgl) receiptReq = receiptReq.lte("receipt_date", sampaiTgl);
     if (supplier) receiptReq = receiptReq.eq("supplier_id", supplier);
 
-    let legacyReq = supabase
-      .from("stock_movements")
-      .select(SELECT_LEGACY)
-      .eq("type", "in")
-      .is("receipt_id", null)
-      .order("created_at", { ascending: false })
-      .limit(100);
-    if (dariTgl)
-      legacyReq = legacyReq.gte("created_at", `${dariTgl}T00:00:00+07:00`);
-    if (sampaiTgl)
-      legacyReq = legacyReq.lt(
-        "created_at",
-        `${hariBerikutnya(sampaiTgl)}T00:00:00+07:00`,
-      );
-
-    const [receiptRes, legacyRes] = await Promise.all([
-      receiptReq,
-      // Entri satuan lama tidak punya supplier; sembunyikan saat
-      // filter supplier aktif.
-      supplier
-        ? Promise.resolve({ data: [], error: null })
-        : legacyReq,
-    ]);
+    const receiptRes = await receiptReq;
     if (receiptRes.error) setError(pesanError(receiptRes.error));
     else setReceipts((receiptRes.data ?? []) as unknown as StockReceipt[]);
-    if (legacyRes.error) setError(pesanError(legacyRes.error));
-    else setLegacy((legacyRes.data ?? []) as StockMovement[]);
   }
 
   async function simpanSupplier() {
@@ -1205,47 +1174,6 @@ export default function BarangMasukClient({
           </tbody>
         </table>
       </div>
-
-      {legacy.length > 0 && (
-        <>
-          <h2 className="mb-2 text-[1.05rem] font-extrabold">
-            Barang Masuk Satuan (catatan lama)
-          </h2>
-          <div className="sheet overflow-x-auto">
-            <table className="tbl tbl-lebar">
-              <caption className="sr-only">
-                Barang masuk satuan catatan lama
-              </caption>
-              <thead>
-                <tr>
-                  <th style={{ width: 160 }}>Tanggal</th>
-                  <th style={{ minWidth: 190 }}>Produk</th>
-                  <th className="num" style={{ width: 120 }}>
-                    Qty Masuk
-                  </th>
-                  <th style={{ width: 220 }}>Catatan</th>
-                  <th style={{ width: 140 }}>Oleh</th>
-                </tr>
-              </thead>
-              <tbody>
-                {legacy.map((m) => (
-                  <tr key={m.id}>
-                    <td className="whitespace-nowrap">
-                      {formatTanggalJam(m.created_at)}
-                    </td>
-                    <td className="font-medium">{m.products?.name ?? "—"}</td>
-                    <td className="num font-semibold">
-                      +{formatAngka(m.qty)}
-                    </td>
-                    <td>{m.note ?? "—"}</td>
-                    <td>{m.profiles?.name ?? "—"}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </>
-      )}
 
       {dropdownKey !== null &&
         dropdownRect &&
