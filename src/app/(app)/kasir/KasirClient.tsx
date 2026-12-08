@@ -42,6 +42,11 @@ import {
   type KatalogPelanggan,
   type KatalogProduk,
 } from "@/lib/katalog-cache";
+import {
+  pesanGagalSimpanPelanggan,
+  rapikanNamaPelanggan,
+  validasiPelangganBaru,
+} from "@/lib/pelanggan-baru";
 import { createClient } from "@/lib/supabase/client";
 import { stokTersedia } from "@/lib/stok-pending";
 import type {
@@ -175,6 +180,13 @@ export default function KasirClient({
   const [custResults, setCustResults] = useState<KatalogPelanggan[]>([]);
   const [custHighlight, setCustHighlight] = useState(0);
   const [custLoading, setCustLoading] = useState(false);
+  // Form tambah pelanggan langsung di pemilih, tanpa pindah tab.
+  const [tambahCustOpen, setTambahCustOpen] = useState(false);
+  const [custBaruNama, setCustBaruNama] = useState("");
+  const [custBaruTipe, setCustBaruTipe] = useState<CustomerType>("umum");
+  const [custBaruTelepon, setCustBaruTelepon] = useState("");
+  const [custBaruError, setCustBaruError] = useState<string | null>(null);
+  const [custBaruBusy, setCustBaruBusy] = useState(false);
 
   // Panel pending
   const [pendingList, setPendingList] = useState<Transaction[]>([]);
@@ -623,7 +635,79 @@ export default function KasirClient({
   function openCustomer() {
     setCustQuery("");
     setCustHighlight(0);
+    setTambahCustOpen(false);
+    setCustBaruError(null);
     setModal("customer");
+  }
+
+  function bukaTambahCustomer() {
+    // Nama yang sudah diketik di pencarian jadi isian awal form.
+    setCustBaruNama(custQuery.trim());
+    setCustBaruTipe("umum");
+    setCustBaruTelepon("");
+    setCustBaruError(null);
+    setTambahCustOpen(true);
+  }
+
+  async function simpanCustomerBaru(e: React.FormEvent) {
+    e.preventDefault();
+    if (custBaruBusy) return;
+    const dikenal = katalog?.customers ?? custResults;
+    const masalah = validasiPelangganBaru(
+      { nama: custBaruNama, tipe: custBaruTipe, telepon: custBaruTelepon },
+      dikenal,
+    );
+    if (masalah) {
+      setCustBaruError(masalah);
+      return;
+    }
+    setCustBaruBusy(true);
+    setCustBaruError(null);
+    try {
+      const { data, error } = await supabase
+        .from("customers")
+        .insert({
+          name: rapikanNamaPelanggan(custBaruNama),
+          phone: custBaruTelepon.trim() || null,
+          address: null,
+          type: custBaruTipe,
+        })
+        .select("id, name, type, phone, address")
+        .single();
+      if (error) {
+        setCustBaruError(pesanGagalSimpanPelanggan(error));
+        return;
+      }
+      const baru: KatalogPelanggan = {
+        id: data.id,
+        name: data.name,
+        type: data.type === "reseller" ? "reseller" : "umum",
+        phone: data.phone,
+        address: data.address,
+      };
+      // Masukkan ke cache katalog supaya pencarian berikutnya langsung
+      // menemukannya tanpa menunggu penyegaran berkala.
+      if (katalog) {
+        const segar: Katalog = {
+          ...katalog,
+          customers: [...katalog.customers, baru].sort((a, b) =>
+            a.name.localeCompare(b.name),
+          ),
+        };
+        setKatalog(segar);
+        simpanCacheKatalog(segar);
+      }
+      setTambahCustOpen(false);
+      chooseCustomer(baru);
+      setNotice({
+        kind: "ok",
+        text: `Pelanggan "${baru.name}" ditambahkan dan langsung dipilih.`,
+      });
+    } catch (err) {
+      setCustBaruError(`Menyimpan pelanggan gagal: ${pesanError(err)}`);
+    } finally {
+      setCustBaruBusy(false);
+    }
   }
 
   function chooseCustomer(c: KatalogPelanggan) {
@@ -2353,7 +2437,8 @@ export default function KasirClient({
               {!custLoading && custResults.length === 0 ? (
                 <p className="px-3 py-3 text-sm text-ink-soft">
                   Pelanggan &ldquo;{custQuery.trim()}&rdquo; tidak ditemukan.
-                  Coba kata lain, atau tutup dan lanjutkan sebagai UMUM.
+                  Tambahkan lewat tombol di bawah, atau tutup dan lanjutkan
+                  sebagai UMUM.
                 </p>
               ) : (
                 custResults.map((c, i) => (
@@ -2383,6 +2468,94 @@ export default function KasirClient({
                 ))
               )}
             </div>
+            {!tambahCustOpen ? (
+              <button
+                type="button"
+                className="btn w-full"
+                onClick={bukaTambahCustomer}
+              >
+                + Tambah Pelanggan
+              </button>
+            ) : (
+              <form
+                onSubmit={simpanCustomerBaru}
+                className="space-y-3 rounded-md border border-line bg-paper px-3 py-3"
+              >
+                <p className="text-sm font-bold">Pelanggan baru</p>
+                {custBaruError && (
+                  <p
+                    role="alert"
+                    className="rounded-md border border-danger/40 bg-danger/10 px-3 py-2 text-sm font-semibold text-danger"
+                  >
+                    {custBaruError}
+                  </p>
+                )}
+                <label className="block text-sm">
+                  <span className="mb-1 block font-semibold">Nama</span>
+                  <input
+                    className="input"
+                    value={custBaruNama}
+                    onChange={(e) => setCustBaruNama(e.target.value)}
+                    placeholder="Nama pelanggan"
+                    autoFocus
+                    required
+                  />
+                </label>
+                <div className="grid grid-cols-2 gap-3">
+                  <label className="block text-sm">
+                    <span className="mb-1 block font-semibold">Tipe</span>
+                    <select
+                      className="input"
+                      value={custBaruTipe}
+                      onChange={(e) =>
+                        setCustBaruTipe(e.target.value as CustomerType)
+                      }
+                    >
+                      <option value="umum">Umum</option>
+                      <option value="reseller">Reseller</option>
+                    </select>
+                  </label>
+                  <label className="block text-sm">
+                    <span className="mb-1 block font-semibold">
+                      Telepon <span className="text-ink-soft">(opsional)</span>
+                    </span>
+                    <input
+                      className="input"
+                      value={custBaruTelepon}
+                      onChange={(e) => setCustBaruTelepon(e.target.value)}
+                      inputMode="tel"
+                      placeholder="08…"
+                    />
+                  </label>
+                </div>
+                <div className="flex gap-2">
+                  <button
+                    type="submit"
+                    className="btn btn-primary flex-1"
+                    disabled={custBaruBusy}
+                  >
+                    {custBaruBusy ? (
+                      <>
+                        <Spinner /> Menyimpan…
+                      </>
+                    ) : (
+                      "Simpan & Pilih"
+                    )}
+                  </button>
+                  <button
+                    type="button"
+                    className="btn"
+                    onClick={() => {
+                      setTambahCustOpen(false);
+                      setCustBaruError(null);
+                    }}
+                    disabled={custBaruBusy}
+                  >
+                    Batal
+                  </button>
+                </div>
+              </form>
+            )}
           </div>
         </div>
       )}
