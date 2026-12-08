@@ -39,7 +39,8 @@ export type NamaIkon =
   | "mata"
   | "mata-tutup"
   | "bulan"
-  | "matahari";
+  | "matahari"
+  | "centang";
 
 const JALUR: Record<NamaIkon, React.ReactNode> = {
   // Keranjang belanja.
@@ -265,6 +266,14 @@ const JALUR: Record<NamaIkon, React.ReactNode> = {
   ),
   // Bulan: ganti ke mode gelap.
   bulan: <path d="M20.5 14.5A8.5 8.5 0 1 1 9.5 3.5a7 7 0 0 0 11 11z" />,
+  // Centang dalam lingkaran: pesan sukses. Kelas di jalurnya dipakai
+  // animasi gambar-sendiri di globals.css (.ikon-sukses).
+  centang: (
+    <>
+      <circle className="sukses-lingkaran" cx="12" cy="12" r="9" />
+      <path className="sukses-centang" d="m8 12.5 2.7 2.7L16.5 9" />
+    </>
+  ),
   // Matahari: ganti ke mode terang.
   matahari: (
     <>
@@ -294,6 +303,7 @@ export default function Ikon({
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden="true"
+      data-ikon={nama}
       className={className}
       style={{ flex: "none" }}
     >
@@ -328,7 +338,7 @@ export function LogoKasirKuy({
     >
       <path d="M5.5 8h13l-1.1 11a2 2 0 0 1-2 1.8H8.6a2 2 0 0 1-2-1.8z" />
       <path d="M9 10.5V6.8a3 3 0 0 1 6 0v3.7" />
-      <path d="m9.3 14.6 2 2 3.6-3.8" />
+      <path className="logo-centang" d="m9.3 14.6 2 2 3.6-3.8" />
     </svg>
   );
 }

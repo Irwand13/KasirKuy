@@ -1337,6 +1337,9 @@ export default function KasirClient({
               : "flex items-center gap-2 rounded-md border border-danger/40 bg-danger/10 py-1 pr-1 pl-3 text-sm font-medium text-danger"
           }
         >
+          {notice.kind === "ok" && (
+            <Ikon nama="centang" ukuran={19} className="ikon-sukses" />
+          )}
           <span className="min-w-0 flex-1">{notice.text}</span>
           <button
             type="button"

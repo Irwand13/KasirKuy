@@ -468,6 +468,130 @@ a:focus-visible {
   }
 }
 
+/* Animasi ikon: gerak mikro saja, transform/opacity, tanpa loop
+   mengganggu dan tanpa menggeser layout. Ikon ditarget lewat
+   data-ikon dari Ikon.tsx. Hover hanya di perangkat berpointer
+   supaya tidak lengket sesudah sentuhan di HP. */
+.menu-utama svg[data-ikon],
+button svg[data-ikon],
+summary svg[data-ikon] {
+  transition: transform 160ms ease;
+}
+@media (hover: hover) {
+  /* Menu sidebar/nav bawah: ikon naik sedikit saat diarahi. */
+  .menu-utama a:hover svg[data-ikon],
+  .menu-utama button:hover svg[data-ikon] {
+    transform: translateY(-1.5px) scale(1.1);
+  }
+  /* Dompet tombol Bayar condong maju; sampah miring seperti mau
+     diangkat; unduh turun; cetak naik; keluar meluncur keluar. */
+  .btn-primary:hover svg[data-ikon="dompet"] {
+    transform: translateX(2px) rotate(-5deg);
+  }
+  button:hover svg[data-ikon="sampah"] {
+    transform: rotate(-8deg) translateY(-1px);
+    transform-origin: 50% 85%;
+  }
+  button:hover svg[data-ikon="unduh"] {
+    transform: translateY(2px);
+  }
+  button:hover svg[data-ikon="cetak"],
+  summary:hover svg[data-ikon="cetak"] {
+    transform: translateY(-1.5px);
+  }
+  button:hover svg[data-ikon="keluar"] {
+    transform: translateX(2.5px);
+  }
+  button:hover svg[data-ikon="tambah"] {
+    transform: rotate(90deg);
+  }
+  button:hover svg[data-ikon="tutup"] {
+    transform: rotate(90deg);
+  }
+  button:hover svg[data-ikon="pensil"] {
+    transform: rotate(-8deg) translate(0.5px, -0.5px);
+  }
+  button:hover svg[data-ikon="segarkan"]:not(.animate-spin) {
+    transform: rotate(50deg);
+  }
+  button:hover svg[data-ikon="bulan"],
+  button:hover svg[data-ikon="matahari"] {
+    transform: rotate(22deg);
+  }
+  button:hover svg[data-ikon="mata"],
+  button:hover svg[data-ikon="mata-tutup"] {
+    transform: scale(1.12);
+  }
+  button:hover svg[data-ikon="ganti"] {
+    transform: scale(1.12);
+  }
+  button:hover svg[data-ikon="lipat-kiri"] {
+    transform: translateX(-2px);
+  }
+  button:hover svg[data-ikon="lipat-kanan"] {
+    transform: translateX(2px);
+  }
+}
+/* Ikon menu aktif memantul sekali saat halaman berganti: pemilih
+   aria-current baru cocok, animasinya jalan sekali lalu diam. */
+.menu-utama [aria-current="page"] svg[data-ikon] {
+  animation: ikon-aktif-pop 320ms cubic-bezier(0.22, 1.4, 0.36, 1);
+}
+@keyframes ikon-aktif-pop {
+  0% {
+    transform: scale(0.8);
+  }
+  60% {
+    transform: scale(1.18);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+/* Chevron lipatan (Cetak:, kategori) berputar saat terbuka. */
+details[open] > summary svg[data-ikon="panah-bawah"] {
+  transform: rotate(180deg);
+}
+/* Centang sukses menggambar dirinya sekali saat pesan muncul. */
+.ikon-sukses .sukses-lingkaran {
+  stroke-dasharray: 57;
+  animation: sukses-gambar 420ms ease-out backwards;
+}
+.ikon-sukses .sukses-centang {
+  stroke-dasharray: 13;
+  animation: sukses-gambar 300ms ease-out 260ms backwards;
+}
+@keyframes sukses-gambar {
+  from {
+    stroke-dashoffset: var(--dash, 57);
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+.ikon-sukses .sukses-centang {
+  --dash: 13;
+}
+/* Centang logo menggambar sekali saat aplikasi dibuka. */
+.logo-centang {
+  stroke-dasharray: 9;
+  animation: sukses-gambar 450ms ease-out 250ms backwards;
+  --dash: 9;
+}
+@media (prefers-reduced-motion: reduce) {
+  .menu-utama svg[data-ikon],
+  button svg[data-ikon],
+  summary svg[data-ikon] {
+    transition: none;
+  }
+  .menu-utama [aria-current="page"] svg[data-ikon],
+  .ikon-sukses .sukses-lingkaran,
+  .ikon-sukses .sukses-centang,
+  .logo-centang {
+    animation: none;
+  }
+}
+
 /* Aksi teks kasir: prioritas rendah, tanpa kotak — tombol kotak
    berjajar sama besar adalah slop. Ikon garis + label, target 44px. */
 .aksi-teks {

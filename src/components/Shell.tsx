@@ -152,7 +152,7 @@ export default function Shell({
             <Ikon nama="lipat-kiri" ukuran={19} />
           </button>
         </div>
-        <nav aria-label="Menu utama" className="flex-1 overflow-y-auto px-2 py-2">
+        <nav aria-label="Menu utama" className="menu-utama flex-1 overflow-y-auto px-2 py-2">
           {grup.map((g) => (
             <div key={g.judul} className="mb-3 last:mb-0">
               {/* white/65 = 6,5:1 di pine; white/45 lama hanya 4,0:1. */}
@@ -260,7 +260,7 @@ export default function Shell({
       {/* Navigasi bawah HP: menu utama selalu terjangkau jempol. */}
       <nav
         aria-label="Menu utama"
-        className="desktop-hidden fixed inset-x-0 bottom-0 z-40 border-t-2 border-accent bg-pine text-white"
+        className="menu-utama desktop-hidden fixed inset-x-0 bottom-0 z-40 border-t-2 border-accent bg-pine text-white"
         style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
       >
         <div
@@ -344,7 +344,7 @@ export default function Shell({
               </button>
             </div>
             {itemLainnya.length > 0 && (
-              <div className="py-1">
+              <div className="menu-utama py-1">
                 {itemLainnya.map((item) => {
                   const aktif = itemAktif(item);
                   return (
