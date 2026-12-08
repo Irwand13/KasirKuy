@@ -6,6 +6,7 @@ import CustomerBadge from "@/components/CustomerBadge";
 import KonfirmasiDialog from "@/components/KonfirmasiDialog";
 import { ThUrut, useUrutan } from "@/components/KolomUrut";
 import Spinner from "@/components/Spinner";
+import TombolAntreanCetak from "@/components/TombolAntreanCetak";
 import PrintModeToggle, { usePrintMode } from "@/components/PrintModeToggle";
 import Receipt from "@/components/Receipt";
 import { pantauTitipan, titipCetakDiToko } from "@/lib/antrean-cetak";
@@ -515,6 +516,8 @@ export default function RiwayatClient({
           </div>
         </div>
       </div>
+
+      <TombolAntreanCetak />
 
       {selected && (
         <div
