@@ -1,268 +1,146 @@
 # KasirKuy
 
-Sistem kasir online untuk **TOKO ELSEA — ELSEA GROSIR** (grosir beras
-dan sembako, Jl. Balai Desa Kepuharjo, Ngijo, Karangploso, Malang).
-Dibangun khusus untuk alur grosir: transaksi besar, pelanggan reseller,
-nota pending, dan printer dot matrix lama yang masih dipakai toko.
+Sistem kasir online untuk **TOKO ELSEA — ELSEA GROSIR**, grosir beras
+dan sembako di Jl. Balai Desa Kepuharjo, Ngijo, Karangploso, Malang.
 
-**Stack:** Next.js + Supabase (Postgres + Auth, Row Level Security,
-RPC atomik) + Vercel. Satu web untuk satu toko — data tiap toko
-terpisah total di database dan deployment sendiri-sendiri.
+KasirKuy dibuat mengikuti cara kerja grosir yang sebenarnya: transaksi
+bernilai besar, pelanggan reseller yang dapat potongan, nota yang
+belum selesai dibayar, stok gudang yang harus selalu cocok, dan
+printer struk dot matrix lama yang masih dipakai toko. Satu web untuk
+satu toko, data toko terpisah total dari toko lain.
 
-Tanpa scanner barcode, tanpa payment gateway (bayar manual), tanpa
-piutang/tempo. Internet toko wajib ada; katalog kasir di-cache lokal
-di browser supaya pencarian instan walau internet lambat.
+Tanpa scanner barcode, tanpa payment gateway (pembayaran manual
+tunai/transfer), dan tanpa piutang atau tempo. Internet toko wajib
+ada, tetapi katalog produk tersimpan di browser kasir supaya
+pencarian tetap instan walau internet lambat.
 
-## Fitur per menu
+## Kasir
 
-### Kasir
+Layar utama untuk melayani pembeli. Semua serba klik dan tombol,
+tanpa shortcut keyboard, supaya gampang dipakai siapa pun yang jaga.
 
-- Layar kasir klik/tombol, tanpa shortcut keyboard; qty pakai tombol
-  −/+ dan input angka.
-- Cari produk dari katalog lokal (instan), tombol **Daftar** untuk
-  memilih dari daftar per kategori.
-- **Harga terkunci ke master Produk** — tidak bisa diubah saat
-  transaksi. Potongan harga hanya lewat diskon.
-- Pelanggan **Umum** dan **Reseller** (badge tampil di kasir dan
-  riwayat). Diskon per item dan diskon total **khusus reseller**,
-  dikunci di tampilan dan ditegakkan ulang di server.
-- **Nota pending**: transaksi bisa disimpan dulu dan dilanjutkan
-  nanti. Stok nota pending **ditahan** — barang yang sudah dijanjikan
-  ke nota pending tidak bisa terjual ke pembeli lain sampai pending
-  dibayar atau dihapus.
-- Bayar tunai/transfer, kembalian terhitung, struk tercetak otomatis
-  sesudah pembayaran.
-- Pilihan alat cetak hanya tampil di desktop; di HP disembunyikan
-  karena memang tidak bisa print dari sana.
+- Cari produk dengan mengetik nama, atau pilih dari daftar per
+  kategori lewat tombol **Daftar**.
+- Qty diatur dengan tombol −/+ atau diketik langsung.
+- **Harga terkunci ke data produk.** Kasir tidak bisa mengubah harga
+  saat transaksi; potongan hanya lewat diskon, jadi tidak ada harga
+  yang berubah diam-diam.
+- Pelanggan dibedakan **Umum** dan **Reseller**. Diskon per barang
+  dan diskon total hanya bisa diberikan ke reseller, pelanggan umum
+  tidak bisa diberi diskon.
+- Transaksi yang belum selesai bisa disimpan sebagai **nota
+  pending** lalu dilanjutkan nanti, misalnya pembeli masih ambil
+  barang tambahan. Selama pending, stok barang di nota itu
+  **ditahan** dan tidak bisa terjual ke pembeli lain, jadi barang
+  yang sudah dijanjikan tidak kehabisan di tengah jalan.
+- Sesudah bayar, kembalian terhitung otomatis dan struk tercetak
+  sendiri. Nomor invoice urut per hari dengan format yang sama
+  seperti aplikasi lama toko.
 
-### Produk
+## Produk
 
-- Master produk: nama, merk, barcode (boleh kosong), kategori,
-  harga jual, harga beli, margin, stok baik dan stok rusak.
-- Kategori dikelola dari halaman Produk (bukan menu terpisah).
-- **Import & export Excel** untuk memasukkan ratusan produk sekaligus.
-- Produk tidak dihapus permanen, hanya **dinonaktifkan** supaya
-  riwayat transaksi lama tetap utuh; bisa diaktifkan lagi kapan saja.
-- Hubungan **buka eceran** diatur di sini: produk kemasan besar
-  terhubung ke produk ecerannya (mis. 1 dus = 40 pcs).
+Tempat mengelola semua barang yang dijual: nama, merk, kategori,
+harga jual, harga beli, dan stok. Margin keuntungan tiap produk
+langsung kelihatan.
 
-### Barang Masuk
+- Kategori barang dikelola dari halaman ini juga.
+- Ratusan produk bisa dimasukkan sekaligus lewat **import Excel**,
+  dan daftar produk bisa di-export kembali ke Excel.
+- Produk yang sudah tidak dijual cukup **dinonaktifkan**: hilang
+  dari kasir, tetapi riwayat penjualan lamanya tetap utuh. Bisa
+  diaktifkan lagi kapan saja.
+- Produk kemasan besar bisa dihubungkan ke produk ecerannya,
+  misalnya 1 dus terhubung ke 40 pcs, untuk fitur buka eceran di
+  gudang.
 
-- Catat pengiriman per supplier: satu pengiriman berisi banyak
-  barang, disimpan sekali, stok langsung bertambah.
-- Harga beli produk menjadi **rata-rata tertimbang** stok lama dan
-  barang yang baru masuk.
-- Riwayat pengiriman dengan filter tanggal dan supplier, plus panel
-  ringkasan pengiriman yang sedang diisi.
+## Barang Masuk
 
-### Stok Gudang
+Untuk mencatat barang datang dari supplier. Satu pengiriman bisa
+berisi banyak barang sekaligus dan disimpan sekali, stok langsung
+bertambah sesuai isinya.
 
-Segmen tab **Ringkasan / Opname / Buka Eceran / Mutasi**:
+Harga beli produk menyesuaikan otomatis menjadi rata-rata tertimbang
+antara stok lama dan barang yang baru masuk, jadi perhitungan laba
+tetap masuk akal walau harga dari supplier naik-turun. Riwayat
+pengiriman bisa difilter berdasarkan tanggal dan supplier.
 
-- Ringkasan: produk aktif, total stok baik/rusak, nilai stok (harga
-  jual dan modal), stok menipis dengan bar level, **peringatan stok
-  & saran order** dari laju penjualan 30 hari terakhir, dan tabel
-  stok semua produk (fisik, tertahan pending, tersedia).
-- **Stok opname**: isi hasil hitung fisik, selisihnya dicatat sebagai
-  koreksi.
-- **Buka eceran**: kemasan besar dibuka menjadi eceran, stok dan
-  harga beli eceran terhitung otomatis.
-- Riwayat mutasi stok terakhir dengan filter jenis mutasi.
+## Stok Gudang
 
-### Pelanggan
+Pusat kendali persediaan, terbagi empat tab:
 
-- Daftar pelanggan bernama selain pelanggan umum, tipe Umum/Reseller.
-  Tipe reseller membuka diskon di kasir.
+- **Ringkasan** — jumlah produk aktif, total stok baik dan rusak,
+  nilai stok dalam rupiah (harga jual dan modal), daftar stok
+  menipis, dan **peringatan stok & saran order**: aplikasi menghitung
+  laju penjualan tiap barang dan memperkirakan kapan habis, lalu
+  menyarankan berapa yang perlu dipesan lagi.
+- **Opname** — mencocokkan stok di aplikasi dengan hitungan fisik di
+  gudang; selisihnya tercatat sebagai koreksi.
+- **Buka Eceran** — membuka kemasan besar menjadi eceran. Stok
+  kemasan berkurang, stok eceran bertambah, dan harga beli eceran
+  terhitung sendiri dari harga kemasannya.
+- **Mutasi** — riwayat semua pergerakan stok: masuk, terjual,
+  koreksi, pindah ke rusak, dan buka eceran.
 
-### Riwayat Transaksi
+Stok dibedakan **baik** dan **rusak**, dan stok tidak akan pernah
+minus: penjualan yang melebihi stok tersedia ditolak aplikasi.
 
-- Semua penjualan selesai dan void, berpaginasi, filter tanggal.
-- Pencarian bisa **nomor invoice, nama pelanggan, atau nama barang**
-  di dalam transaksinya.
-- Kolom **Barang** menampilkan isi transaksi (nama + qty) langsung di
-  tabel; klik baris untuk detail dan cetak ulang struk.
-- Transaksi tidak bisa dihapus, hanya **void** khusus owner (stok
-  kembali, jejak audit tetap ada).
+## Pelanggan
 
-### Laporan
+Daftar pelanggan bernama selain pembeli umum, lengkap dengan tipe
+Umum atau Reseller. Pelanggan bertipe reseller otomatis membuka
+fitur diskon saat dipilih di kasir, dan badge Reseller-nya tampil di
+kasir maupun riwayat transaksi.
 
-- Laporan penjualan harian, **laba hari ini**, dan **laba per
-  produk**.
-- Laba dihitung dari snapshot harga beli saat checkout:
-  (harga jual − harga beli) × qty − diskon item − diskon total.
-  Transaksi lama sebelum fitur snapshot modalnya 0, jadi laba
-  tanggal-tanggal lama tampil apa adanya.
+## Riwayat Transaksi
 
-### Pengaturan
+Semua penjualan yang selesai dan yang dibatalkan, lengkap dengan
+isi barangnya langsung di tabel, jadi tidak perlu membuka satu-satu
+untuk tahu transaksi itu isinya apa.
 
-- Nama toko, alamat, telepon, dan pengaturan struk (lebar kertas,
-  kolom) untuk kop nota.
+- Pencarian bisa memakai **nomor invoice, nama pelanggan, atau nama
+  barang** di dalam transaksi.
+- Filter berdasarkan rentang tanggal.
+- Klik transaksi untuk melihat detail dan mencetak ulang struknya.
+- Transaksi tidak bisa dihapus. Kalau salah, transaksi di-**void**:
+  stok kembali seperti semula, tetapi catatannya tetap ada sebagai
+  jejak, jadi penjualan tidak bisa dihilangkan diam-diam.
 
-## Akun & keamanan
+## Laporan
 
-- Dua role: **owner** dan **kasir**. Owner membuka semua menu,
-  melihat semua transaksi, dan bisa void. Kasir hanya Kasir dan
-  Riwayat miliknya sendiri — dikunci Row Level Security di database,
-  bukan hanya disembunyikan di tampilan.
-- Di ELSEA GROSIR keempat admin keluarga semuanya owner.
-- **Tutup tab atau browser = logout**, wajib login lagi. Refresh dan
-  tab kedua saat tab pertama masih terbuka tetap login. Laptop sleep
-  tetap login; tidak ada batas diam/idle timeout.
-- Mode gelap/terang dengan tombol ganti tema, pilihan tersimpan di
-  browser.
-- Anon key aman di browser karena semua tabel dilindungi RLS;
-  `service_role` key tidak dipakai aplikasi sama sekali dan tidak
-  boleh bocor.
-- Stok tidak pernah negatif dan nomor invoice tidak bisa balapan:
-  checkout, pending, void, dan mutasi stok berjalan atomik lewat RPC
-  di database. Format invoice `PJF1-YYMMDD-#####` urut per hari
-  (WIB), sama seperti aplikasi vendor lama.
+Laporan penjualan harian untuk owner: omzet, **laba hari ini**, dan
+**laba per produk** supaya kelihatan barang mana yang paling
+menguntungkan. Laba dihitung dari harga beli pada saat barang
+terjual, bukan harga beli terbaru, jadi angkanya tidak berubah
+belakangan.
 
-## Go-live (sekali saja)
+## Pengaturan
 
-### 1. Buat project Supabase BARU
+Nama toko, alamat, nomor telepon, dan pengaturan struk untuk kop
+nota.
 
-- Buka https://supabase.com/dashboard, buat project baru, region
-  **Southeast Asia (Singapore)**.
-- Satu toko satu project — jangan dicampur dengan project lain,
-  supaya data tidak tercampur dan limit free tier tidak rebutan.
-- Catat database password-nya di tempat aman.
+## Akun dan keamanan
 
-### 2. Jalankan SQL
+Ada dua jenis akun. **Owner** membuka semua menu, melihat semua
+transaksi dari akun mana pun, melihat laporan laba dan harga beli,
+dan bisa membatalkan transaksi. **Kasir** hanya membuka layar kasir
+dan riwayat transaksinya sendiri. Di ELSEA GROSIR, keempat admin
+keluarga semuanya owner supaya bisa gantian pegang kasir, gudang,
+dan laporan.
 
-Di Supabase Dashboard > **SQL Editor**, jalankan berurutan
-(copy-paste isi file, Run, tunggu sukses, lanjut berikutnya):
+Demi keamanan, **menutup tab atau browser otomatis logout** dan
+wajib login lagi untuk lanjut jualan. Memuat ulang halaman tidak
+membuat logout, dan laptop yang tertidur tetap dalam keadaan login.
+Tampilan bisa diganti mode terang atau gelap sesuai selera yang
+jaga.
 
-1. `supabase/migrations/0001_schema.sql` — skema tabel
-2. `supabase/migrations/0002_rls.sql` — Row Level Security
-3. `supabase/migrations/0003_functions.sql` — RPC checkout/pending/void
-4. `supabase/migrations/0004_adjust_stock_tanggal.sql` — barang masuk
-   bisa dicatat dengan tanggal selain hari ini
-5. `supabase/migrations/0005_pelanggan_reseller.sql` — tipe pelanggan
-   umum/reseller; diskon hanya untuk reseller
-6. `supabase/migrations/0006_harga_beli_supplier.sql` — harga beli,
-   snapshot modal, supplier + pengiriman, RPC `receive_stock`.
-   Jalankan SEBELUM deploy aplikasi yang memakainya
-7. `supabase/migrations/0007_buka_eceran.sql` — hubungan kemasan ke
-   eceran + RPC `buka_eceran`
-8. `supabase/migrations/0008_modal_rata_rata.sql` — harga beli
-   rata-rata tertimbang
-9. `supabase/migrations/0009_pending_tahan_stok.sql` — nota pending
-   menahan stok
-10. `supabase/seed.sql` — data awal ELSEA GROSIR (produk WAROK,
-    pelanggan UMUM + BERKAH JAYA, pengaturan toko)
+## Struk dan printer
 
-### 3. Buat akun
+Struk dirancang untuk printer dot matrix **Epson TM-U220B** kertas
+roll 76mm yang sudah ada di toko: teks rapi 40 kolom, nama produk
+panjang dibungkus otomatis, angka rata kanan, dan disobek manual
+karena autocutter tidak dipakai. Aplikasi lama toko tidak diganggu;
+KasirKuy berjalan berdampingan selama masa uji coba.
 
-Di Dashboard > **Authentication > Users > Add user** (centang
-"Auto Confirm User"). Email tidak harus email asli, yang penting
-formatnya email dan diingat buat login, misalnya
-`ade@elseagrosir.local`. Kata sandi beda tiap orang, minimal
-6 karakter, jangan dibagikan lewat grup chat.
-
-Lalu jadikan owner lewat SQL Editor, satu blok per orang:
-
-```sql
-insert into public.profiles (id, name, role)
-select id, 'Nama Orang', 'owner'
-from auth.users
-where email = 'nama@elseagrosir.local'
-on conflict (id) do update set role = 'owner', name = excluded.name;
-```
-
-Nama di situ yang tampil di aplikasi. Tanpa baris profil ini user
-bisa login tapi tidak punya role, dan aplikasi menolak masuk. Untuk
-kasir karyawan, pakai role `'kasir'`. Lupa kata sandi direset dari
-dashboard Authentication (email `.local` tidak menerima email reset).
-
-### 4. Deploy ke Vercel
-
-1. Push repo ini ke GitHub.
-2. Buka https://vercel.com, **Add New > Project**, import repo
-   KasirKuy.
-3. Di **Environment Variables**, isi dari Supabase Dashboard >
-   Project Settings > API:
-   - `NEXT_PUBLIC_SUPABASE_URL` — Project URL
-   - `NEXT_PUBLIC_SUPABASE_ANON_KEY` — anon public key
-4. Deploy, buka URL-nya, login sebagai owner, cek produk muncul,
-   lalu coba satu transaksi kecil dan cetak struknya.
-
-## Printer struk (Epson TM-U220B)
-
-Printer asli toko: **Epson TM-U220B** dot matrix USB, kertas roll
-**76mm**, area cetak ±63mm, **40 kolom** karakter Font A, ESC/POS.
-Autocutter tidak dipakai, struk disobek manual. Format struk sudah
-dirancang untuk itu: teks monospace tepat 40 kolom, nama produk
-panjang dibungkus, angka rata kanan. Di halaman Pengaturan: lebar
-kertas **76** mm, kolom struk **40** — ubah hanya bila ganti
-printer/kertas.
-
-Header tersimpan di printer dari program lama **jangan dimatikan** —
-itu bukan error, kop struk memang diatur dari sana.
-
-Tiga mode cetak, dipilih di layar kasir / detail riwayat desktop
-(pilihan tersimpan di browser laptop kasir):
-
-1. **Jembatan lokal** — agen kecil di laptop toko mencetak teks
-   langsung lewat driver Windows, tanpa dialog print, dan aplikasi
-   lama tidak disentuh. Ini jalur yang dipakai di ELSEA.
-2. **Browser** — dialog print browser lewat driver Windows:
-   pastikan TM-U220B terpilih, skala **100%**, margin **None**, dan
-   header/footer browser dimatikan.
-3. **USB langsung** — raw ESC/POS via WebUSB (Chrome/Edge, HTTPS).
-   Di Windows driver Epson bisa memegang interface printer; mengganti
-   ke WinUSB membuat printer tidak bisa lagi dipakai print biasa
-   sampai driver dikembalikan, jadi aktifkan hanya bila paham
-   konsekuensinya.
-
-Struk tercetak otomatis sesudah pembayaran dan bisa dicetak ulang
-dari Riwayat. Bila mode terpilih gagal (printer mati, kabel lepas),
-transaksi tetap selesai dan aplikasi menawarkan cetak via Browser
-sebagai fallback.
-
-## Catatan jujur free tier
-
-- **Supabase free**: project **pause otomatis bila sekitar 1 minggu
-  tidak ada aktivitas**. Toko yang buka tiap hari tidak kena; kalau
-  libur panjang, klik Restore di dashboard sebelum kasir dipakai.
-- **Tidak ada backup otomatis di free tier.** Backup manual berkala
-  itu wajib: export CSV tabel `products`, `customers`,
-  `transactions`, `transaction_items` seminggu sekali dan simpan di
-  luar Supabase, atau `pg_dump` dari connection string.
-- **Vercel Hobby** gratis untuk penggunaan non-komersial/pribadi.
-  Kalau KasirKuy dijual ke toko lain, naik ke Vercel Pro dan
-  Supabase Pro (backup otomatis, tidak pause).
-- Biaya uji coba satu toko: **Rp0/bulan** di luar internet toko.
-
-## Jalan lokal (pengembangan)
-
-```bash
-npm install
-cp .env.example .env.local   # isi URL + anon key project Supabase
-npm run dev                  # http://localhost:3000
-```
-
-Verifikasi:
-
-```bash
-npm run typecheck   # tsc --noEmit
-npm test            # unit test (vitest)
-npm run test:sql    # uji migrations + RPC di Postgres WASM lokal (PGlite)
-npm run build
-```
-
-## Struktur
-
-- `src/app/(app)/kasir` — layar kasir klik/tombol
-- `src/app/(app)/produk` — master produk + kategori + import/export
-- `src/app/(app)/barang-masuk` — pengiriman per supplier
-- `src/app/(app)/stok` — stok gudang (tab Ringkasan/Opname/Buka
-  Eceran/Mutasi)
-- `src/app/(app)/pelanggan`, `riwayat`, `laporan`, `pengaturan`
-- `src/lib/cart.ts` — logika keranjang murni (teruji unit test)
-- `src/lib/katalog-cache.ts` — cache katalog kasir di localStorage
-- `src/lib/receipt.ts` — format struk teks 40 kolom TM-U220B
-- `src/lib/supabase/cookie-sesi.ts` + `src/lib/tab-sesi.ts` — sesi
-  login: tutup tab/browser otomatis logout
-- `supabase/migrations/` — skema, RLS, RPC atomik
-- `supabase/seed.sql` — data awal toko
+Pilihan alat cetak hanya tampil di komputer kasir. Di HP pilihan itu
+disembunyikan karena memang tidak bisa mencetak dari sana, tetapi
+semua menu lain tetap bisa dibuka dari HP untuk memantau toko.
