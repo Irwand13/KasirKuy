@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { formatAngka, formatTanggalJam, hariIniWib } from "@/lib/format";
 import { rentangHariWib } from "@/lib/tanggal";
+import Ikon from "@/components/Ikon";
 import { createClient } from "@/lib/supabase/client";
 
 interface PrintJobRow {
@@ -41,7 +42,7 @@ const URUTAN_STATUS: PrintJobRow["status"][] = [
 // Kartu riwayat antrean cetak di toko, tata letak mengikuti Daftar
 // Produk di tab Kasir: kepala bergaris pine, saringan, lalu daftar
 // berkelompok status. Status permanen, menyegarkan tiap 5 detik.
-export default function AntreanCetakCard() {
+export default function AntreanCetakCard({ onTutup }: { onTutup?: () => void }) {
   const [jobs, setJobs] = useState<PrintJobRow[] | null>(null);
   const [tanggal, setTanggal] = useState(hariIniWib());
   const [semua, setSemua] = useState(false);
@@ -94,7 +95,7 @@ export default function AntreanCetakCard() {
 
   return (
     <section
-      className="overflow-hidden rounded-md border border-line border-t-[3px] border-t-pine bg-panel"
+      className="flex min-h-0 flex-1 flex-col overflow-hidden bg-panel"
       aria-label="Antrean cetak di toko"
     >
       <div className="border-b-2 border-pine px-4 pt-3 pb-2.5">
@@ -111,6 +112,16 @@ export default function AntreanCetakCard() {
               · struk titipan dicetak laptop kasir
             </span>
           </span>
+          {onTutup && (
+            <button
+              type="button"
+              className="aksi-teks ml-auto min-w-11 justify-center"
+              aria-label="Tutup antrean cetak"
+              onClick={onTutup}
+            >
+              <Ikon nama="tutup" ukuran={16} />
+            </button>
+          )}
         </div>
         <div className="mt-2 flex flex-wrap items-end gap-2">
           <label className="block">
@@ -143,7 +154,7 @@ export default function AntreanCetakCard() {
             Semua
           </button>
           <input
-            className="input min-w-44 flex-1"
+            className="input w-full basis-full"
             placeholder="Saring nomor invoice…"
             aria-label="Saring antrean cetak"
             value={cari}
@@ -153,7 +164,7 @@ export default function AntreanCetakCard() {
         </div>
       </div>
 
-      <div className="max-h-96 overflow-y-auto px-4 py-2">
+      <div className="min-h-0 flex-1 overflow-y-auto px-4 py-2">
         {jobs === null ? (
           <p className="py-8 text-sm text-ink-soft" role="status">
             Memuat antrean…

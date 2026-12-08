@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ErrorBanner, PageHeader, SuccessBanner } from "@/components/AdminUi";
-import AntreanCetakCard from "@/components/AntreanCetakCard";
 import CustomerBadge from "@/components/CustomerBadge";
 import KonfirmasiDialog from "@/components/KonfirmasiDialog";
 import { ThUrut, useUrutan } from "@/components/KolomUrut";
@@ -312,10 +311,6 @@ export default function RiwayatClient({
       />
       <ErrorBanner message={error} />
       <SuccessBanner message={info} />
-
-      <div className="mb-4">
-        <AntreanCetakCard />
-      </div>
 
       <div className="mb-3 flex flex-wrap items-end gap-2">
         <label className="block basis-full sm:w-64 sm:basis-auto">
