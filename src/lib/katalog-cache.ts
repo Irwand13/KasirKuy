@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { CustomerType } from "@/lib/types";
+import { ambilTahananPending } from "./stok-pending";
 
 // Cache katalog kasir di browser (localStorage).
 //
@@ -18,7 +19,10 @@ export interface KatalogProduk {
   merk: string | null;
   category: string | null;
   price: number;
+  // stock_good = stok fisik; stock_held = qty tertahan nota pending.
+  // Tersedia untuk transaksi baru = stock_good - stock_held.
   stock_good: number;
+  stock_held: number;
 }
 
 export interface KatalogPelanggan {
@@ -71,6 +75,7 @@ export function parseKatalog(raw: string | null): Katalog | null {
         category: teksAtauNull(p.category),
         price: angka(p.price),
         stock_good: angka(p.stock_good),
+        stock_held: angka(p.stock_held),
       });
     }
     const customers: KatalogPelanggan[] = [];
@@ -161,7 +166,7 @@ export function cariPelangganKatalog(
 export async function segarkanKatalog(
   supabase: SupabaseClient,
 ): Promise<Katalog> {
-  const [produkRes, pelangganRes] = await Promise.all([
+  const [produkRes, pelangganRes, tahanan] = await Promise.all([
     supabase
       .from("products")
       .select("id, name, merk, price, stock_good, categories(name)")
@@ -173,6 +178,7 @@ export async function segarkanKatalog(
       .select("id, name, type, phone, address")
       .order("name")
       .limit(1000),
+    ambilTahananPending(supabase),
   ]);
   if (produkRes.error) throw produkRes.error;
   if (pelangganRes.error) throw pelangganRes.error;
@@ -193,6 +199,7 @@ export async function segarkanKatalog(
     category: p.categories?.name ?? null,
     price: angka(p.price),
     stock_good: angka(p.stock_good),
+    stock_held: tahanan[p.id] ?? 0,
   }));
   const customers: KatalogPelanggan[] = (
     (pelangganRes.data ?? []) as unknown as {

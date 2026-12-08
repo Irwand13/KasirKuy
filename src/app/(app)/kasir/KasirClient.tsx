@@ -19,6 +19,7 @@ import {
   quickCashAmounts,
   toRpcItems,
   validateCart,
+  stokTersediaItem,
   type CartItem,
 } from "@/lib/cart";
 import {
@@ -40,6 +41,7 @@ import {
   type KatalogProduk,
 } from "@/lib/katalog-cache";
 import { createClient } from "@/lib/supabase/client";
+import { stokTersedia } from "@/lib/stok-pending";
 import type {
   CustomerType,
   PaymentMethod,
@@ -87,6 +89,7 @@ function keKatalogProduk(row: BarisProdukServer): KatalogProduk {
     category: row.categories?.name ?? null,
     price: Number(row.price) || 0,
     stock_good: Number(row.stock_good) || 0,
+    stock_held: 0,
   };
 }
 
@@ -126,6 +129,9 @@ export default function KasirClient({
     type: CustomerType;
   }>({ id: null, name: "UMUM", type: "umum" });
   const [pendingId, setPendingId] = useState<string | null>(null);
+  // Jatah tahanan pending yang sedang dilanjutkan, per produk: qty
+  // pending itu sendiri tidak dihitung melawan keranjang ini.
+  const [jatahSendiri, setJatahSendiri] = useState<Record<string, number>>({});
   const [notice, setNotice] = useState<Notice | null>(null);
   const [receipt, setReceipt] = useState<ReceiptData | null>(null);
   const printer = usePrintMode();
@@ -432,11 +438,16 @@ export default function KasirClient({
     );
     const qtySekarang =
       existingIndex >= 0 ? items[existingIndex].qty : 0;
+    const tertahanLain = Math.max(
+      0,
+      product.stock_held - (jatahSendiri[product.id] ?? 0),
+    );
     const hasil = cekQtyStok(
       product.name,
       qtySekarang + 1,
-      product.stock_good,
+      stokTersedia(product.stock_good, tertahanLain),
       qtySekarang,
+      tertahanLain,
     );
     if (hasil.qty === 0) {
       // Belum ada baris keranjang untuk ditempeli pesan.
@@ -458,6 +469,7 @@ export default function KasirClient({
                 priceMaster: product.price,
                 priceSold: product.price,
                 stockGood: product.stock_good,
+                tertahanPending: tertahanLain,
               }
             : item,
         );
@@ -472,6 +484,7 @@ export default function KasirClient({
           qty: hasil.qty,
           discountPerUnit: 0,
           stockGood: product.stock_good,
+          tertahanPending: tertahanLain,
         },
       ];
     });
@@ -489,13 +502,29 @@ export default function KasirClient({
   function ubahQty(index: number, qtyDiminta: number) {
     const item = items[index];
     if (!item) return;
-    const stokKatalog = katalog?.products.find(
+    const produkKatalog = katalog?.products.find(
       (p) => p.id === item.productId,
-    )?.stock_good;
-    const stok = stokKatalog ?? item.stockGood;
-    const hasil = cekQtyStok(item.name, qtyDiminta, stok, item.qty);
+    );
+    const stokFisik = produkKatalog?.stock_good ?? item.stockGood;
+    const tertahanLain = produkKatalog
+      ? Math.max(
+          0,
+          produkKatalog.stock_held - (jatahSendiri[item.productId] ?? 0),
+        )
+      : (item.tertahanPending ?? 0);
+    const hasil = cekQtyStok(
+      item.name,
+      qtyDiminta,
+      stokTersedia(stokFisik, tertahanLain),
+      item.qty,
+      tertahanLain,
+    );
     catatPesanStok(item.productId, hasil.pesan);
-    updateItem(index, { qty: hasil.qty, stockGood: stok });
+    updateItem(index, {
+      qty: hasil.qty,
+      stockGood: stokFisik,
+      tertahanPending: tertahanLain,
+    });
   }
 
   // Daftar panel: semua produk katalog dikelompokkan per kategori
@@ -557,6 +586,7 @@ export default function KasirClient({
     setSelected(0);
     setDiscountTotal(0);
     setPendingId(null);
+    setJatahSendiri({});
     customerTouchedRef.current = false;
     setCustomer(umum);
     setQuery("");
@@ -723,6 +753,12 @@ export default function KasirClient({
         discountPerUnit:
           item.qty > 0 ? Math.round(item.discount / item.qty) : 0,
         stockGood: product?.stock_good ?? 0,
+        // Tahanan pending LAIN: total tertahan katalog dikurangi
+        // qty pending ini sendiri (jatahnya).
+        tertahanPending: Math.max(
+          0,
+          (product?.stock_held ?? 0) - item.qty,
+        ),
       };
     });
     const custType = tx.customers?.type ?? "umum";
@@ -734,17 +770,23 @@ export default function KasirClient({
         ? loaded.map((item) => ({ ...item, discountPerUnit: 0 }))
         : loaded,
     );
-    // Pending tidak menahan stok: qty lama bisa melebihi stok kini.
-    // Tandai barisnya sejak awal, bukan menunggu pembayaran.
+    // Pending menahan stok: qty pending ini adalah jatahnya sendiri.
+    // Bila stok fisik kini kurang dari jatah (mis. opname), tandai
+    // barisnya sejak awal, bukan menunggu pembayaran.
+    setJatahSendiri(
+      Object.fromEntries(
+        txItems.map((item) => [item.product_id, item.qty]),
+      ),
+    );
     setPesanStok(
       Object.fromEntries(
         loaded
-          .filter((item) => item.qty > item.stockGood)
+          .filter((item) => item.qty > stokTersediaItem(item))
           .map((item) => [
             item.productId,
-            item.stockGood === 0
+            stokTersediaItem(item) === 0
               ? `Stok ${item.name} habis — hapus baris ini atau tunggu stok masuk.`
-              : `Stok ${item.name} hanya ${item.stockGood} — qty ${item.qty} melebihi stok, kurangi sampai ${item.stockGood}.`,
+              : `Stok ${item.name} tersedia ${stokTersediaItem(item)} — qty ${item.qty} melebihi stok, kurangi sampai ${stokTersediaItem(item)}.`,
           ]),
       ),
     );
@@ -788,6 +830,7 @@ export default function KasirClient({
         return;
       }
       setPendingList(pendingList.filter((row) => row.id !== tx.id));
+      void segarkan();
     } catch (err) {
       setPendingError(`Gagal menghapus pending: ${pesanError(err)}`);
     } finally {
@@ -1326,18 +1369,26 @@ export default function KasirClient({
                             : ""}
                           <span
                             className={
-                              product.stock_good <= 0
+                              stokTersedia(product.stock_good, product.stock_held) <= 0
                                 ? "font-bold text-danger"
-                                : product.stock_good <= 10
+                                : stokTersedia(product.stock_good, product.stock_held) <= 10
                                   ? "font-bold text-amber-800"
                                   : ""
                             }
                           >
-                            Stok {formatAngka(product.stock_good)}
-                            {product.stock_good <= 0 ? " (habis)" : ""}
-                            {product.stock_good > 0 &&
+                            Tersedia{" "}
+                            {formatAngka(
+                              stokTersedia(product.stock_good, product.stock_held),
+                            )}
+                            {product.stock_held > 0
+                              ? ` (fisik ${formatAngka(product.stock_good)}, tertahan pending ${formatAngka(product.stock_held)})`
+                              : ""}
+                            {stokTersedia(product.stock_good, product.stock_held) <= 0
+                              ? " (habis)"
+                              : ""}
+                            {stokTersedia(product.stock_good, product.stock_held) > 0 &&
                             (qtyDiKeranjang.get(product.id) ?? 0) >=
-                              product.stock_good
+                              stokTersedia(product.stock_good, product.stock_held)
                               ? " (sudah maks di keranjang)"
                               : ""}
                           </span>
@@ -1362,7 +1413,7 @@ export default function KasirClient({
             ) : (
               <ul>
                 {items.map((item, i) => {
-                  const overStock = item.qty > item.stockGood;
+                  const overStock = item.qty > stokTersediaItem(item);
                   return (
                     <li
                       key={`${item.productId}-${i}`}
@@ -1388,7 +1439,10 @@ export default function KasirClient({
                                 : "text-ink-soft"
                             }`}
                           >
-                            Stok {formatAngka(item.stockGood)}
+                            Tersedia {formatAngka(stokTersediaItem(item))}
+                            {(item.tertahanPending ?? 0) > 0
+                              ? ` (tertahan pending ${formatAngka(item.tertahanPending ?? 0)})`
+                              : ""}
                             {overStock ? " — qty melebihi stok" : ""} · Master{" "}
                             {formatAngka(item.priceMaster)}
                           </span>
@@ -1574,7 +1628,7 @@ export default function KasirClient({
                   </tr>
                 ) : (
                   items.map((item, i) => {
-                    const overStock = item.qty > item.stockGood;
+                    const overStock = item.qty > stokTersediaItem(item);
                     return (
                       <tr
                         key={`${item.productId}-${i}`}
@@ -1601,7 +1655,10 @@ export default function KasirClient({
                                 : "text-ink-soft"
                             }`}
                           >
-                            Stok {formatAngka(item.stockGood)}
+                            Tersedia {formatAngka(stokTersediaItem(item))}
+                            {(item.tertahanPending ?? 0) > 0
+                              ? ` (tertahan pending ${formatAngka(item.tertahanPending ?? 0)})`
+                              : ""}
                             {overStock ? " — qty melebihi stok" : ""}
                           </span>
                           {pesanStok[item.productId] && (
@@ -2473,9 +2530,16 @@ export default function KasirClient({
                       {grup.produk.map((product) => {
                         const diKeranjang =
                           qtyDiKeranjang.get(product.id) ?? 0;
-                        const habis = product.stock_good <= 0;
-                        const penuh =
-                          !habis && diKeranjang >= product.stock_good;
+                        const tersedia = stokTersedia(
+                          product.stock_good,
+                          Math.max(
+                            0,
+                            product.stock_held -
+                              (jatahSendiri[product.id] ?? 0),
+                          ),
+                        );
+                        const habis = tersedia <= 0;
+                        const penuh = !habis && diKeranjang >= tersedia;
                         return (
                           <li key={product.id}>
                             <button
@@ -2502,12 +2566,15 @@ export default function KasirClient({
                                     className={
                                       habis
                                         ? "font-bold text-danger"
-                                        : product.stock_good <= 10
+                                        : tersedia <= 10
                                           ? "font-bold text-amber-800"
                                           : ""
                                     }
                                   >
-                                    Stok {formatAngka(product.stock_good)}
+                                    Tersedia {formatAngka(tersedia)}
+                                    {product.stock_held > 0
+                                      ? ` (tertahan pending ${formatAngka(product.stock_held)})`
+                                      : ""}
                                     {habis ? " (habis)" : ""}
                                     {penuh ? " (sudah maks di keranjang)" : ""}
                                   </span>

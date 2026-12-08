@@ -5,6 +5,7 @@ import {
   totalTerjualPerProduk,
 } from "@/lib/saran-order";
 import { createClient } from "@/lib/supabase/server";
+import { ambilTahananPending } from "@/lib/stok-pending";
 import type { Product, StockMovement } from "@/lib/types";
 import StokClient from "./StokClient";
 
@@ -27,7 +28,7 @@ export default async function StokPage() {
     Date.now() - JENDELA_PENJUALAN_HARI * 24 * 60 * 60 * 1000,
   ).toISOString();
 
-  const [produkRes, mutasiRes, terjualRes, penerimaanRes] =
+  const [produkRes, mutasiRes, terjualRes, penerimaanRes, tertahan] =
     await Promise.all([
       supabase
         .from("products")
@@ -75,6 +76,7 @@ export default async function StokPage() {
         .not("receipt_id", "is", null)
         .order("created_at", { ascending: false })
         .limit(5000),
+      ambilTahananPending(supabase),
     ]);
 
   const penerimaan = (penerimaanRes.data ?? []) as unknown as BarisPenerimaan[];
@@ -101,6 +103,7 @@ export default async function StokPage() {
       initialMovements={(mutasiRes.data ?? []) as StockMovement[]}
       initialTerjual={totalTerjualPerProduk(terjualRes.items)}
       initialSupplierTerakhir={supplierTerakhir}
+      initialTertahan={tertahan}
       initialError={
         produkRes.error?.message ??
         mutasiRes.error?.message ??

@@ -57,6 +57,21 @@ describe("validateCart", () => {
     expect(validateCart([item({ qty: 5, stockGood: 5 })], 0)).toBeNull();
   });
 
+  it("qty melebihi stok tersedia sesudah tahanan pending ditolak", () => {
+    expect(
+      validateCart(
+        [item({ qty: 10, stockGood: 105, tertahanPending: 100 })],
+        0,
+      ),
+    ).toMatch(/tersedia 5 \(tertahan pending 100\)/);
+    expect(
+      validateCart(
+        [item({ qty: 5, stockGood: 105, tertahanPending: 100 })],
+        0,
+      ),
+    ).toBeNull();
+  });
+
   it("diskon item dan diskon total melebihi nilai ditolak", () => {
     expect(validateCart([item({ discountPerUnit: 80000 })], 0, "reseller")).toMatch(
       /Diskon/,

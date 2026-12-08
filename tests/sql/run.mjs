@@ -63,6 +63,7 @@ await db.exec(sql("supabase/migrations/0005_pelanggan_reseller.sql"));
 await db.exec(sql("supabase/migrations/0006_harga_beli_supplier.sql"));
 await db.exec(sql("supabase/migrations/0007_buka_eceran.sql"));
 await db.exec(sql("supabase/migrations/0008_modal_rata_rata.sql"));
+await db.exec(sql("supabase/migrations/0009_pending_tahan_stok.sql"));
 await db.exec(sql("supabase/seed.sql"));
 await db.exec(`
   insert into public.profiles (id, name, role) values
@@ -670,6 +671,95 @@ await expectError(
   () => db.query(`select buka_eceran($1, 1)`, [dus]),
   /Hanya owner/,
 );
+
+console.log("Pending menahan stok: 105 fisik, pending 100, tersedia 5");
+await asUser(OWNER);
+const tahanProduk = (
+  await one(
+    `insert into products (name, price, stock_good)
+     values ('UJI TAHAN PENDING', 1000, 105) returning id`,
+  )
+).id;
+const itemTahan = (qty) =>
+  JSON.stringify([
+    { product_id: tahanProduk, price_sold: 1000, qty, discount: 0 },
+  ]);
+const pendTahan = (
+  await one(`select save_pending(null, $1::jsonb, 0, null) as r`, [
+    itemTahan(100),
+  ])
+).r;
+check(
+  "tahanan pending terbaca 100",
+  Number(
+    (
+      await one(
+        `select qty_tertahan from stok_tertahan_pending()
+         where product_id = $1`,
+        [tahanProduk],
+      )
+    ).qty_tertahan,
+  ) === 100,
+);
+await asUser(KASIR);
+await expectError(
+  "walk-in 10 ditolak, tersedia 5 tertahan pending",
+  () =>
+    db.query(`select checkout(null, $1::jsonb, 0, 10000, 'tunai', null)`, [
+      itemTahan(10),
+    ]),
+  /tersedia 5 \(fisik 105, tertahan pending 100\), diminta 10/,
+);
+await expectError(
+  "pending baru 10 juga ditolak melebihi tersedia",
+  () => db.query(`select save_pending(null, $1::jsonb, 0, null)`, [itemTahan(10)]),
+  /tertahan pending 100/,
+);
+const walkIn5 = (
+  await one(`select checkout(null, $1::jsonb, 0, 5000, 'tunai', null) as r`, [
+    itemTahan(5),
+  ])
+).r;
+check("walk-in 5 lolos memakai stok tersedia", !!walkIn5.invoice_no);
+await asUser(OWNER);
+const pendSelesai = (
+  await one(`select checkout(null, $1::jsonb, 0, 100000, 'tunai', $2) as r`, [
+    itemTahan(100),
+    pendTahan.transaction_id,
+  ])
+).r;
+check(
+  "checkout pending 100 lolos memakai jatah tahanannya",
+  !!pendSelesai.invoice_no &&
+    (await one(`select stock_good from products where id=$1`, [tahanProduk]))
+      .stock_good === 0,
+);
+await db.query(`update products set stock_good = 105 where id = $1`, [
+  tahanProduk,
+]);
+const pendHapus = (
+  await one(`select save_pending(null, $1::jsonb, 0, null) as r`, [
+    itemTahan(100),
+  ])
+).r;
+await db.query(`delete from transactions where id = $1`, [
+  pendHapus.transaction_id,
+]);
+check(
+  "hapus pending melepas tahanan",
+  (await one(
+    `select count(*)::int as n from stok_tertahan_pending()
+     where product_id = $1`,
+    [tahanProduk],
+  )).n === 0,
+);
+await asUser(KASIR);
+const sesudahHapus = (
+  await one(`select checkout(null, $1::jsonb, 0, 10000, 'tunai', null) as r`, [
+    itemTahan(10),
+  ])
+).r;
+check("sesudah pending dihapus walk-in 10 lolos", !!sesudahHapus.invoice_no);
 
 console.log(`\nHasil: ${passed} lulus, ${failed} gagal`);
 await db.close();

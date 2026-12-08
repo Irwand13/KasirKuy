@@ -17,7 +17,11 @@ export interface MasukanSaranOrder {
   productId: string;
   nama: string;
   merk?: string | null;
+  // Stok fisik bagus; stokTertahan = ditahan nota pending.
+  // Perkiraan habis + saran order memakai stok TERSEDIA
+  // (fisik - tertahan), karena yang tertahan tidak bisa dijual lagi.
   stokBaik: number;
+  stokTertahan?: number;
   // Total qty terjual (transaksi completed) dalam jendela pengamatan.
   terjual: number;
   supplierTerakhir?: string | null;
@@ -28,6 +32,8 @@ export interface SaranOrder {
   nama: string;
   merk: string | null;
   stokBaik: number;
+  stokTertahan: number;
+  stokTersedia: number;
   terjual: number;
   lajuPerHari: number;
   // 0 berarti stok sudah habis padahal masih laku.
@@ -53,16 +59,20 @@ export function hitungSaranOrder(
   for (const m of masukan) {
     if (m.terjual <= 0) continue;
     const stokBaik = Math.max(0, m.stokBaik);
+    const stokTertahan = Math.max(0, m.stokTertahan ?? 0);
+    const stokTersedia = Math.max(0, stokBaik - stokTertahan);
     const lajuPerHari = m.terjual / jendela;
-    const hariSampaiHabis = stokBaik / lajuPerHari;
+    const hariSampaiHabis = stokTersedia / lajuPerHari;
     if (hariSampaiHabis > horizon) continue;
     const kebutuhan = lajuPerHari * horizon;
-    const saranQty = Math.max(1, Math.ceil(kebutuhan - stokBaik));
+    const saranQty = Math.max(1, Math.ceil(kebutuhan - stokTersedia));
     hasil.push({
       productId: m.productId,
       nama: m.nama,
       merk: m.merk ?? null,
       stokBaik,
+      stokTertahan,
+      stokTersedia,
       terjual: m.terjual,
       lajuPerHari,
       hariSampaiHabis,
@@ -73,7 +83,7 @@ export function hitungSaranOrder(
   return hasil.sort(
     (a, b) =>
       a.hariSampaiHabis - b.hariSampaiHabis ||
-      a.stokBaik - b.stokBaik ||
+      a.stokTersedia - b.stokTersedia ||
       a.nama.localeCompare(b.nama),
   );
 }

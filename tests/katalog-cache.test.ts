@@ -8,10 +8,10 @@ import {
 } from "../src/lib/katalog-cache";
 
 const produk: KatalogProduk[] = [
-  { id: "1", name: "Indomie Goreng Dus", merk: "Indomie", category: "Mie", price: 118000, stock_good: 10 },
-  { id: "2", name: "Indomie Goreng Pcs", merk: "Indomie", category: "Mie", price: 3200, stock_good: 240 },
-  { id: "3", name: "Beras Warok Biru 5KG", merk: "Warok", category: "Beras", price: 79000, stock_good: 924 },
-  { id: "4", name: "Minyak Goreng SunCo 1L", merk: "SunCo", category: "Minyak", price: 22000, stock_good: 8 },
+  { id: "1", name: "Indomie Goreng Dus", merk: "Indomie", category: "Mie", price: 118000, stock_good: 10, stock_held: 0 },
+  { id: "2", name: "Indomie Goreng Pcs", merk: "Indomie", category: "Mie", price: 3200, stock_good: 240, stock_held: 0 },
+  { id: "3", name: "Beras Warok Biru 5KG", merk: "Warok", category: "Beras", price: 79000, stock_good: 924, stock_held: 0 },
+  { id: "4", name: "Minyak Goreng SunCo 1L", merk: "SunCo", category: "Minyak", price: 22000, stock_good: 8, stock_held: 0 },
 ];
 
 const pelanggan: KatalogPelanggan[] = [
@@ -69,7 +69,7 @@ describe("parseKatalog", () => {
       JSON.stringify({
         savedAt: 123,
         products: [
-          { id: "1", name: "A", price: "5000", stock_good: 3 },
+          { id: "1", name: "A", price: "5000", stock_good: 3, stock_held: 0 },
           { name: "tanpa id" },
         ],
         customers: [{ id: "a", name: "X", type: "aneh" }],

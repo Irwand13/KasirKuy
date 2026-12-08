@@ -89,10 +89,12 @@ function angkaSel(value: CellValue): number | null {
 export default function ProdukClient({
   initialProducts,
   initialCategories,
+  initialTertahan,
   initialError,
 }: {
   initialProducts: Product[];
   initialCategories: Category[];
+  initialTertahan: Record<string, number>;
   initialError: string | null;
 }) {
   const [products, setProducts] = useState(initialProducts);
@@ -1360,6 +1362,15 @@ export default function ProdukClient({
                   className={`num ${p.stock_good <= 0 ? "font-bold text-danger" : ""}`}
                 >
                   {formatAngka(p.stock_good)}
+                  {(initialTertahan[p.id] ?? 0) > 0 && (
+                    <span className="block text-xs font-semibold text-amber-warn">
+                      tertahan pending {formatAngka(initialTertahan[p.id])} ·
+                      tersedia{" "}
+                      {formatAngka(
+                        Math.max(0, p.stock_good - initialTertahan[p.id]),
+                      )}
+                    </span>
+                  )}
                 </td>
                 <td
                   className={`num ${p.stock_bad > 0 ? "font-semibold text-amber-warn" : ""}`}

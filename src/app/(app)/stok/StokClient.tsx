@@ -24,6 +24,7 @@ import {
   hitungSaranOrder,
 } from "@/lib/saran-order";
 import { pesanError } from "@/lib/errors";
+import { stokTersedia } from "@/lib/stok-pending";
 import { createClient } from "@/lib/supabase/client";
 import type { Product, StockMovement } from "@/lib/types";
 
@@ -79,6 +80,7 @@ export default function StokClient({
   initialMovements,
   initialTerjual,
   initialSupplierTerakhir,
+  initialTertahan,
   initialError,
 }: {
   initialProducts: Product[];
@@ -87,6 +89,8 @@ export default function StokClient({
   initialTerjual: Record<string, number>;
   // Nama supplier penerimaan terakhir per product_id.
   initialSupplierTerakhir: Record<string, string>;
+  // Qty tertahan nota pending per product_id (migrasi 0009).
+  initialTertahan: Record<string, number>;
   initialError: string | null;
 }) {
   const [products, setProducts] = useState(initialProducts);
@@ -180,13 +184,14 @@ export default function StokClient({
           nama: p.name,
           merk: p.merk,
           stokBaik: p.stock_good,
+          stokTertahan: initialTertahan[p.id] ?? 0,
           terjual: initialTerjual[p.id] ?? 0,
           supplierTerakhir: initialSupplierTerakhir[p.id] ?? null,
         })),
       ),
-    [products, initialTerjual, initialSupplierTerakhir],
+    [products, initialTerjual, initialSupplierTerakhir, initialTertahan],
   );
-  const saranSudahHabis = saranOrder.filter((s) => s.stokBaik <= 0).length;
+  const saranSudahHabis = saranOrder.filter((s) => s.stokTersedia <= 0).length;
   const opnameProduk = products.find((p) => p.id === opnameId) ?? null;
   const opnameFisikAngka =
     opnameFisik === "" ? null : Number(opnameFisik.replace(/[^\d]/g, ""));
@@ -658,7 +663,8 @@ export default function StokClient({
               <thead>
                 <tr>
                   <th style={{ minWidth: 200 }}>Produk</th>
-                  <th className="num">Stok Baik</th>
+                  <th className="num">Tersedia</th>
+                  <th className="num">Fisik / Tertahan</th>
                   <th className="num">
                     Terjual {JENDELA_PENJUALAN_HARI} Hari
                   </th>
@@ -678,9 +684,12 @@ export default function StokClient({
                       )}
                     </td>
                     <td
-                      className={`num font-semibold ${s.stokBaik <= 0 ? "text-danger" : ""}`}
+                      className={`num font-semibold ${s.stokTersedia <= 0 ? "text-danger" : ""}`}
                     >
-                      {formatAngka(s.stokBaik)}
+                      {formatAngka(s.stokTersedia)}
+                    </td>
+                    <td className="num">
+                      {formatAngka(s.stokBaik)} / {formatAngka(s.stokTertahan)}
                     </td>
                     <td className="num">{formatAngka(s.terjual)}</td>
                     <td className="num">{formatDesimal(s.lajuPerHari)}</td>
@@ -693,7 +702,7 @@ export default function StokClient({
                             : ""
                       }`}
                     >
-                      {s.stokBaik <= 0
+                      {s.stokTersedia <= 0
                         ? "Sudah habis"
                         : `± ${formatDesimal(s.hariSampaiHabis)} hari`}
                     </td>
@@ -939,7 +948,9 @@ export default function StokClient({
             <tr>
               <ThUrut label="Produk" kolom="produk" urutan={urutan} onKlik={klikKolom} style={{ minWidth: 200 }} />
               <ThUrut label="Kategori" kolom="kategori" urutan={urutan} onKlik={klikKolom} style={{ minWidth: 120 }} />
-              <ThUrut label="Stok Baik" kolom="stokBaik" urutan={urutan} onKlik={klikKolom} arahAwal="turun" className="num" />
+              <ThUrut label="Stok Fisik" kolom="stokBaik" urutan={urutan} onKlik={klikKolom} arahAwal="turun" className="num" />
+              <th className="num">Tertahan Pending</th>
+              <th className="num">Tersedia</th>
               <ThUrut label="Stok Rusak" kolom="stokRusak" urutan={urutan} onKlik={klikKolom} arahAwal="turun" className="num" />
               <th className="num">Aksi</th>
             </tr>
@@ -954,10 +965,18 @@ export default function StokClient({
                   )}
                 </td>
                 <td>{p.categories?.name ?? "—"}</td>
+                <td className="num">{formatAngka(p.stock_good)}</td>
                 <td
-                  className={`num font-semibold ${p.stock_good <= 0 ? "text-danger" : ""}`}
+                  className={`num ${(initialTertahan[p.id] ?? 0) > 0 ? "font-semibold text-amber-warn" : ""}`}
                 >
-                  {formatAngka(p.stock_good)}
+                  {formatAngka(initialTertahan[p.id] ?? 0)}
+                </td>
+                <td
+                  className={`num font-semibold ${stokTersedia(p.stock_good, initialTertahan[p.id] ?? 0) <= 0 ? "text-danger" : ""}`}
+                >
+                  {formatAngka(
+                    stokTersedia(p.stock_good, initialTertahan[p.id] ?? 0),
+                  )}
                 </td>
                 <td
                   className={`num ${p.stock_bad > 0 ? "font-semibold text-amber-warn" : ""}`}

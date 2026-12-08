@@ -119,7 +119,13 @@ describe("cekQtyStok terhadap stok", () => {
   it("stok habis ditolak, qty 0, warning menyebut sisa 0", () => {
     const hasil = cekQtyStok("Cabai Merah 1KG", 1, 0);
     expect(hasil.qty).toBe(0);
-    expect(hasil.pesan).toBe("Stok Cabai Merah 1KG sisa 0 — habis.");
+    expect(hasil.pesan).toBe("Stok Cabai Merah 1KG sisa 0 — habis untuk transaksi baru.");
+  });
+
+  it("tertahan pending: tersedia 5 dari fisik 105, qty 10 ditolak", () => {
+    const hasil = cekQtyStok("Beras", 10, 5, 0, 100);
+    expect(hasil.qty).toBe(0);
+    expect(hasil.pesan).toBe("Stok Beras sisa 5 (tertahan pending 100).");
   });
 
   it("mengurangi qty berlebih tetap diterima, pesan tetap tampil", () => {

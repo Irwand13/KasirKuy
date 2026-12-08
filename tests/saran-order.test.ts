@@ -131,6 +131,18 @@ describe("totalTerjualPerProduk", () => {
   });
 });
 
+describe("saran order memakai stok tersedia sesudah tahanan pending", () => {
+  it("fisik 105 tertahan 100 dihitung tersedia 5", () => {
+    const hasil = hitungSaranOrder([
+      masukan({ nama: "BERAS", stokBaik: 105, stokTertahan: 100, terjual: 300 }),
+    ]);
+    expect(hasil).toHaveLength(1);
+    expect(hasil[0].stokTersedia).toBe(5);
+    expect(hasil[0].hariSampaiHabis).toBeCloseTo(0.5);
+    expect(hasil[0].saranQty).toBe(135);
+  });
+});
+
 describe("supplierTerakhirPerProduk", () => {
   it("mengambil penerimaan paling baru per produk", () => {
     expect(

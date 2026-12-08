@@ -7,7 +7,15 @@ export interface CartItem {
   // Diskon PER SATUAN produk (per pcs), bukan total baris: harga
   // 48.000 diskon 1.000 qty 50 -> (48.000-1.000) x 50 = 2.350.000.
   discountPerUnit: number;
+  // Stok fisik bagus; tertahanPending = qty ditahan nota pending
+  // LAIN (jatah pending yang sedang dilanjutkan tidak dihitung).
+  // Yang boleh dijual ke keranjang ini = stockGood - tertahanPending.
   stockGood: number;
+  tertahanPending?: number;
+}
+
+export function stokTersediaItem(item: CartItem): number {
+  return Math.max(0, item.stockGood - (item.tertahanPending ?? 0));
 }
 
 export function lineSubtotal(item: CartItem): number {
@@ -53,21 +61,26 @@ export function cekQtyStok(
   qtyDiminta: number,
   stockGood: number,
   qtySekarang = 0,
+  tertahanPending = 0,
 ): HasilCekQty {
+  // stockGood di sini stok TERSEDIA (fisik - tertahan pending lain).
   const stok = Math.max(0, Math.floor(stockGood) || 0);
+  const tertahan = Math.max(0, Math.floor(tertahanPending) || 0);
+  const keteranganTertahan =
+    tertahan > 0 ? ` (tertahan pending ${tertahan})` : "";
   const diminta = Math.max(0, Math.floor(qtyDiminta) || 0);
   if (diminta <= stok) return { qty: diminta, pesan: null };
   if (diminta < qtySekarang)
     return {
       qty: diminta,
-      pesan: `Stok ${name} sisa ${stok} — qty ${diminta} masih melebihi stok, kurangi sampai ${stok}.`,
+      pesan: `Stok ${name} sisa ${stok}${keteranganTertahan} — qty ${diminta} masih melebihi stok, kurangi sampai ${stok}.`,
     };
   return {
     qty: qtySekarang,
     pesan:
       stok === 0
-        ? `Stok ${name} sisa 0 — habis.`
-        : `Stok ${name} sisa ${stok}.`,
+        ? `Stok ${name} sisa 0${keteranganTertahan} — habis untuk transaksi baru.`
+        : `Stok ${name} sisa ${stok}${keteranganTertahan}.`,
   };
 }
 
@@ -104,8 +117,8 @@ export function validateCart(
     // Penjaga terakhir di keranjang (mis. pending lama atau stok
     // berubah): qty tidak boleh melebihi stok bagus katalog.
     // Checkout server tetap memutuskan stok sebenarnya.
-    if (item.qty > item.stockGood)
-      return `Stok ${item.name} tidak cukup: tersedia ${item.stockGood}, qty di keranjang ${item.qty}. Kurangi qty sebelum bayar.`;
+    if (item.qty > stokTersediaItem(item))
+      return `Stok ${item.name} tidak cukup: tersedia ${stokTersediaItem(item)}${(item.tertahanPending ?? 0) > 0 ? ` (tertahan pending ${item.tertahanPending})` : ""}, qty di keranjang ${item.qty}. Kurangi qty sebelum bayar.`;
     if (item.priceMaster < 1)
       return `Harga ${item.name} belum diisi di menu Produk.`;
     if (item.priceSold !== item.priceMaster)
