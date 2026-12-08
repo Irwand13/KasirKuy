@@ -6,6 +6,7 @@ import { pesanError } from "@/lib/errors";
 import Ikon, { LogoKasirKuy } from "@/components/Ikon";
 import Spinner from "@/components/Spinner";
 import { createClient, supabaseConfigured } from "@/lib/supabase/client";
+import { LOGO_ELSEA } from "@/lib/logo-elsea";
 
 // Baris contoh di lembar nota panel kiri: barang grosir ELSEA apa
 // adanya, angka tabular rata kanan seperti nota cetak toko.
@@ -125,6 +126,11 @@ export default function LoginPage() {
           <span className="ml-1 hidden text-xs font-semibold tracking-[0.14em] text-paper/60 uppercase sm:inline">
             ELSEA Grosir
           </span>
+          {/* Logo resmi CV. ELSEA di atas plat putih, kanan atas panel. */}
+          <span className="login-logo-elsea">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={LOGO_ELSEA} alt="" width={160} height={172} />
+          </span>
         </div>
 
         <div className="login-panel-isi relative">
@@ -169,6 +175,10 @@ export default function LoginPage() {
         </div>
 
         <p className="login-panel-kaki relative">
+          <span className="font-semibold text-paper/80">
+            TOKO ELSEA — Bersama Membangun Kehidupan
+          </span>
+          <br />
           Jl. Balai Desa Kepuharjo, Ngijo, Karangploso, Malang ·
           0858-5463-4726
         </p>
