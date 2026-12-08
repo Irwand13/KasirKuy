@@ -41,7 +41,7 @@ export default function TombolAntreanCetak() {
       <button
         type="button"
         onClick={() => setTerbuka(true)}
-        className="fixed right-4 bottom-4 z-40 flex min-h-11 items-center gap-2 rounded-full bg-pine px-4 py-2.5 text-sm font-bold text-white shadow-lg hover:bg-pine-deep"
+        className="fixed right-4 bottom-20 z-40 lg:bottom-4 flex min-h-11 items-center gap-2 rounded-full bg-pine px-4 py-2.5 text-sm font-bold text-white shadow-lg hover:bg-pine-deep"
         aria-label="Buka antrean cetak di toko"
       >
         <Ikon nama="cetak" ukuran={18} />
