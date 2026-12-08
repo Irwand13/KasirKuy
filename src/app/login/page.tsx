@@ -10,9 +10,9 @@ import { createClient, supabaseConfigured } from "@/lib/supabase/client";
 // Baris contoh di lembar nota panel kiri: barang grosir ELSEA apa
 // adanya, angka tabular rata kanan seperti nota cetak toko.
 const CONTOH_NOTA = [
-  { nama: "Beras Premium 25 kg", rincian: "20 × 370.000", jumlah: "7.400.000" },
-  { nama: "Beras Medium 25 kg", rincian: "15 × 335.000", jumlah: "5.025.000" },
-  { nama: "Gula Pasir 50 kg", rincian: "4 × 785.000", jumlah: "3.140.000" },
+  { nama: "Beras Premium 25 kg", rincian: "20 × 385.000", jumlah: "7.700.000" },
+  { nama: "Minyak Sunco 2 L", rincian: "10 × 262.000", jumlah: "2.620.000" },
+  { nama: "Gula KBA 50 kg", rincian: "5 × 880.000", jumlah: "4.400.000" },
 ];
 
 // Ikon padi besar di panel: ikon "wheat" Lucide (lisensi ISC),
@@ -134,7 +134,7 @@ export default function LoginPage() {
             </dl>
             <div className="login-nota-total">
               <span>TOTAL</span>
-              <span>15.565.000</span>
+              <span>14.720.000</span>
             </div>
             <p className="mt-2 text-center text-[11px] text-ink-soft">
               Terima kasih sudah belanja di ELSEA.
