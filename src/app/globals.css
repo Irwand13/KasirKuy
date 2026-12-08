@@ -7,18 +7,18 @@
    Card bertumpuk dan spacing longgar adalah slop — hindari. */
 
 @theme {
-  --color-ink: #1c2b26;
-  --color-ink-soft: #43554d;
-  --color-paper: #e7ebe8;
+  --color-ink: #0e2e27;
+  --color-ink-soft: #3d6659;
+  --color-paper: #e2efe9;
   --color-panel: #ffffff;
   /* Garis kontrol/sheet: 3,25:1 di atas putih (batas kontrol WCAG
      non-teks ≥3:1). Nilai lama #a9b8ae hanya 2,07:1 — batas input
      dan tombol nyaris hilang di layar terang toko. */
-  --color-line: #7e9486;
-  --color-pine: #17352a;
-  --color-pine-deep: #10261d;
-  --color-accent: #177245;
-  --color-accent-dark: #0f5a35;
+  --color-line: #5f9680;
+  --color-pine: #095247;
+  --color-pine-deep: #06382f;
+  --color-accent: #228e71;
+  --color-accent-dark: #095247;
   --color-amber-warn: #b45309;
   --color-danger: #b3261e;
   /* Inter (next/font, --font-inter di layout) supaya font sama di semua
@@ -45,7 +45,7 @@ body {
 }
 
 ::selection {
-  background: rgb(23 114 69 / 0.22);
+  background: rgb(34 142 113 / 0.22);
 }
 
 .input {
@@ -61,7 +61,7 @@ body {
 }
 .input:focus {
   border-color: var(--color-accent);
-  box-shadow: 0 0 0 3px rgb(23 114 69 / 0.18);
+  box-shadow: 0 0 0 3px rgb(34 142 113 / 0.18);
 }
 
 .btn {
@@ -82,8 +82,8 @@ body {
   white-space: nowrap;
 }
 .btn:hover {
-  background: #eef4f0;
-  border-color: #5f7468;
+  background: #e6f2ec;
+  border-color: #3d7a64;
 }
 .btn:active {
   transform: translateY(1px);
@@ -158,7 +158,7 @@ a:focus-visible {
 .tbl thead th {
   position: sticky;
   top: 0;
-  background: #edf1ee;
+  background: #e8f3ee;
   z-index: 1;
 }
 .tbl th {
@@ -172,12 +172,12 @@ a:focus-visible {
   white-space: nowrap;
 }
 .tbl td {
-  border-bottom: 1px solid #d7ded9;
+  border-bottom: 1px solid #cfe3d8;
   padding: 0.45rem 0.6rem;
   vertical-align: middle;
 }
 .tbl tbody tr:hover {
-  background: rgb(23 114 69 / 0.04);
+  background: rgb(34 142 113 / 0.05);
 }
 .tbl .num {
   text-align: right;
@@ -1014,51 +1014,51 @@ details[open] > summary svg[data-ikon="panah-bawah"] {
   }
 }
 
-/* Mode gelap: token warna dibalik, identitas pine/emas tetap.
+/* Mode gelap: token warna dibalik, identitas teal tetap.
    Diaktifkan kelas .dark di <html> oleh tombol tema (TemaToggle),
    pilihan tersimpan di localStorage kasirkuy-tema. */
 html.dark {
   color-scheme: dark;
-  --color-ink: #e6efe9;
-  --color-ink-soft: #a9bdb1;
-  --color-paper: #0d1712;
-  --color-panel: #16241c;
-  --color-line: #4d6a5a;
-  --color-pine: #0f241b;
-  --color-pine-deep: #0a1a13;
-  --color-accent: #2e9e63;
-  --color-accent-dark: #257a4c;
+  --color-ink: #e4f2ec;
+  --color-ink-soft: #81c0a4;
+  --color-paper: #06231d;
+  --color-panel: #0b332a;
+  --color-line: #2f6b58;
+  --color-pine: #06382f;
+  --color-pine-deep: #04241e;
+  --color-accent: #2fae87;
+  --color-accent-dark: #228e71;
   --color-amber-warn: #e8a33d;
   --color-danger: #e0655c;
 }
 html.dark .btn:hover {
-  background: #1d3126;
-  border-color: #6b8a78;
+  background: #104236;
+  border-color: #4d8a71;
 }
 html.dark .input:disabled {
-  background: #101c15;
+  background: #082a22;
 }
 html.dark .sheet,
 html.dark .tbl-wrap {
   background: var(--color-panel);
 }
 html.dark .text-pine {
-  color: #cfe3d6;
+  color: #cdeadd;
 }
 html.dark .tbl thead th {
-  background: #1a2c22;
+  background: #0e3d31;
 }
 html.dark .tbl td {
-  border-bottom-color: #2a3f34;
+  border-bottom-color: #1d4d3f;
 }
 html.dark .tbl tbody tr:hover {
-  background: rgb(46 158 99 / 0.08);
+  background: rgb(47 174 135 / 0.10);
 }
 html.dark .nota-leader {
-  border-bottom-color: #3c5a4c;
+  border-bottom-color: #2f6b58;
 }
 html.dark .aksi-teks {
-  color: #cfe3d6;
+  color: #cdeadd;
 }
 
 /* Teks di atas nota putih login: kunci warna terang-mode. */
