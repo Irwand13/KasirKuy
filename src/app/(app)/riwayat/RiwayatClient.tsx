@@ -363,6 +363,7 @@ export default function RiwayatClient({
               <ThUrut label="Invoice" kolom="invoice" urutan={urutan} onKlik={klikKolom} arahAwal="turun" />
               <ThUrut label="Waktu" kolom="waktu" urutan={urutan} onKlik={klikKolom} arahAwal="turun" />
               <th>Pelanggan</th>
+              <th style={{ minWidth: 220 }}>Barang</th>
               <th>Kasir</th>
               <ThUrut label="Metode" kolom="metode" urutan={urutan} onKlik={klikKolom} />
               <ThUrut label="Total" kolom="total" urutan={urutan} onKlik={klikKolom} arahAwal="turun" className="num" />
@@ -400,6 +401,31 @@ export default function RiwayatClient({
                     )}
                   </span>
                 </td>
+                <td>
+                  {tx.transaction_items?.length ? (
+                    <span
+                      className="line-clamp-2 text-[0.83rem]"
+                      title={tx.transaction_items
+                        .map(
+                          (i) =>
+                            `${i.product_name} ×${formatAngka(i.qty)}`,
+                        )
+                        .join(", ")}
+                    >
+                      {tx.transaction_items
+                        .slice(0, 3)
+                        .map(
+                          (i) =>
+                            `${i.product_name} ×${formatAngka(i.qty)}`,
+                        )
+                        .join(", ")}
+                      {tx.transaction_items.length > 3 &&
+                        `, +${formatAngka(tx.transaction_items.length - 3)} barang lain`}
+                    </span>
+                  ) : (
+                    "—"
+                  )}
+                </td>
                 <td>{tx.profiles?.name ?? "—"}</td>
                 <td>
                   {tx.payment_method ? LABEL_METODE[tx.payment_method] : "—"}
@@ -420,7 +446,7 @@ export default function RiwayatClient({
             ))}
             {transactions.length === 0 && (
               <tr>
-                <td colSpan={7} className="py-6 text-center text-ink-soft">
+                <td colSpan={8} className="py-6 text-center text-ink-soft">
                   Tidak ada transaksi yang cocok. Coba rentang tanggal lain, atau tekan Semua.
                 </td>
               </tr>
