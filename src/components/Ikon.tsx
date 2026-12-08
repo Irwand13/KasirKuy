@@ -24,6 +24,7 @@ export type NamaIkon =
   | "dompet"
   | "daftar"
   | "cetak"
+  | "unduh"
   | "segarkan"
   | "tutup"
   | "pensil"
@@ -193,6 +194,14 @@ const JALUR: Record<NamaIkon, React.ReactNode> = {
       <path d="M6 9V3h12v6" />
       <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" />
       <rect x="6" y="14" width="12" height="7" />
+    </>
+  ),
+  // Panah turun ke garis alas: unduh berkas.
+  unduh: (
+    <>
+      <path d="M12 3v12" />
+      <path d="m6.5 10 5.5 5.5L17.5 10" />
+      <path d="M4 20h16" />
     </>
   ),
   segarkan: (

@@ -9,6 +9,7 @@ import Spinner from "@/components/Spinner";
 import TombolAntreanCetak from "@/components/TombolAntreanCetak";
 import PrintModeToggle, { usePrintMode } from "@/components/PrintModeToggle";
 import Receipt from "@/components/Receipt";
+import TombolDownloadNota from "@/components/TombolDownloadNota";
 import { pantauTitipan, titipCetakDiToko } from "@/lib/antrean-cetak";
 import { receiptDataDariTransaksi } from "@/lib/receipt";
 import {
@@ -689,6 +690,11 @@ export default function RiwayatClient({
               >
                 Cetak di Toko
               </button>
+              <TombolDownloadNota
+                settings={settings}
+                data={keReceiptData(selected)}
+                onError={setPrintError}
+              />
               {role === "owner" && selected.status === "completed" && (
                 <button
                   type="button"

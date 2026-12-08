@@ -8,6 +8,7 @@ import KonfirmasiDialog from "@/components/KonfirmasiDialog";
 import PrintModeToggle, { usePrintMode } from "@/components/PrintModeToggle";
 import Spinner from "@/components/Spinner";
 import Receipt, { type ReceiptData } from "@/components/Receipt";
+import TombolDownloadNota from "@/components/TombolDownloadNota";
 import { pantauTitipan, titipCetakDiToko } from "@/lib/antrean-cetak";
 import {
   cekQtyStok,
@@ -1282,6 +1283,30 @@ export default function KasirClient({
               Cetak via Browser
             </button>
           )}
+        </div>
+      )}
+
+      {/* Nota transaksi terakhir: tetap tampil sampai ditutup kasir
+          (pesan sukses hilang sendiri), supaya nota digital sempat
+          diunduh untuk dikirim ke pelanggan. */}
+      {receipt && (
+        <div className="flex flex-wrap items-center gap-2 rounded-md border border-line bg-panel px-3 py-2 text-sm">
+          <span className="min-w-0 flex-1">
+            Nota <strong>{receipt.invoiceNo}</strong> untuk {receipt.customerName}
+          </span>
+          <TombolDownloadNota
+            settings={settings}
+            data={receipt}
+            onError={setPrintError}
+          />
+          <button
+            type="button"
+            aria-label="Tutup nota transaksi terakhir"
+            className={`inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-md hover:bg-black/5 ${fokusInset}`}
+            onClick={() => setReceipt(null)}
+          >
+            <Ikon nama="tutup" ukuran={16} />
+          </button>
         </div>
       )}
 
