@@ -521,13 +521,14 @@ export default function BarangMasukClient({
       <ErrorBanner message={error} />
       <SuccessBanner message={info} />
 
-      <form onSubmit={mintaKonfirmasiSimpan} className="sheet mb-5 px-4 py-4">
+      <div className="mb-5 grid items-start gap-4 lg:grid-cols-[1.55fr_1fr]">
+      <form onSubmit={mintaKonfirmasiSimpan} className="sheet min-w-0 px-4 py-4">
         <div className="section-head">
           <h2>Pengiriman Baru</h2>
           <span className="text-xs text-ink-soft">Satu supplier, banyak barang, sekali simpan</span>
         </div>
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <Field label="Supplier" className="lg:col-span-2">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <Field label="Supplier" className="sm:col-span-2">
             <div className="flex gap-2">
               <select
                 ref={supplierRef}
@@ -961,89 +962,122 @@ export default function BarangMasukClient({
         </p>
       </form>
 
-      <div className="mb-3 flex flex-wrap items-end gap-3 border-b-[3px] border-pine pb-2.5">
-        <h2 className="w-full text-[1.05rem] font-extrabold lg:mr-2 lg:w-auto lg:pb-1">
-          Riwayat Pengiriman
-        </h2>
-        <Field label="Dari tanggal" className="min-w-0 flex-1 basis-36 lg:flex-none">
-          <input
-            type="date"
-            className="input"
-            value={dari}
-            onChange={(e) => setDari(e.target.value)}
-          />
-        </Field>
-        <Field label="Sampai tanggal" className="min-w-0 flex-1 basis-36 lg:flex-none">
-          <input
-            type="date"
-            className="input"
-            value={sampai}
-            onChange={(e) => setSampai(e.target.value)}
-          />
-        </Field>
-        <Field label="Supplier" className="min-w-0 flex-[2] basis-44 lg:flex-none">
-          <select
-            className="input min-w-0"
-            value={filterSupplierId}
-            onChange={(e) => setFilterSupplierId(e.target.value)}
-          >
-            <option value="">Semua supplier</option>
-            {suppliers.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.name}
-              </option>
-            ))}
-          </select>
-        </Field>
-        <button
-          type="button"
-          className="btn"
-          disabled={busy}
-          onClick={() => {
-            const hariIni = hariIniWib();
-            setDari(hariIni);
-            setSampai(hariIni);
-            void terapkanFilter(hariIni, hariIni, filterSupplierId);
-          }}
-        >
-          Hari Ini
-        </button>
-        <button
-          type="button"
-          className="btn"
-          disabled={busy}
-          onClick={() => {
-            setDari("");
-            setSampai("");
-            void terapkanFilter("", "", filterSupplierId);
-          }}
-        >
-          Semua
-        </button>
-        <button
-          type="button"
-          className="btn"
-          disabled={busy}
-          onClick={() => void terapkanFilter()}
-        >
-          {aksi === "filter" ? (
-            <>
-              <Spinner /> Memuat…
-            </>
-          ) : (
-            "Terapkan Filter"
-          )}
-        </button>
-        {(dari || sampai || filterSupplierId) && (
-          <button
-            type="button"
-            className="btn"
-            disabled={busy}
-            onClick={() => void resetFilter()}
-          >
-            Reset
-          </button>
-        )}
+      <div className="grid gap-4">
+        <section className="sheet px-4 py-4" aria-label="Ringkasan pengiriman baru">
+          <div className="section-head">
+            <h2>Ringkasan</h2>
+          </div>
+          <dl className="text-sm">
+            <div className="flex items-baseline justify-between gap-3 border-b border-dotted border-line py-2">
+              <dt className="text-ink-soft">Total unit</dt>
+              <dd className="font-bold">{formatAngka(totalQty)}</dd>
+            </div>
+            <div className="flex items-baseline justify-between gap-3 border-b border-dotted border-line py-2">
+              <dt className="text-ink-soft">Jenis barang</dt>
+              <dd className="font-bold">
+                {formatAngka(baris.filter((b) => b.product).length)}
+              </dd>
+            </div>
+            <div className="flex items-baseline justify-between gap-3 py-2">
+              <dt className="text-ink-soft">Total belanja</dt>
+              <dd className="font-display text-lg font-extrabold text-accent-dark">
+                {formatRupiah(totalBelanja)}
+              </dd>
+            </div>
+          </dl>
+        </section>
+
+        <section className="sheet px-4 py-4" aria-label="Filter riwayat pengiriman">
+          <div className="section-head">
+            <h2>Riwayat Pengiriman</h2>
+          </div>
+          <div className="mb-3 flex flex-wrap gap-2">
+            <button
+              type="button"
+              className="btn rounded-full"
+              disabled={busy}
+              onClick={() => {
+                const hariIni = hariIniWib();
+                setDari(hariIni);
+                setSampai(hariIni);
+                void terapkanFilter(hariIni, hariIni, filterSupplierId);
+              }}
+            >
+              Hari Ini
+            </button>
+            <button
+              type="button"
+              className="btn rounded-full"
+              disabled={busy}
+              onClick={() => {
+                setDari("");
+                setSampai("");
+                void terapkanFilter("", "", filterSupplierId);
+              }}
+            >
+              Semua
+            </button>
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="Dari tanggal">
+              <input
+                type="date"
+                className="input"
+                value={dari}
+                onChange={(e) => setDari(e.target.value)}
+              />
+            </Field>
+            <Field label="Sampai tanggal">
+              <input
+                type="date"
+                className="input"
+                value={sampai}
+                onChange={(e) => setSampai(e.target.value)}
+              />
+            </Field>
+            <Field label="Supplier" className="col-span-2">
+              <select
+                className="input min-w-0"
+                value={filterSupplierId}
+                onChange={(e) => setFilterSupplierId(e.target.value)}
+              >
+                <option value="">Semua supplier</option>
+                {suppliers.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.name}
+                  </option>
+                ))}
+              </select>
+            </Field>
+          </div>
+          <div className="mt-3 flex gap-2">
+            <button
+              type="button"
+              className="btn btn-primary flex-1"
+              disabled={busy}
+              onClick={() => void terapkanFilter()}
+            >
+              {aksi === "filter" ? (
+                <>
+                  <Spinner /> Memuat…
+                </>
+              ) : (
+                "Terapkan Filter"
+              )}
+            </button>
+            {(dari || sampai || filterSupplierId) && (
+              <button
+                type="button"
+                className="btn"
+                disabled={busy}
+                onClick={() => void resetFilter()}
+              >
+                Reset
+              </button>
+            )}
+          </div>
+        </section>
+      </div>
       </div>
 
       <div className="sheet mb-5 overflow-x-auto" aria-busy={aksi === "filter"}>
