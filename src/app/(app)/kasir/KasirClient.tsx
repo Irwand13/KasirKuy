@@ -1180,7 +1180,9 @@ export default function KasirClient({
         {/* Mode cetak diatur sekali lalu dilupakan: menyingkir ke
             lipatan kecil di semua ukuran layar, bukan segmented
             menonjol yang berebut perhatian dengan Bayar. */}
-        <details className="relative ml-auto">
+        {/* Pilihan alat cetak disembunyikan di HP: tidak bisa print dari
+            sana dan panelnya tertutup kartu di bawahnya. */}
+        <details className="relative ml-auto hidden lg:block">
           <summary className="aksi-teks cursor-pointer list-none text-ink-soft [&::-webkit-details-marker]:hidden">
             <Ikon nama="cetak" ukuran={16} />
             Cetak:{" "}

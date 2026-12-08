@@ -127,7 +127,7 @@ export default function RiwayatClient({
   }
 
 
-  // Paginasi + filter tanggal + pencarian invoice/pelanggan di server.
+  // Paginasi + filter tanggal + pencarian invoice/pelanggan/barang di server.
   // RLS tetap berlaku: kasir hanya melihat transaksinya sendiri.
   const muat = useCallback(
     async (
@@ -152,20 +152,34 @@ export default function RiwayatClient({
             "created_at",
             `${hariBerikutnya(tglSampai)}T00:00:00+07:00`,
           );
-        const kata = q.trim();
+        // Buang karakter yang merusak sintaks filter PostgREST.
+        const kata = q.trim().replace(/[,()%]/g, " ").trim();
         if (kata) {
-          const { data: cust } = await supabase
-            .from("customers")
-            .select("id")
-            .ilike("name", `%${kata}%`)
-            .limit(50);
-          const ids = (cust ?? []).map((c) => c.id as string);
-          query =
-            ids.length > 0
-              ? query.or(
-                  `invoice_no.ilike.%${kata}%,customer_id.in.(${ids.join(",")})`,
-                )
-              : query.ilike("invoice_no", `%${kata}%`);
+          // Cari juga nama barang di item transaksi, bukan hanya
+          // invoice dan pelanggan.
+          const [custRes, itemRes] = await Promise.all([
+            supabase
+              .from("customers")
+              .select("id")
+              .ilike("name", `%${kata}%`)
+              .limit(50),
+            supabase
+              .from("transaction_items")
+              .select("transaction_id")
+              .ilike("product_name", `%${kata}%`)
+              .limit(1000),
+          ]);
+          const custIds = (custRes.data ?? []).map((c) => c.id as string);
+          const txIds = [
+            ...new Set(
+              (itemRes.data ?? []).map((i) => i.transaction_id as string),
+            ),
+          ].slice(0, 500);
+          const syarat = [`invoice_no.ilike.%${kata}%`];
+          if (custIds.length > 0)
+            syarat.push(`customer_id.in.(${custIds.join(",")})`);
+          if (txIds.length > 0) syarat.push(`id.in.(${txIds.join(",")})`);
+          query = query.or(syarat.join(","));
         }
         const urut = urutanRef.current;
         let queryUrut = query.order(
@@ -271,11 +285,11 @@ export default function RiwayatClient({
       <div className="mb-3 flex flex-wrap items-end gap-2">
         <label className="block basis-full sm:w-64 sm:basis-auto">
           <span className="mb-1 block text-[0.83rem] font-semibold">
-            Cari invoice / pelanggan
+            Cari invoice / pelanggan / nama barang
           </span>
           <input
             className="input"
-            placeholder="mis. PJF1-261206 atau BERKAH"
+            placeholder="mis. PJF1-261206, BERKAH, atau Beras"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
@@ -559,7 +573,8 @@ export default function RiwayatClient({
               </div>
             </dl>
 
-            <div className="mt-4">
+            {/* Alat cetak tidak ditampilkan di HP. */}
+            <div className="mt-4 hidden lg:block">
               <PrintModeToggle
                 mode={printer.mode}
                 onChange={printer.setMode}

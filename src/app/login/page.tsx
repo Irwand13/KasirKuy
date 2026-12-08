@@ -92,11 +92,11 @@ export default function LoginPage() {
       <section aria-hidden="true" className="login-panel relative overflow-hidden">
         <PadiMotif className="login-padi" />
         <div className="relative flex items-center gap-2.5">
-          <LogoKasirKuy ukuran={30} className="text-paper" />
-          <span className="font-display text-lg font-extrabold tracking-tight text-paper">
+          <LogoKasirKuy ukuran={30} className="text-[#e7ebe8]" />
+          <span className="font-display text-lg font-extrabold tracking-tight text-[#e7ebe8]">
             KasirKuy
           </span>
-          <span className="ml-1 hidden text-xs font-semibold tracking-[0.14em] text-paper/60 uppercase sm:inline">
+          <span className="ml-1 hidden text-xs font-semibold tracking-[0.14em] text-[#e7ebe8]/60 uppercase sm:inline">
             ELSEA Grosir
           </span>
         </div>
@@ -105,7 +105,7 @@ export default function LoginPage() {
           <p className="text-xs font-bold tracking-[0.18em] text-[#8fd0ab] uppercase">
             Toko ElseA — Bersama Membangun Kehidupan
           </p>
-          <p className="font-display mt-3 max-w-md text-4xl leading-[1.12] font-extrabold tracking-tight text-paper">
+          <p className="font-display mt-3 max-w-md text-4xl leading-[1.12] font-extrabold tracking-tight text-[#e7ebe8]">
             Sembako lengkap untuk warung dan toko.
           </p>
 
