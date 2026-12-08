@@ -142,6 +142,7 @@ export default function KasirClient({
   const [receipt, setReceipt] = useState<ReceiptData | null>(null);
   const printer = usePrintMode();
   const [printError, setPrintError] = useState<string | null>(null);
+  const [mencetakManual, setMencetakManual] = useState(false);
   const [modal, setModal] = useState<ModalKind>("none");
 
   // Cache katalog lokal: pencarian produk/pelanggan berjalan dari sini.
@@ -1038,53 +1039,63 @@ export default function KasirClient({
       text: `Transaksi ${result.invoice_no} selesai. Kembalian ${formatRupiah(result.change_amount)}.`,
     });
     setPrintError(null);
-    // Dari HP tidak ada printer: titipkan struk ke antrean cetak toko,
-    // laptop kasir yang membuka KasirKuy akan mencetaknya.
-    if (window.innerWidth < 1024) {
-      void titipCetakDiToko(settings, receiptData).then((hasil) => {
+    // Nota TIDAK dicetak/dititipkan otomatis sesudah transaksi
+    // (keputusan Irwand 2026-12-08). Cetak hanya bila kasir menekan
+    // tombol Cetak Nota / Cetak di Toko di bar nota di bawah.
+    focusSearch();
+  }
+
+  // Cetak nota transaksi terakhir, hanya dari tombol manual di bar
+  // nota. Dari HP struk dititipkan ke antrean cetak toko; dari
+  // desktop dicetak langsung sesuai mode cetak tersimpan.
+  async function cetakManual() {
+    if (!receipt || mencetakManual) return;
+    const data = receipt;
+    setMencetakManual(true);
+    setPrintError(null);
+    try {
+      if (window.innerWidth < 1024) {
+        const hasil = await titipCetakDiToko(settings, data);
         if (hasil.error || !hasil.jobId) {
           setPrintError(hasil.error);
-        } else {
-          setNotice({
-            kind: "ok",
-            text: `Transaksi ${result.invoice_no} selesai. Struk dititipkan, menunggu dicetak di toko…`,
-          });
-          void pantauTitipan(hasil.jobId, (status, err) => {
-            if (status === "printed")
-              setNotice({
-                kind: "ok",
-                text: `Struk ${result.invoice_no} sudah tercetak di toko.`,
-              });
-            else if (status === "failed")
-              setPrintError(
-                `Struk ${result.invoice_no} gagal dicetak di toko: ${err ?? "tidak diketahui"}`,
-              );
-            else if (status === "tidak-diketahui")
-              setNotice({
-                kind: "ok",
-                text: `Struk ${result.invoice_no} masih antre. Cek laptop toko menyala dan KasirKuy terbuka.`,
-              });
-          });
+          return;
         }
-        focusSearch();
-      });
-      return;
-    }
-    // Jalur cetak sama persis dengan cetak ulang Riwayat: mode dibaca
-    // segar dari localStorage di dalam cetakStruk.
-    void printer.cetakStruk(settings, receiptData).then((hasil) => {
-      if (hasil.jalur === "browser") {
-        // Beri waktu struk ter-render sebelum print.
-        setTimeout(() => {
-          focusSearch();
-          window.print();
-        }, 80);
+        setNotice({
+          kind: "ok",
+          text: `Struk ${data.invoiceNo} dititipkan, menunggu dicetak di toko…`,
+        });
+        void pantauTitipan(hasil.jobId, (status, err) => {
+          if (status === "printed")
+            setNotice({
+              kind: "ok",
+              text: `Struk ${data.invoiceNo} sudah tercetak di toko.`,
+            });
+          else if (status === "failed")
+            setPrintError(
+              `Struk ${data.invoiceNo} gagal dicetak di toko: ${err ?? "tidak diketahui"}`,
+            );
+          else if (status === "tidak-diketahui")
+            setNotice({
+              kind: "ok",
+              text: `Struk ${data.invoiceNo} masih antre. Cek laptop toko menyala dan KasirKuy terbuka.`,
+            });
+        });
         return;
       }
-      // Cetak gagal tidak membatalkan transaksi; tawarkan fallback browser.
+      const hasil = await printer.cetakStruk(settings, data);
+      if (hasil.jalur === "browser") {
+        setTimeout(() => window.print(), 80);
+        return;
+      }
       if (hasil.error) setPrintError(hasil.error);
-      focusSearch();
-    });
+      else
+        setNotice({
+          kind: "ok",
+          text: `Struk ${data.invoiceNo} tercetak.`,
+        });
+    } finally {
+      setMencetakManual(false);
+    }
   }
 
   function focusRowInput(refs: (HTMLInputElement | null)[]) {
@@ -1374,13 +1385,27 @@ export default function KasirClient({
       )}
 
       {/* Nota transaksi terakhir: tetap tampil sampai ditutup kasir
-          (pesan sukses hilang sendiri), supaya nota digital sempat
-          diunduh untuk dikirim ke pelanggan. */}
+          (pesan sukses hilang sendiri). Cetak dan unduh nota hanya
+          dari tombol manual di bar ini, tidak otomatis. */}
       {receipt && (
         <div className="flex flex-wrap items-center gap-2 rounded-md border border-line bg-panel px-3 py-2 text-sm">
           <span className="min-w-0 flex-1">
             Nota <strong>{receipt.invoiceNo}</strong> untuk {receipt.customerName}
           </span>
+          <button
+            type="button"
+            className="btn"
+            disabled={mencetakManual}
+            onClick={() => void cetakManual()}
+          >
+            <Ikon nama="cetak" ukuran={16} />
+            <span className="lg:hidden">
+              {mencetakManual ? "Menitipkan…" : "Cetak di Toko"}
+            </span>
+            <span className="hidden lg:inline">
+              {mencetakManual ? "Mencetak…" : "Cetak Nota"}
+            </span>
+          </button>
           <TombolDownloadNota
             settings={settings}
             data={receipt}
