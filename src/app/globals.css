@@ -793,6 +793,17 @@ details[open] > summary svg[data-ikon="panah-bawah"] {
    kop dan nota hilang; form tetap yang utama. Animasi masuk sekali
    jalan di bawah 700ms, fill backwards saja supaya sesudahnya elemen
    kembali ke gaya alaminya (mis. .btn:active tetap menekan). */
+/* Latar login mengisi sisa layar saat zoom diperkecil: belah
+   teal/kertas diteruskan ke tepi, isi tetap dibatasi 1500px. */
+@media (min-width: 1024px) {
+  body:has(.login-latar) {
+    background: linear-gradient(
+      to right,
+      var(--color-pine-deep) 51.2%,
+      var(--color-paper) 51.2%
+    );
+  }
+}
 .login-panel {
   display: flex;
   flex-direction: column;
@@ -826,7 +837,7 @@ details[open] > summary svg[data-ikon="panah-bawah"] {
 }
 @media (min-width: 1024px) {
   .login-panel {
-    padding: 2.5rem 3rem;
+    padding: clamp(2.5rem, 4vw, 4rem) clamp(3rem, 4.5vw, 4.5rem);
   }
   .login-panel-isi {
     display: block;

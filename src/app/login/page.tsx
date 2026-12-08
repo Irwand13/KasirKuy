@@ -106,7 +106,7 @@ export default function LoginPage() {
   }
 
   return (
-    <main className="grid min-h-dvh grid-rows-[auto_1fr] lg:grid-cols-[1.05fr_1fr] lg:grid-rows-1">
+    <main className="login-latar mx-auto grid min-h-dvh w-full max-w-[1500px] grid-rows-[auto_1fr] lg:grid-cols-[1.05fr_1fr] lg:grid-rows-1">
       {/* Panel merek: meja pine dengan lembar nota ELSEA di atasnya.
           Di HP panel menyusut jadi pita kop, nota disembunyikan —
           form yang utama, bukan hiasannya. */}
