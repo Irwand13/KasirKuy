@@ -1,3 +1,4 @@
+import AntreanCetakListener from "@/components/AntreanCetakListener";
 import Shell from "@/components/Shell";
 import { requireProfile } from "@/lib/auth";
 import { getSettings } from "@/lib/settings";
@@ -12,6 +13,7 @@ export default async function AppLayout({
   return (
     <Shell profile={profile} storeName={settings.store_name}>
       {children}
+      <AntreanCetakListener />
     </Shell>
   );
 }

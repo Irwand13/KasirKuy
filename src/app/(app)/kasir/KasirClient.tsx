@@ -8,6 +8,7 @@ import KonfirmasiDialog from "@/components/KonfirmasiDialog";
 import PrintModeToggle, { usePrintMode } from "@/components/PrintModeToggle";
 import Spinner from "@/components/Spinner";
 import Receipt, { type ReceiptData } from "@/components/Receipt";
+import { titipCetakDiToko } from "@/lib/antrean-cetak";
 import {
   cekQtyStok,
   cartQty,
@@ -952,6 +953,20 @@ export default function KasirClient({
       text: `Transaksi ${result.invoice_no} selesai. Kembalian ${formatRupiah(result.change_amount)}.`,
     });
     setPrintError(null);
+    // Dari HP tidak ada printer: titipkan struk ke antrean cetak toko,
+    // laptop kasir yang membuka KasirKuy akan mencetaknya.
+    if (window.innerWidth < 1024) {
+      void titipCetakDiToko(settings, receiptData).then((err) => {
+        if (err) setPrintError(err);
+        else
+          setNotice({
+            kind: "ok",
+            text: `Transaksi ${result.invoice_no} selesai. Struk dititipkan ke antrean cetak toko.`,
+          });
+        focusSearch();
+      });
+      return;
+    }
     // Jalur cetak sama persis dengan cetak ulang Riwayat: mode dibaca
     // segar dari localStorage di dalam cetakStruk.
     void printer.cetakStruk(settings, receiptData).then((hasil) => {

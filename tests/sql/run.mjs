@@ -64,6 +64,7 @@ await db.exec(sql("supabase/migrations/0006_harga_beli_supplier.sql"));
 await db.exec(sql("supabase/migrations/0007_buka_eceran.sql"));
 await db.exec(sql("supabase/migrations/0008_modal_rata_rata.sql"));
 await db.exec(sql("supabase/migrations/0009_pending_tahan_stok.sql"));
+await db.exec(sql("supabase/migrations/0010_antrean_cetak.sql"));
 await db.exec(sql("supabase/seed.sql"));
 await db.exec(`
   insert into public.profiles (id, name, role) values
@@ -760,6 +761,32 @@ const sesudahHapus = (
   ])
 ).r;
 check("sesudah pending dihapus walk-in 10 lolos", !!sesudahHapus.invoice_no);
+
+// --- 0010 antrean cetak jarak jauh ---
+await asUser(KASIR);
+await db.query(
+  `insert into print_jobs (invoice_no, settings, receipt_data, requested_by)
+   values ('PJF1-TEST-1', '{}'::jsonb, '{}'::jsonb, $1)`,
+  [KASIR],
+);
+check(
+  "kasir menitipkan struk ke antrean",
+  (await one(`select count(*)::int as n from print_jobs where status = 'pending'`)).n === 1,
+);
+check(
+  "kasir tidak bisa claim antrean",
+  (await one(`select (claim_print_job()).id as id`)).id === null,
+);
+await asUser(OWNER);
+const jobKlaim = await one(`select (claim_print_job()).invoice_no as inv, (claim_print_job()).id as id2`);
+check("owner claim pekerjaan tertua", jobKlaim.inv === "PJF1-TEST-1");
+check("claim kedua kosong (tidak dobel)", jobKlaim.id2 === null);
+const jobId = (await one(`select id from print_jobs where invoice_no = 'PJF1-TEST-1'`)).id;
+await db.query(`select finish_print_job($1, true)`, [jobId]);
+check(
+  "finish menandai tercetak",
+  (await one(`select status from print_jobs where id = $1`, [jobId])).status === "printed",
+);
 
 console.log(`\nHasil: ${passed} lulus, ${failed} gagal`);
 await db.close();

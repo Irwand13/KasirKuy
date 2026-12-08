@@ -8,6 +8,7 @@ import { ThUrut, useUrutan } from "@/components/KolomUrut";
 import Spinner from "@/components/Spinner";
 import PrintModeToggle, { usePrintMode } from "@/components/PrintModeToggle";
 import Receipt from "@/components/Receipt";
+import { titipCetakDiToko } from "@/lib/antrean-cetak";
 import { receiptDataDariTransaksi } from "@/lib/receipt";
 import {
   formatAngka,
@@ -108,8 +109,23 @@ export default function RiwayatClient({
     setPrintJob((prev) => ({ tx, n: (prev?.n ?? 0) + 1 }));
   }
 
+  async function cetakDiToko(tx: Transaction) {
+    setPrintError(null);
+    const err = await titipCetakDiToko(settings, keReceiptData(tx));
+    if (err) setPrintError(err);
+    else
+      setInfo(
+        `Struk ${tx.invoice_no ?? ""} dititipkan ke antrean cetak toko.`,
+      );
+  }
+
   async function cetakUlang(tx: Transaction) {
     setPrintError(null);
+    // Dari HP tidak ada printer: titipkan ke antrean cetak toko.
+    if (window.innerWidth < 1024) {
+      await cetakDiToko(tx);
+      return;
+    }
     // Jalur cetak sama persis dengan checkout Kasir: mode dibaca segar
     // dari localStorage di dalam cetakStruk, byte ESC/POS identik.
     const hasil = await printer.cetakStruk(settings, keReceiptData(tx));
@@ -647,6 +663,14 @@ export default function RiwayatClient({
                 ) : (
                   "Cetak Ulang Struk"
                 )}
+              </button>
+              <button
+                type="button"
+                className="btn"
+                onClick={() => void cetakDiToko(selected)}
+                disabled={busy}
+              >
+                Cetak di Toko
               </button>
               {role === "owner" && selected.status === "completed" && (
                 <button
