@@ -47,11 +47,16 @@ function textLines(bytes: Uint8Array): string[] {
 describe("byte ESC/POS TM-U220B", () => {
   const bytes = buildEscPosBytes(DEFAULT_SETTINGS, data);
 
-  it("diawali ESC @, diakhiri feed lalu perintah potong", () => {
+  it("nota kasir diawali ESC @, diakhiri feed sobek manual tanpa potong", () => {
     expect([...bytes.slice(0, 2)]).toEqual([0x1b, 0x40]);
-    expect([...bytes.slice(-7)]).toEqual([0x1b, 0x64, 3, 0x1d, 0x56, 66, 0]);
-    // GS V hanya sekali, di paling akhir sesudah feed.
-    expect([...bytes].filter((b) => b === 0x1d)).toHaveLength(1);
+    expect([...bytes.slice(-3)]).toEqual([0x1b, 0x64, 5]);
+    expect(bytes.includes(0x1d)).toBe(false);
+  });
+
+  it("nota antrean diakhiri feed lalu perintah potong", () => {
+    const antrean = buildEscPosBytes(DEFAULT_SETTINGS, data, { potong: true });
+    expect([...antrean.slice(-7)]).toEqual([0x1b, 0x64, 3, 0x1d, 0x56, 66, 0]);
+    expect([...antrean].filter((b) => b === 0x1d)).toHaveLength(1);
   });
 
   it("semua baris teks maks 40 kolom, pemisah tepat 40", () => {
@@ -98,7 +103,7 @@ describe("byte ESC/POS TM-U220B", () => {
 
   it("teks murni ASCII, karakter khusus ditransliterasi", () => {
     for (const b of bytes) {
-      expect(b === 0x0a || b === 0x1b || (b >= 0x20 && b <= 0x7e) || b === 0x00 || b === 0x01 || b === 0x03 || b === 0x1d || b === 0x42).toBe(true);
+      expect(b === 0x0a || b === 0x1b || (b >= 0x20 && b <= 0x7e) || b === 0x00 || b === 0x01 || b === 0x05).toBe(true);
     }
     expect(toAscii("25KG — EDISI × PANEN é")).toBe("25KG - EDISI x PANEN e");
     const gabungan = textLines(bytes).join(" ");

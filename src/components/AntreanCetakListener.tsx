@@ -40,7 +40,7 @@ export default function AntreanCetakListener() {
         if (!job.id) return;
         setPesan(`Mencetak struk titipan ${job.invoice_no ?? ""}…`);
         try {
-          await printReceiptBridge(job.settings, job.receipt_data);
+          await printReceiptBridge(job.settings, job.receipt_data, { potong: true });
           await supabase.rpc("finish_print_job", {
             p_job_id: job.id,
             p_ok: true,

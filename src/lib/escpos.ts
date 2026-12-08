@@ -101,12 +101,13 @@ export function toAscii(text: string): string {
 // browser print. Perintahnya hanya ESC @, ESC E (bold), dan ESC d
 // (feed). Justification (ESC a), GS !, ESC ! dobel tinggi, dan
 // dobel lebar terbukti menggeser baris di TM-U220B, jadi tidak
-// dipakai; tata letak cukup pad spasi formatter. Di akhir struk
-// autocutter memotong kertas (GS V) supaya tiap nota terpisah,
-// termasuk saat antrean cetak mencetak beberapa nota berurutan.
+// dipakai; tata letak cukup pad spasi formatter. Autocutter hanya
+// memotong nota antrean cetak (opsi potong); transaksi kasir tetap
+// disobek manual.
 export function buildEscPosBytes(
   settings: StoreSettings,
   data: ReceiptData,
+  opsi?: { potong?: boolean },
 ): Uint8Array {
   const lines = buildReceiptLines(settings, data);
   const bytes: number[] = [];
@@ -127,11 +128,15 @@ export function buildEscPosBytes(
     push(0x0a); // LF
   }
   if (bold) push(0x1b, 0x45, 0);
-  // Umpan kertas lalu potong: footer keluar penuh dari kepala cetak,
-  // autocutter memotong (GS V 66 0 = umpan lalu potong sebagian),
-  // nota berikutnya mulai di kertas baru.
-  push(0x1b, 0x64, 3); // ESC d 3: feed 3 baris
-  push(0x1d, 0x56, 66, 0); // GS V: potong kertas
+  if (opsi?.potong) {
+    // Nota antrean: umpan lalu autocutter memotong (GS V 66 0),
+    // nota berikutnya mulai di kertas baru.
+    push(0x1b, 0x64, 3); // ESC d 3: feed 3 baris
+    push(0x1d, 0x56, 66, 0); // GS V: potong kertas
+  } else {
+    // Transaksi kasir: sobek manual seperti biasa.
+    push(0x1b, 0x64, 5); // ESC d 5: feed 5 baris
+  }
   return new Uint8Array(bytes);
 }
 
