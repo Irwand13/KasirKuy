@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Inter, Plus_Jakarta_Sans } from "next/font/google";
+import PenjagaTab from "@/components/PenjagaTab";
 import "./globals.css";
 
 // Satu font yang sama di semua perangkat: Inter diunduh saat build dan
@@ -30,7 +31,10 @@ export default function RootLayout({
 }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="id" className={`${inter.variable} ${jakarta.variable}`}>
-      <body>{children}</body>
+      <body>
+        <PenjagaTab />
+        {children}
+      </body>
     </html>
   );
 }

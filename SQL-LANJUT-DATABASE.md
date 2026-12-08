@@ -30,7 +30,7 @@ select
   exists (select 1 from pg_proc p
           join pg_namespace n on n.oid = p.pronamespace
           where n.nspname = 'public' and p.proname = 'receive_stock'
-            and pg_get_functiondef(p.oid) ilike '%rata-rata tertimbang%')
+            and pg_get_functiondef(p.oid) ilike '%stock_good::numeric%')
     as m0008_modal_rata_rata,
   exists (select 1 from pg_proc p
           join pg_namespace n on n.oid = p.pronamespace
