@@ -51,6 +51,27 @@ export default function LoginPage() {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const submittingRef = useRef(false);
+  const panelRef = useRef<HTMLElement>(null);
+
+  // Panel mengikuti mouse seperti maskot MetaMask: motif padi
+  // bergeser, lembar nota miring mengikuti arah kursor. Nilai
+  // ditulis ke CSS variable supaya tidak render ulang tiap gerak.
+  function ikutiMouse(e: React.MouseEvent) {
+    const panel = panelRef.current;
+    if (!panel || window.matchMedia("(prefers-reduced-motion: reduce)").matches)
+      return;
+    const r = panel.getBoundingClientRect();
+    const x = ((e.clientX - r.left) / r.width - 0.5) * 2;
+    const y = ((e.clientY - r.top) / r.height - 0.5) * 2;
+    panel.style.setProperty("--mx", x.toFixed(3));
+    panel.style.setProperty("--my", y.toFixed(3));
+  }
+  function lepasMouse() {
+    const panel = panelRef.current;
+    if (!panel) return;
+    panel.style.setProperty("--mx", "0");
+    panel.style.setProperty("--my", "0");
+  }
   const configured = supabaseConfigured();
 
   async function onSubmit(e: React.FormEvent) {
@@ -89,7 +110,13 @@ export default function LoginPage() {
       {/* Panel merek: meja pine dengan lembar nota ELSEA di atasnya.
           Di HP panel menyusut jadi pita kop, nota disembunyikan —
           form yang utama, bukan hiasannya. */}
-      <section aria-hidden="true" className="login-panel relative overflow-hidden">
+      <section
+        aria-hidden="true"
+        ref={panelRef}
+        onMouseMove={ikutiMouse}
+        onMouseLeave={lepasMouse}
+        className="login-panel relative overflow-hidden"
+      >
         <PadiMotif className="login-padi" />
         <div className="relative flex items-center gap-2.5">
           <LogoKasirKuy ukuran={30} className="text-[#e7ebe8]" />

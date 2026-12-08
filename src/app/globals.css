@@ -854,6 +854,12 @@ details[open] > summary svg[data-ikon="panah-bawah"] {
     color: #e8a33d;
     opacity: 0.22;
     pointer-events: none;
+    transform: translate(
+        calc(var(--mx, 0) * 26px),
+        calc(var(--my, 0) * 18px)
+      )
+      rotate(calc(var(--mx, 0) * 7deg));
+    transition: transform 300ms ease-out;
   }
 }
 
@@ -869,7 +875,11 @@ details[open] > summary svg[data-ikon="panah-bawah"] {
      token yang berbalik di mode gelap. */
   color: #1c2b26;
   box-shadow: 0 18px 40px rgb(0 0 0 / 0.35);
-  transform: rotate(-1.2deg);
+  transform: perspective(900px)
+    rotateX(calc(var(--my, 0) * -7deg))
+    rotateY(calc(var(--mx, 0) * 9deg)) rotate(-1.2deg)
+    translate(calc(var(--mx, 0) * 8px), calc(var(--my, 0) * 6px));
+  transition: transform 300ms ease-out;
   animation: login-nota-masuk 520ms cubic-bezier(0.22, 1, 0.36, 1) 160ms
     backwards;
 }
