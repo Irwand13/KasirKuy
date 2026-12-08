@@ -18,7 +18,6 @@ import {
   changeAmount,
   isPaidEnough,
   lineSubtotal,
-  quickCashAmounts,
   toRpcItems,
   validateCart,
   stokTersediaItem,
@@ -215,7 +214,6 @@ export default function KasirClient({
   const sel =
     items.length === 0 ? -1 : Math.min(Math.max(selected, 0), items.length - 1);
   const change = changeAmount(paid, total);
-  const nominalCepat = quickCashAmounts(total);
 
   const isReseller = customer.type === "reseller";
   const validationError = validateCart(items, discountTotal, customer.type);
@@ -627,7 +625,9 @@ export default function KasirClient({
     }
     setNotice(null);
     setMethod("tunai");
-    setPaid(0);
+    // Uang diterima langsung terisi harga pas; kasir tetap bisa
+    // mengeditnya manual bila pembeli membayar lebih.
+    setPaid(total);
     setPayError(null);
     setModal("pay");
   }
@@ -1137,7 +1137,7 @@ export default function KasirClient({
       e.preventDefault();
       if (!payingRef.current) closeModal();
     } else if (modal === "pay" && e.key === "Enter") {
-      // Enter pada tombol biarkan perilaku bawaan (pilih metode/nominal/bayar).
+      // Enter pada tombol biarkan perilaku bawaan (pilih metode/bayar).
       if (target?.tagName !== "BUTTON") {
         e.preventDefault();
         mintaKonfirmasiBayar();
@@ -2129,8 +2129,8 @@ export default function KasirClient({
       </div>
 
       {/* Modal bayar: lembar nota yang sama — kop pelanggan, total
-          bergaris ganda, metode satu grup segmented, nominal cepat
-          papan register, kembalian baris nota, Bayar beranominal. */}
+          bergaris ganda, metode satu grup segmented, uang diterima
+          terisi harga pas dan bisa diedit, kembalian baris nota. */}
       {modal === "pay" && (
         <div
           className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 md:items-center md:p-4"
@@ -2254,66 +2254,6 @@ export default function KasirClient({
                   {method === "transfer" ? "Transfer" : "EDC"} dianggap lunas
                   sebesar total tagihan, tanpa kembalian.
                 </p>
-              )}
-              {method === "tunai" && (
-                <>
-                  <div className="mt-3 flex items-baseline" aria-hidden="true">
-                    <span className="text-xs font-extrabold tracking-[0.08em] text-ink-soft uppercase">
-                      Nominal cepat
-                    </span>
-                    <span className="nota-leader" />
-                    <span className="text-xs text-ink-soft">
-                      pilih untuk mengisi
-                    </span>
-                  </div>
-                  <div
-                    role="group"
-                    aria-label="Nominal cepat"
-                    className="nominal-cepat mt-1.5 grid grid-cols-2"
-                  >
-                    {nominalCepat.map((amount, index) => {
-                      const pas = amount === total;
-                      const terpilih = paid === amount;
-                      return (
-                        <button
-                          key={amount}
-                          type="button"
-                          aria-pressed={terpilih}
-                          aria-label={
-                            pas
-                              ? `Uang pas ${formatRupiah(amount)}`
-                              : `Uang diterima ${formatRupiah(amount)}`
-                          }
-                          className={`nominal-cepat__tombol ${
-                            pas ? "nominal-cepat__tombol--pas" : ""
-                          } ${
-                            !pas &&
-                            index === nominalCepat.length - 1 &&
-                            (nominalCepat.length - 1) % 2 === 1
-                              ? "nominal-cepat__tombol--penuh"
-                              : ""
-                          } ${terpilih ? "nominal-cepat__tombol--terpilih" : ""}`}
-                          onClick={() => {
-                            setPaid(amount);
-                            paidRef.current?.focus();
-                          }}
-                        >
-                          {pas ? (
-                            <>
-                              <span className="nominal-cepat__label">
-                                Uang pas
-                              </span>
-                              <span className="nota-leader" aria-hidden="true" />
-                              <span>{formatAngka(amount)}</span>
-                            </>
-                          ) : (
-                            formatAngka(amount)
-                          )}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </>
               )}
             </div>
 

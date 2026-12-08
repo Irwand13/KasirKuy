@@ -7,7 +7,6 @@ import {
   changeAmount,
   isPaidEnough,
   lineSubtotal,
-  quickCashAmounts,
   toRpcItems,
   type CartItem,
 } from "../src/lib/cart";
@@ -56,15 +55,6 @@ describe("keranjang", () => {
     expect(changeAmount(100_000, 79_000)).toBe(21_000);
     expect(isPaidEnough(79_000, 79_000)).toBe(true);
     expect(isPaidEnough(78_999, 79_000)).toBe(false);
-  });
-
-  it("nominal cepat mulai dari pas lalu pembulatan naik", () => {
-    const amounts = quickCashAmounts(78_500);
-    expect(amounts[0]).toBe(78_500);
-    expect(amounts).toContain(79_000);
-    expect(amounts).toContain(80_000);
-    expect(amounts.length).toBeLessThanOrEqual(5);
-    expect(quickCashAmounts(0)).toEqual([0]);
   });
 
   it("payload RPC hanya field yang dibutuhkan server", () => {

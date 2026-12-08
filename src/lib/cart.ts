@@ -84,19 +84,6 @@ export function cekQtyStok(
   };
 }
 
-// Nominal cepat untuk modal bayar: pas, lalu pembulatan ke atas.
-export function quickCashAmounts(total: number): number[] {
-  if (total <= 0) return [0];
-  const steps = [1000, 5000, 10000, 50000, 100000, 500000, 1000000];
-  const amounts = new Set<number>([total]);
-  for (const step of steps) {
-    const rounded = Math.ceil(total / step) * step;
-    if (rounded > total) amounts.add(rounded);
-    if (amounts.size >= 5) break;
-  }
-  return [...amounts].sort((a, b) => a - b).slice(0, 5);
-}
-
 // Validasi keranjang sebelum simpan pending / checkout. Mengembalikan
 // pesan kesalahan pertama, atau null bila keranjang layak diproses.
 // Harga terkunci ke master Produk; potongan hanya lewat diskon.
