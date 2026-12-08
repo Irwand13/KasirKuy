@@ -36,7 +36,9 @@ export type NamaIkon =
   | "lipat-kiri"
   | "lipat-kanan"
   | "mata"
-  | "mata-tutup";
+  | "mata-tutup"
+  | "bulan"
+  | "matahari";
 
 const JALUR: Record<NamaIkon, React.ReactNode> = {
   // Keranjang belanja.
@@ -250,6 +252,15 @@ const JALUR: Record<NamaIkon, React.ReactNode> = {
       <path d="M4 4l16 16" />
       <path d="M10.6 6.1A9.8 9.8 0 0 1 12 6c6 0 9.5 6 9.5 6a17.6 17.6 0 0 1-2.9 3.5M6.6 8A16.9 16.9 0 0 0 2.5 12S6 18 12 18c1.5 0 2.9-.4 4.1-1" />
       <path d="M9.9 9.9a3 3 0 0 0 4.2 4.2" />
+    </>
+  ),
+  // Bulan: ganti ke mode gelap.
+  bulan: <path d="M20.5 14.5A8.5 8.5 0 1 1 9.5 3.5a7 7 0 0 0 11 11z" />,
+  // Matahari: ganti ke mode terang.
+  matahari: (
+    <>
+      <circle cx="12" cy="12" r="4" />
+      <path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5 5l1.8 1.8M17.2 17.2L19 19M19 5l-1.8 1.8M6.8 17.2L5 19" />
     </>
   ),
 };

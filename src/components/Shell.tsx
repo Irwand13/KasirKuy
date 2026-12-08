@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import LogoutButton from "@/components/LogoutButton";
+import TemaToggle from "@/components/TemaToggle";
 import Ikon, { LogoKasirKuy, type NamaIkon } from "@/components/Ikon";
 import type { Profile } from "@/lib/types";
 
@@ -200,6 +201,7 @@ export default function Shell({
               </p>
             </div>
           </div>
+          <TemaToggle />
           <LogoutButton />
         </div>
       </aside>
@@ -217,6 +219,7 @@ export default function Shell({
               </span>
             </span>
           </p>
+          <TemaToggle varian="kop" />
           <p className="shrink-0 truncate text-right leading-tight">
             <span className="block truncate text-sm font-semibold">
               {profile.name}

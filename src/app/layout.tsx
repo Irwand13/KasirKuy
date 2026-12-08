@@ -30,8 +30,16 @@ export default function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="id" className={`${inter.variable} ${jakarta.variable}`}>
+    <html lang="id" suppressHydrationWarning className={`${inter.variable} ${jakarta.variable}`}>
       <body>
+        {/* Pasang mode gelap sebelum tampil supaya tidak kedip:
+            pilihan tersimpan menang, kalau belum ada ikut sistem. */}
+        <script
+          dangerouslySetInnerHTML={{
+            __html:
+              "try{var t=localStorage.getItem('kasirkuy-tema');if(t==='gelap'||(!t&&matchMedia('(prefers-color-scheme: dark)').matches))document.documentElement.classList.add('dark')}catch(e){}",
+          }}
+        />
         <PenjagaTab />
         {children}
       </body>

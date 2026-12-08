@@ -53,7 +53,8 @@ body {
   min-height: 2.5rem;
   border: 1px solid var(--color-line);
   border-radius: 5px;
-  background: #fff;
+  background: var(--color-panel);
+  color: var(--color-ink);
   padding: 0.45rem 0.65rem;
   font-size: 0.875rem;
   outline: none;
@@ -71,7 +72,8 @@ body {
   gap: 0.4rem;
   border: 1px solid var(--color-line);
   border-radius: 5px;
-  background: #fff;
+  background: var(--color-panel);
+  color: var(--color-ink);
   padding: 0.45rem 0.85rem;
   transition: background-color 120ms ease, border-color 120ms ease;
   font-size: 0.875rem;
@@ -945,4 +947,67 @@ a:focus-visible {
   .login-error {
     animation: none;
   }
+}
+
+/* Mode gelap: token warna dibalik, identitas pine/emas tetap.
+   Diaktifkan kelas .dark di <html> oleh tombol tema (TemaToggle),
+   pilihan tersimpan di localStorage kasirkuy-tema. */
+html.dark {
+  color-scheme: dark;
+  --color-ink: #e6efe9;
+  --color-ink-soft: #a9bdb1;
+  --color-paper: #0d1712;
+  --color-panel: #16241c;
+  --color-line: #4d6a5a;
+  --color-pine: #0f241b;
+  --color-pine-deep: #0a1a13;
+  --color-accent: #2e9e63;
+  --color-accent-dark: #257a4c;
+  --color-amber-warn: #e8a33d;
+  --color-danger: #e0655c;
+}
+html.dark .btn:hover {
+  background: #1d3126;
+  border-color: #6b8a78;
+}
+html.dark .input:disabled {
+  background: #101c15;
+}
+html.dark .sheet,
+html.dark .tbl-wrap {
+  background: var(--color-panel);
+}
+html.dark .text-pine {
+  color: #cfe3d6;
+}
+html.dark .tbl thead th {
+  background: #1a2c22;
+}
+html.dark .tbl td {
+  border-bottom-color: #2a3f34;
+}
+html.dark .tbl tbody tr:hover {
+  background: rgb(46 158 99 / 0.08);
+}
+html.dark .nota-leader {
+  border-bottom-color: #3c5a4c;
+}
+html.dark .nominal-cepat,
+html.dark .nominal-cepat__tombol {
+  background: var(--color-panel);
+  border-color: #2a3f34;
+}
+html.dark .nominal-cepat__tombol:hover {
+  background: #1d3126;
+}
+html.dark .nominal-cepat__tombol--pas {
+  background: #1a2c22;
+  color: #7fd6a8;
+}
+html.dark .nominal-cepat__tombol--terpilih {
+  background: #22402f;
+  color: #7fd6a8;
+}
+html.dark .aksi-teks {
+  color: #cfe3d6;
 }
