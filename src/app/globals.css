@@ -773,33 +773,6 @@ a:focus-visible {
   }
 }
 
-/* Plat logo resmi CV. ELSEA: putih membulat di kanan atas panel,
-   lebih besar di layar lebar. */
-.login-logo-elsea {
-  margin-left: auto;
-  display: grid;
-  place-items: center;
-  width: 2.6rem;
-  height: 2.6rem;
-  padding: 0.22rem;
-  border-radius: 0.55rem;
-  background: #fff;
-  box-shadow: 0 6px 18px rgb(0 0 0 / 0.28);
-}
-.login-logo-elsea img {
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-}
-@media (min-width: 1024px) {
-  .login-logo-elsea {
-    width: 3.6rem;
-    height: 3.6rem;
-    padding: 0.3rem;
-    border-radius: 0.7rem;
-  }
-}
-
 /* Motif padi khas ELSEA sebagai watermark panel: besar, redup,
    menempel tepi kanan-bawah, hanya di layar lebar. Warna emas
    mengikuti padi di logo resmi. */
@@ -810,11 +783,11 @@ a:focus-visible {
   .login-padi {
     display: block;
     position: absolute;
-    right: -3.5rem;
-    bottom: -2rem;
-    height: 88%;
+    right: 1.5rem;
+    bottom: 5.5rem;
+    height: 44%;
     color: #e8a33d;
-    opacity: 0.13;
+    opacity: 0.22;
     pointer-events: none;
   }
 }

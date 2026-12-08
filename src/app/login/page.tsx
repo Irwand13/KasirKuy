@@ -6,7 +6,6 @@ import { pesanError } from "@/lib/errors";
 import Ikon, { LogoKasirKuy } from "@/components/Ikon";
 import Spinner from "@/components/Spinner";
 import { createClient, supabaseConfigured } from "@/lib/supabase/client";
-import { LOGO_ELSEA } from "@/lib/logo-elsea";
 
 // Baris contoh di lembar nota panel kiri: barang grosir ELSEA apa
 // adanya, angka tabular rata kanan seperti nota cetak toko.
@@ -16,56 +15,30 @@ const CONTOH_NOTA = [
   { nama: "Gula Pasir 50 kg", rincian: "4 × 785.000", jumlah: "3.140.000" },
 ];
 
-// Motif padi khas ELSEA: setangkai malai melengkung dengan biji
-// berpasangan di cabang-cabangnya, digambar garis sewarna teks.
-// Posisi biji dihitung dari kurva tangkai supaya lengkungnya alami.
+// Ikon padi besar di panel: ikon "wheat" Lucide (lisensi ISC),
+// referensi dari pencarian ikon 21st.dev yang mengindeks Lucide.
+// Garisnya ditipiskan karena ditampilkan jauh lebih besar dari
+// ukuran ikon aslinya.
 function PadiMotif({ className }: { className?: string }) {
-  const titik = (t: number) => ({
-    x: (1 - t) ** 2 * 70 + 2 * (1 - t) * t * 60 + t ** 2 * 135,
-    y: (1 - t) ** 2 * 340 + 2 * (1 - t) * t * 170 + t ** 2 * 36,
-  });
-  const biji: { x: number; y: number; r: number }[] = [];
-  for (let i = 0; i < 11; i++) {
-    const { x, y } = titik(0.4 + i * 0.056);
-    const panjang = 42 - i * 2.7;
-    for (const arah of [-1, 1]) {
-      for (let j = 1; j <= 4; j++) {
-        const f = j / 4;
-        biji.push({
-          x: x + arah * panjang * f,
-          y: y - 13 * f + 30 * f * f,
-          r: arah * (34 + f * 30),
-        });
-      }
-    }
-  }
-  const ujung = titik(1);
-  biji.push({ x: ujung.x + 5, y: ujung.y - 7, r: 22 });
   return (
     <svg
-      viewBox="0 0 220 340"
+      viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
-      strokeWidth="2.4"
+      strokeWidth="0.55"
       strokeLinecap="round"
+      strokeLinejoin="round"
       aria-hidden="true"
       className={className}
     >
-      <path d="M70 340 Q60 170 135 36" />
-      <path d="M69 306 Q24 268 10 196 Q54 228 68 272" />
-      <path d="M71 322 Q118 292 138 226 Q96 252 72 292" />
-      {biji.map((b, i) => (
-        <ellipse
-          key={i}
-          cx={b.x}
-          cy={b.y}
-          rx="3.4"
-          ry="8.6"
-          fill="currentColor"
-          fillOpacity="0.3"
-          transform={`rotate(${b.r} ${b.x} ${b.y})`}
-        />
-      ))}
+      <path d="M2 22 16 8" />
+      <path d="M3.47 12.53 5 11l1.53 1.53a3.5 3.5 0 0 1 0 4.94L5 19l-1.53-1.53a3.5 3.5 0 0 1 0-4.94Z" />
+      <path d="M7.47 8.53 9 7l1.53 1.53a3.5 3.5 0 0 1 0 4.94L9 15l-1.53-1.53a3.5 3.5 0 0 1 0-4.94Z" />
+      <path d="M11.47 4.53 13 3l1.53 1.53a3.5 3.5 0 0 1 0 4.94L13 11l-1.53-1.53a3.5 3.5 0 0 1 0-4.94Z" />
+      <path d="M20 2h2v2a4 4 0 0 1-4 4h-2V6a4 4 0 0 1 4-4Z" />
+      <path d="M11.47 17.47 13 19l-1.53 1.53a3.5 3.5 0 0 1-4.94 0L5 19l1.53-1.53a3.5 3.5 0 0 1 4.94 0Z" />
+      <path d="M15.47 13.47 17 15l-1.53 1.53a3.5 3.5 0 0 1-4.94 0L9 15l1.53-1.53a3.5 3.5 0 0 1 4.94 0Z" />
+      <path d="M19.47 9.47 21 11l-1.53 1.53a3.5 3.5 0 0 1-4.94 0L13 11l1.53-1.53a3.5 3.5 0 0 1 4.94 0Z" />
     </svg>
   );
 }
@@ -126,16 +99,11 @@ export default function LoginPage() {
           <span className="ml-1 hidden text-xs font-semibold tracking-[0.14em] text-paper/60 uppercase sm:inline">
             ELSEA Grosir
           </span>
-          {/* Logo resmi CV. ELSEA di atas plat putih, kanan atas panel. */}
-          <span className="login-logo-elsea">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={LOGO_ELSEA} alt="" width={160} height={172} />
-          </span>
         </div>
 
         <div className="login-panel-isi relative">
           <p className="text-xs font-bold tracking-[0.18em] text-[#8fd0ab] uppercase">
-            Grosir pangan · Karangploso, Malang
+            Toko ElseA — Bersama Membangun Kehidupan
           </p>
           <p className="font-display mt-3 max-w-md text-4xl leading-[1.12] font-extrabold tracking-tight text-paper">
             Sembako lengkap untuk warung dan toko.
@@ -175,10 +143,6 @@ export default function LoginPage() {
         </div>
 
         <p className="login-panel-kaki relative">
-          <span className="font-semibold text-paper/80">
-            TOKO ELSEA — Bersama Membangun Kehidupan
-          </span>
-          <br />
           Jl. Balai Desa Kepuharjo, Ngijo, Karangploso, Malang ·
           0858-5463-4726
         </p>
