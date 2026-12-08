@@ -1,7 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
-import { formatTanggalJam } from "@/lib/format";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { formatAngka, formatTanggalJam, hariIniWib } from "@/lib/format";
+import { rentangHariWib } from "@/lib/tanggal";
 import { createClient } from "@/lib/supabase/client";
 
 interface PrintJobRow {
@@ -23,27 +24,43 @@ const LABEL_STATUS: Record<PrintJobRow["status"], string> = {
 
 const KELAS_STATUS: Record<PrintJobRow["status"], string> = {
   pending: "bg-amber/20 text-ink",
-  printing: "bg-accent/15 text-accent",
-  printed: "bg-accent/15 text-accent",
+  printing: "bg-accent/10 text-accent-dark",
+  printed: "bg-accent/10 text-accent-dark",
   failed: "bg-danger/10 text-danger",
   cancelled: "bg-ink/10 text-ink-soft",
 };
 
-// Kartu riwayat antrean cetak di toko: status titipan struk permanen,
-// tidak hilang seperti banner pemberitahuan. Menyegarkan sendiri tiap
-// 5 detik selama ada yang menunggu/mencetak.
+const URUTAN_STATUS: PrintJobRow["status"][] = [
+  "pending",
+  "printing",
+  "printed",
+  "failed",
+  "cancelled",
+];
+
+// Kartu riwayat antrean cetak di toko, tata letak mengikuti Daftar
+// Produk di tab Kasir: kepala bergaris pine, saringan, lalu daftar
+// berkelompok status. Status permanen, menyegarkan tiap 5 detik.
 export default function AntreanCetakCard() {
   const [jobs, setJobs] = useState<PrintJobRow[] | null>(null);
+  const [tanggal, setTanggal] = useState(hariIniWib());
+  const [semua, setSemua] = useState(false);
+  const [cari, setCari] = useState("");
 
   const muat = useCallback(async () => {
     const supabase = createClient();
-    const { data, error } = await supabase
+    let query = supabase
       .from("print_jobs")
       .select("id, invoice_no, status, error, created_at, printed_at")
       .order("created_at", { ascending: false })
-      .limit(10);
+      .limit(100);
+    if (!semua) {
+      const { mulai, selesai } = rentangHariWib(tanggal);
+      query = query.gte("created_at", mulai).lt("created_at", selesai);
+    }
+    const { data, error } = await query;
     if (!error && data) setJobs(data as PrintJobRow[]);
-  }, []);
+  }, [tanggal, semua]);
 
   useEffect(() => {
     void muat();
@@ -61,76 +78,148 @@ export default function AntreanCetakCard() {
     void muat();
   }
 
+  const grup = useMemo(() => {
+    const kata = cari.trim().toLowerCase();
+    const tersaring = (jobs ?? []).filter(
+      (job) =>
+        !kata || (job.invoice_no ?? "").toLowerCase().includes(kata),
+    );
+    return URUTAN_STATUS.map((status) => ({
+      status,
+      jobs: tersaring.filter((job) => job.status === status),
+    })).filter((g) => g.jobs.length > 0);
+  }, [jobs, cari]);
+
+  const total = jobs?.length ?? 0;
+
   return (
-    <section className="card p-4" aria-label="Antrean cetak di toko">
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="font-display text-base font-bold">
-          Antrean Cetak di Toko
-        </h2>
-        <p className="text-xs text-ink-soft">
-          Struk titipan dari HP/perangkat lain, dicetak laptop kasir.
-        </p>
+    <section
+      className="overflow-hidden rounded-md border border-line border-t-[3px] border-t-pine bg-panel"
+      aria-label="Antrean cetak di toko"
+    >
+      <div className="border-b-2 border-pine px-4 pt-3 pb-2.5">
+        <div className="flex flex-wrap items-baseline gap-2">
+          <h2 className="font-display text-base font-extrabold whitespace-nowrap">
+            Antrean Cetak di Toko
+          </h2>
+          <span className="text-xs text-ink-soft">
+            {jobs === null
+              ? "Memuat antrean…"
+              : `${formatAngka(total)} titipan${semua ? "" : " pada tanggal ini"}`}
+            <span className="max-md:hidden">
+              {" "}
+              · struk titipan dicetak laptop kasir
+            </span>
+          </span>
+        </div>
+        <div className="mt-2 flex flex-wrap items-end gap-2">
+          <label className="block">
+            <span className="mb-1 block text-[0.83rem] font-semibold">
+              Tanggal
+            </span>
+            <input
+              type="date"
+              className="input"
+              value={tanggal}
+              disabled={semua}
+              onChange={(e) => setTanggal(e.target.value)}
+            />
+          </label>
+          <button
+            type="button"
+            className={!semua ? "btn btn-primary" : "btn"}
+            onClick={() => {
+              setSemua(false);
+              setTanggal(hariIniWib());
+            }}
+          >
+            Hari Ini
+          </button>
+          <button
+            type="button"
+            className={semua ? "btn btn-primary" : "btn"}
+            onClick={() => setSemua(true)}
+          >
+            Semua
+          </button>
+          <input
+            className="input min-w-44 flex-1"
+            placeholder="Saring nomor invoice…"
+            aria-label="Saring antrean cetak"
+            value={cari}
+            onChange={(e) => setCari(e.target.value)}
+            autoComplete="off"
+          />
+        </div>
       </div>
-      {jobs === null ? (
-        <p className="mt-3 text-sm text-ink-soft">Memuat antrean…</p>
-      ) : jobs.length === 0 ? (
-        <p className="mt-3 text-sm text-ink-soft">
-          Belum ada struk yang dititipkan. Checkout dari HP atau tombol
-          Cetak di Toko akan masuk ke sini.
-        </p>
-      ) : (
-        <div className="mt-3 overflow-x-auto">
-          <table className="tbl">
-            <thead>
-              <tr>
-                <th>Invoice</th>
-                <th>Dititipkan</th>
-                <th>Status</th>
-                <th>Tercetak</th>
-                <th aria-label="Aksi" />
-              </tr>
-            </thead>
-            <tbody>
-              {jobs.map((job) => (
-                <tr key={job.id}>
-                  <td className="font-semibold">{job.invoice_no ?? "—"}</td>
-                  <td className="whitespace-nowrap">
-                    {formatTanggalJam(job.created_at)}
-                  </td>
-                  <td>
-                    <span
-                      className={`inline-block rounded-full px-2 py-0.5 text-xs font-semibold ${KELAS_STATUS[job.status]}`}
-                    >
-                      {LABEL_STATUS[job.status]}
-                    </span>
-                    {job.status === "failed" && job.error && (
-                      <span className="mt-1 block max-w-xs text-xs text-danger">
-                        {job.error}
+
+      <div className="max-h-96 overflow-y-auto px-4 py-2">
+        {jobs === null ? (
+          <p className="py-8 text-sm text-ink-soft" role="status">
+            Memuat antrean…
+          </p>
+        ) : grup.length === 0 ? (
+          <p className="py-8 text-center text-sm text-ink-soft">
+            {total === 0
+              ? semua
+                ? "Belum ada struk yang dititipkan. Checkout dari HP atau tombol Cetak di Toko akan masuk ke sini."
+                : "Tidak ada titipan pada tanggal ini."
+              : "Tidak ada titipan yang cocok dengan saringan."}
+          </p>
+        ) : (
+          grup.map((g) => (
+            <section key={g.status} className="py-1.5">
+              <h3 className="flex items-baseline gap-2 border-b border-line pb-1 text-[0.78rem] font-extrabold tracking-wide text-pine uppercase">
+                {LABEL_STATUS[g.status]}
+                <span className="font-semibold text-ink-soft normal-case">
+                  {formatAngka(g.jobs.length)} titipan
+                </span>
+              </h3>
+              <ul>
+                {g.jobs.map((job) => (
+                  <li
+                    key={job.id}
+                    className="flex min-h-11 items-center gap-3 border-b border-[#e3e9e4] px-1 py-1.5 text-sm"
+                  >
+                    <span className="min-w-0 flex-1">
+                      <span className="flex items-center gap-2">
+                        <span className="min-w-0 truncate font-semibold">
+                          {job.invoice_no ?? "Tanpa invoice"}
+                        </span>
+                        <span
+                          className={`flex-none rounded px-1.5 py-0.5 text-xs font-bold whitespace-nowrap ${KELAS_STATUS[job.status]}`}
+                        >
+                          {LABEL_STATUS[job.status]}
+                        </span>
                       </span>
-                    )}
-                  </td>
-                  <td className="whitespace-nowrap">
-                    {job.printed_at
-                      ? formatTanggalJam(job.printed_at)
-                      : "—"}
-                  </td>
-                  <td className="text-right">
+                      <span className="block text-xs text-ink-soft">
+                        Dititipkan {formatTanggalJam(job.created_at)}
+                        {job.printed_at
+                          ? ` · tercetak ${formatTanggalJam(job.printed_at)}`
+                          : ""}
+                      </span>
+                      {job.status === "failed" && job.error && (
+                        <span className="block text-xs font-bold text-danger">
+                          {job.error}
+                        </span>
+                      )}
+                    </span>
                     {job.status === "pending" && (
                       <button
                         type="button"
-                        className="btn btn-kecil"
+                        className="btn btn-kecil flex-none"
                         onClick={() => void batalkan(job.id)}
                       >
                         Batalkan
                       </button>
                     )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ))
+        )}
+      </div>
     </section>
   );
 }
