@@ -8,7 +8,7 @@ import KonfirmasiDialog from "@/components/KonfirmasiDialog";
 import PrintModeToggle, { usePrintMode } from "@/components/PrintModeToggle";
 import Spinner from "@/components/Spinner";
 import Receipt, { type ReceiptData } from "@/components/Receipt";
-import { titipCetakDiToko } from "@/lib/antrean-cetak";
+import { pantauTitipan, titipCetakDiToko } from "@/lib/antrean-cetak";
 import {
   cekQtyStok,
   cartQty,
@@ -956,13 +956,31 @@ export default function KasirClient({
     // Dari HP tidak ada printer: titipkan struk ke antrean cetak toko,
     // laptop kasir yang membuka KasirKuy akan mencetaknya.
     if (window.innerWidth < 1024) {
-      void titipCetakDiToko(settings, receiptData).then((err) => {
-        if (err) setPrintError(err);
-        else
+      void titipCetakDiToko(settings, receiptData).then((hasil) => {
+        if (hasil.error || !hasil.jobId) {
+          setPrintError(hasil.error);
+        } else {
           setNotice({
             kind: "ok",
-            text: `Transaksi ${result.invoice_no} selesai. Struk dititipkan ke antrean cetak toko.`,
+            text: `Transaksi ${result.invoice_no} selesai. Struk dititipkan, menunggu dicetak di toko…`,
           });
+          void pantauTitipan(hasil.jobId, (status, err) => {
+            if (status === "printed")
+              setNotice({
+                kind: "ok",
+                text: `Struk ${result.invoice_no} sudah tercetak di toko.`,
+              });
+            else if (status === "failed")
+              setPrintError(
+                `Struk ${result.invoice_no} gagal dicetak di toko: ${err ?? "tidak diketahui"}`,
+              );
+            else if (status === "tidak-diketahui")
+              setNotice({
+                kind: "ok",
+                text: `Struk ${result.invoice_no} masih antre. Cek laptop toko menyala dan KasirKuy terbuka.`,
+              });
+          });
+        }
         focusSearch();
       });
       return;

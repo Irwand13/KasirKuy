@@ -8,7 +8,7 @@ import { ThUrut, useUrutan } from "@/components/KolomUrut";
 import Spinner from "@/components/Spinner";
 import PrintModeToggle, { usePrintMode } from "@/components/PrintModeToggle";
 import Receipt from "@/components/Receipt";
-import { titipCetakDiToko } from "@/lib/antrean-cetak";
+import { pantauTitipan, titipCetakDiToko } from "@/lib/antrean-cetak";
 import { receiptDataDariTransaksi } from "@/lib/receipt";
 import {
   formatAngka,
@@ -111,12 +111,26 @@ export default function RiwayatClient({
 
   async function cetakDiToko(tx: Transaction) {
     setPrintError(null);
-    const err = await titipCetakDiToko(settings, keReceiptData(tx));
-    if (err) setPrintError(err);
-    else
-      setInfo(
-        `Struk ${tx.invoice_no ?? ""} dititipkan ke antrean cetak toko.`,
-      );
+    const hasil = await titipCetakDiToko(settings, keReceiptData(tx));
+    if (hasil.error || !hasil.jobId) {
+      setPrintError(hasil.error);
+      return;
+    }
+    setInfo(
+      `Struk ${tx.invoice_no ?? ""} dititipkan, menunggu dicetak di toko…`,
+    );
+    void pantauTitipan(hasil.jobId, (status, err) => {
+      if (status === "printed")
+        setInfo(`Struk ${tx.invoice_no ?? ""} sudah tercetak di toko.`);
+      else if (status === "failed")
+        setPrintError(
+          `Struk ${tx.invoice_no ?? ""} gagal dicetak di toko: ${err ?? "tidak diketahui"}`,
+        );
+      else if (status === "tidak-diketahui")
+        setInfo(
+          `Struk ${tx.invoice_no ?? ""} masih antre. Cek laptop toko menyala dan KasirKuy terbuka.`,
+        );
+    });
   }
 
   async function cetakUlang(tx: Transaction) {
