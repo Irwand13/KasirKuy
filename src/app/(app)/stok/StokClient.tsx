@@ -113,6 +113,10 @@ export default function StokClient({
   const [eceranId, setEceranId] = useState("");
   const [eceranQty, setEceranQty] = useState("1");
   const [filterMutasi, setFilterMutasi] = useState<FilterMutasi>("semua");
+  // Segmen tab tata letak C: Ringkasan / Opname / Buka Eceran / Mutasi.
+  const [tab, setTab] = useState<"ringkasan" | "opname" | "eceran" | "mutasi">(
+    "ringkasan",
+  );
   const [mutasiMemuat, setMutasiMemuat] = useState(false);
   // Error validasi tampil di dekat field-nya, bukan hanya banner atas.
   const [galat, setGalat] = useState<{
@@ -472,7 +476,38 @@ export default function StokClient({
       <ErrorBanner message={error} />
       <SuccessBanner message={info} />
 
-      <div className="sheet mb-4 grid grid-cols-2 lg:grid-cols-4">
+      <div
+        role="tablist"
+        aria-label="Bagian stok gudang"
+        className="mb-4 inline-flex max-w-full overflow-x-auto rounded-lg border border-line bg-panel"
+      >
+        {(
+          [
+            ["ringkasan", "Ringkasan"],
+            ["opname", "Opname"],
+            ["eceran", "Buka Eceran"],
+            ["mutasi", "Mutasi"],
+          ] as const
+        ).map(([nilai, label]) => (
+          <button
+            key={nilai}
+            type="button"
+            role="tab"
+            aria-selected={tab === nilai}
+            onClick={() => setTab(nilai)}
+            className={`min-h-11 px-4 text-sm font-bold whitespace-nowrap ${
+              tab === nilai
+                ? "bg-accent text-white"
+                : "text-ink-soft hover:bg-paper hover:text-ink"
+            }`}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+
+      {tab === "ringkasan" && (
+      <div className="mb-4 grid grid-cols-2 gap-3 rounded-xl border border-pine bg-pine p-3 text-white lg:grid-cols-4">
         {[
           ["Produk Aktif", formatAngka(ringkasan.totalProduk), ""],
           ["Total Stok Baik", formatAngka(ringkasan.totalGood), ""],
@@ -485,20 +520,24 @@ export default function StokClient({
         ].map(([label, nilai, sub], i) => (
           <div
             key={label}
-            className={`min-w-0 px-4 py-3 ${i % 2 === 1 ? "border-l border-line" : ""} ${i >= 2 ? "border-t border-line lg:border-t-0" : ""} ${i > 0 ? "lg:border-l lg:border-line" : ""}`}
+            className="min-w-0 rounded-lg bg-white/10 px-4 py-3"
           >
-            <p className="text-[0.72rem] font-bold tracking-[0.1em] whitespace-nowrap text-ink-soft uppercase">
+            <p className="text-[0.72rem] font-bold tracking-[0.1em] whitespace-nowrap text-white/65 uppercase">
               {label}
             </p>
-            <p className="mt-0.5 text-[1.4rem] leading-tight font-extrabold break-words">
+            <p
+              className={`mt-0.5 text-[1.4rem] leading-tight font-extrabold break-words ${label === "Nilai Stok" ? "text-[#e8a33d]" : ""}`}
+            >
               {nilai}
             </p>
-            {sub && <p className="text-xs text-ink-soft">{sub}</p>}
+            {sub && <p className="text-xs text-white/60">{sub}</p>}
           </div>
         ))}
       </div>
+      )}
 
-      <div className="mb-4 grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
+      <div className="mb-4 grid grid-cols-1 items-start gap-4">
+        {tab === "ringkasan" && (
         <section className="sheet px-4 py-4">
           <div className="section-head">
             <h2>Stok Menipis</h2>
@@ -532,6 +571,17 @@ export default function StokClient({
                       {p.merk && (
                         <span className="text-ink-soft"> · {p.merk}</span>
                       )}
+                      <span
+                        aria-hidden="true"
+                        className="mt-1.5 block h-1.5 max-w-56 overflow-hidden rounded-full bg-line/40"
+                      >
+                        <span
+                          className={`block h-full rounded-full ${p.stock_good <= 0 ? "bg-danger" : "bg-amber-warn"}`}
+                          style={{
+                            width: `${Math.min(100, Math.max(4, p.stock_good * 10))}%`,
+                          }}
+                        />
+                      </span>
                     </td>
                     <td
                       className={`num font-bold ${p.stock_good <= 0 ? "text-danger" : "text-amber-warn"}`}
@@ -545,7 +595,9 @@ export default function StokClient({
             </div>
           )}
         </section>
+        )}
 
+        {tab === "opname" && (
         <form onSubmit={mintaKonfirmasiOpname} className="sheet px-4 py-4">
           <div className="section-head"><h2>Stok Opname</h2></div>
           <p className="mb-3 text-sm text-ink-soft">
@@ -630,8 +682,10 @@ export default function StokClient({
             </button>
           </div>
         </form>
+        )}
       </div>
 
+      {tab === "ringkasan" && (
       <section className="sheet mb-4 px-4 py-4">
         <div className="section-head">
           <h2>Peringatan Stok &amp; Saran Order</h2>
@@ -717,7 +771,9 @@ export default function StokClient({
           </div>
         )}
       </section>
+      )}
 
+      {tab === "eceran" && (
       <form onSubmit={mintaKonfirmasiEceran} className="sheet mb-4 px-4 py-4">
         <div className="section-head"><h2>Buka Eceran</h2></div>
         <p className="mb-3 text-sm text-ink-soft">
@@ -847,6 +903,7 @@ export default function StokClient({
           </>
         )}
       </form>
+      )}
 
       {aksi && (
         <form onSubmit={mintaKonfirmasiAksi} className="sheet mb-4 px-4 py-4">
@@ -919,6 +976,8 @@ export default function StokClient({
         </form>
       )}
 
+      {tab === "ringkasan" && (
+      <>
       <div className="mb-3">
         <input
           ref={cariRef}
@@ -1052,6 +1111,11 @@ export default function StokClient({
         </table>
       </div>
 
+      </>
+      )}
+
+      {tab === "mutasi" && (
+      <>
       <div className="mb-3 flex flex-wrap items-center gap-2 border-b-[3px] border-pine pb-2.5">
         <h2 className="mr-1 text-[1.05rem] font-extrabold">
           Riwayat Mutasi Terakhir
@@ -1134,6 +1198,9 @@ export default function StokClient({
           </tbody>
         </table>
       </div>
+
+      </>
+      )}
 
       <KonfirmasiDialog
         terbuka={konfirmasi === "aksi" && aksi !== null}
