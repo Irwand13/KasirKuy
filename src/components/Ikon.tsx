@@ -34,7 +34,9 @@ export type NamaIkon =
   | "kartu"
   | "panah-bawah"
   | "lipat-kiri"
-  | "lipat-kanan";
+  | "lipat-kanan"
+  | "mata"
+  | "mata-tutup";
 
 const JALUR: Record<NamaIkon, React.ReactNode> = {
   // Keranjang belanja.
@@ -235,6 +237,21 @@ const JALUR: Record<NamaIkon, React.ReactNode> = {
   // Chevron ganda: lipat / munculkan sidebar.
   "lipat-kiri": <path d="m11 6-6 6 6 6M18 6l-6 6 6 6" />,
   "lipat-kanan": <path d="m6 6 6 6-6 6M13 6l6 6-6 6" />,
+  // Mata: tampilkan kata sandi di login.
+  mata: (
+    <>
+      <path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z" />
+      <circle cx="12" cy="12" r="3" />
+    </>
+  ),
+  // Mata dicoret: sembunyikan kata sandi.
+  "mata-tutup": (
+    <>
+      <path d="M4 4l16 16" />
+      <path d="M10.6 6.1A9.8 9.8 0 0 1 12 6c6 0 9.5 6 9.5 6a17.6 17.6 0 0 1-2.9 3.5M6.6 8A16.9 16.9 0 0 0 2.5 12S6 18 12 18c1.5 0 2.9-.4 4.1-1" />
+      <path d="M9.9 9.9a3 3 0 0 0 4.2 4.2" />
+    </>
+  ),
 };
 
 export default function Ikon({
