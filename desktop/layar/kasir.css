@@ -10,8 +10,10 @@
   --kuning: #8a6d00;
 }
 * { box-sizing: border-box; }
+html { background: var(--meja); }
 body {
   margin: 0;
+  min-height: 100vh;
   background: var(--meja);
   color: var(--tinta);
   font-family: Inter, "Segoe UI", system-ui, sans-serif;
@@ -22,13 +24,15 @@ h1 { margin: 0; font-size: 22px; letter-spacing: .02em; }
 h2 { margin: 14px 0 8px; font-size: 16px; }
 h2:first-child { margin-top: 0; }
 .kop {
+  position: sticky; top: 0; z-index: 10;
   display: flex; justify-content: space-between; align-items: center;
+  flex-wrap: wrap; gap: 8px 16px;
   padding: 14px 22px; background: var(--kertas);
   border-bottom: 3px solid var(--pine);
 }
 .kop-kanan { display: flex; gap: 12px; align-items: center; }
 .sub { color: var(--redup); font-size: 13px; margin: 4px 0; }
-main { padding: 18px 22px 30px; max-width: 1360px; margin: 0 auto; }
+main { padding: 18px 22px 30px; width: 100%; max-width: 1360px; margin: 0 auto; }
 .sheet {
   background: var(--kertas); border: 1px solid var(--garis);
   border-top: 3px solid var(--pine); border-radius: 6px;
@@ -100,7 +104,7 @@ td input.diskon { width: 96px; text-align: right; padding: 4px 7px; }
 .status-menunggu { color: var(--kuning); font-weight: 600; }
 .status-terkirim { color: var(--pine); font-weight: 600; }
 .status-gagal { color: var(--galat); font-weight: 600; }
-#panel-login { max-width: 430px; margin: 40px auto; }
+#panel-login { width: min(430px, 100%); margin: 28px auto; }
 #panel-login button { width: 100%; padding: 11px; margin-top: 6px; }
 
 .peringatan-keras { border: 2px solid var(--galat); margin-bottom: 16px; }
@@ -110,3 +114,8 @@ td input.diskon { width: 96px; text-align: right; padding: 4px 7px; }
 #status-jaringan { display: inline-flex; align-items: center; gap: 6px; }
 .titik-koneksi { width: 8px; height: 8px; border-radius: 999px; background: var(--pine); display: inline-block; }
 #status-jaringan.mati .titik-koneksi { background: var(--galat); }
+@media (max-width: 700px) {
+  .kop { padding: 12px 14px; }
+  main { padding: 12px 12px 24px; }
+  #panel-login { margin: 12px auto; }
+}

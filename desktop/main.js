@@ -320,14 +320,16 @@ async function segarkanMenuTray() {
 
 function buatJendela() {
   jendela = new BrowserWindow({
-    width: 1366,
-    height: process.env.KASIRKUY_SCREENSHOT ? 1180 : 768,
+    width: Number(process.env.KASIRKUY_SCREENSHOT_LEBAR) || 1366,
+    height:
+      Number(process.env.KASIRKUY_SCREENSHOT_TINGGI) ||
+      (process.env.KASIRKUY_SCREENSHOT ? 1180 : 768),
     minWidth: 1024,
     minHeight: 640,
     title: "KasirKuy",
     icon: ikonAplikasi(),
     autoHideMenuBar: true,
-    backgroundColor: "#f4f6f4",
+    backgroundColor: "#e8ede8",
     webPreferences: {
       // backgroundThrottling mati supaya antrean cetak tetap diperiksa
       // walau jendela diminimize atau ketutup aplikasi lain.
