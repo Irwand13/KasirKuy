@@ -346,3 +346,24 @@ test("titipan HP tetap diambil proses utama selagi layar offline", async () => {
   await mati.periksaSekali();
   assert.equal(klaim, 0);
 });
+
+test("login: kredensial salah beda pesan dengan tidak tersambung", async () => {
+  const { buatKlien } = require("../offline/supabase");
+  const salah = buatKlien({
+    url: "https://contoh.invalid",
+    anonKey: "anon",
+    fetchFn: async () => ({
+      ok: false,
+      status: 400,
+      text: async () =>
+        JSON.stringify({ error_code: "invalid_credentials", msg: "Invalid login credentials" }),
+    }),
+  });
+  await assert.rejects(salah.login("a@b.c", "x"), /Email atau kata sandi salah/);
+  const putus = buatKlien({
+    url: "https://contoh.invalid",
+    anonKey: "anon",
+    fetchFn: async () => { throw Object.assign(new Error("fetch failed"), { cause: { code: "ENOTFOUND" } }); },
+  });
+  await assert.rejects(putus.login("a@b.c", "x"), /Tidak tersambung ke server.*ENOTFOUND/);
+});

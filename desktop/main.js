@@ -12,6 +12,7 @@ const {
   dialog,
   ipcMain,
   nativeImage,
+  net,
   safeStorage,
   shell,
 } = require("electron");
@@ -27,6 +28,7 @@ const { buatKlien } = require("./offline/supabase");
 const { MesinSinkron } = require("./offline/sinkron");
 const { buatPengambilTitipan } = require("./offline/titipan");
 const logika = require("./offline/logika");
+const { buatPemindahLayar } = require("./pindah-layar");
 
 // Akselerasi GPU di sebagian laptop Windows membuat jendela
 // Electron tampil putih polos sesudah disembunyikan ke tray /
@@ -93,23 +95,31 @@ function tampilkanJendela() {
   jendela.webContents.invalidate();
 }
 
-function bukaKasirOffline(otomatis) {
-  if (!jendela) return;
-  // otomatis = layar ini dibuka karena web gagal dimuat (wifi
-  // mati); hanya dalam keadaan itu layar boleh kembali ke web
-  // sendiri saat internet balik. Dibuka manual dari tray tidak.
-  jendela.loadFile(
-    BERKAS_LAYAR_OFFLINE,
-    otomatis ? { query: { otomatis: "1" } } : undefined,
-  );
-  tampilkanJendela();
-}
-
-function bukaWeb() {
-  if (!jendela) return;
-  jendela.loadURL(URL_WEB);
-  tampilkanJendela();
-}
+// Perpindahan layar hanya lewat menu tray. Muat web berbatas
+// waktu: gagal/terlalu lama kembali ke layar offline + pesan,
+// tidak menggantung membuat jendela tidak bisa diklik.
+const pemindahLayar = buatPemindahLayar({
+  ambilJendela: () => jendela,
+  urlWeb: URL_WEB,
+  berkasOffline: BERKAS_LAYAR_OFFLINE,
+  tampilkan: tampilkanJendela,
+  catat: (pesan) => console.log(pesan),
+  saatGagalOffline: () => {
+    dialog
+      .showMessageBox(jendela, {
+        type: "error",
+        title: "KasirKuy — Kasir Offline",
+        message: "Layar Kasir Offline gagal dimuat.",
+        detail: "Klik Muat Ulang untuk mencoba lagi.",
+        buttons: ["Muat Ulang"],
+        defaultId: 0,
+      })
+      .then(() => pemindahLayar.bukaKasirOffline(false));
+  },
+});
+const bukaKasirOffline = (otomatis) =>
+  pemindahLayar.bukaKasirOffline(otomatis);
+const bukaWeb = () => pemindahLayar.bukaWeb();
 
 function siarkanKeadaan() {
   if (!jendela || jendela.isDestroyed() || !mesin) return;
@@ -139,7 +149,15 @@ function siapkanMesinOffline() {
   const penyimpanan = new Penyimpanan(app.getPath("userData"), codec);
   mesin = new MesinSinkron({
     penyimpanan,
-    klien: buatKlien({ url: SUPABASE_URL, anonKey: SUPABASE_ANON_KEY }),
+    // Pakai jaringan Chromium (net.fetch), bukan fetch Node proses
+    // utama: jalur yang sama dengan web yang terbukti jalan di
+    // laptop toko (proxy/sertifikat sistem ikut terbaca). Fetch
+    // Node pernah gagal tersambung padahal internet ada.
+    klien: buatKlien({
+      url: SUPABASE_URL,
+      anonKey: SUPABASE_ANON_KEY,
+      fetchFn: (...args) => net.fetch(...args),
+    }),
   });
 
   // Data contoh hanya untuk screenshot verifikasi tampilan.
@@ -237,7 +255,6 @@ function siapkanMesinOffline() {
     await cetakNotaAntrean(tx);
     return true;
   });
-  ipcMain.handle("offline:ke-web", () => bukaWeb());
 
   // Berkala: kirim antrean + segarkan katalog bila sesi ada. Gagal
   // jaringan diam saja, dicoba lagi putaran berikutnya.
@@ -290,6 +307,7 @@ async function segarkanMenuTray() {
   tray.setContextMenu(
     Menu.buildFromTemplate([
       { label: "Buka KasirKuy", click: tampilkanJendela },
+      { label: "Buka Web", click: () => bukaWeb() },
       { label: "Kasir Offline", click: () => bukaKasirOffline(false) },
       {
         label:
@@ -408,7 +426,12 @@ function buatJendela() {
     (_e, kode, deskripsi, urlGagal, bingkaiUtama) => {
       if (!bingkaiUtama || kode === -3) return;
       if (urlGagal && urlGagal.startsWith(URL_WEB)) {
-        bukaKasirOffline(true);
+        // Jalur bukaWeb sudah menangani kegagalannya sendiri
+        // (kembali ke offline + pesan); ini hanya jaring pengaman
+        // untuk muat web awal saat aplikasi baru dibuka.
+        if (!jendela.webContents.getURL().startsWith("file:")) {
+          bukaKasirOffline(true);
+        }
       } else if (urlGagal && urlGagal.startsWith("file:")) {
         console.log("Layar offline gagal dimuat:", kode, deskripsi);
         dialog
@@ -416,15 +439,11 @@ function buatJendela() {
             type: "error",
             title: "KasirKuy — Kasir Offline",
             message: "Layar Kasir Offline gagal dimuat.",
-            detail:
-              "Klik Muat Ulang untuk mencoba lagi, atau Kembali ke Web bila internet ada.",
-            buttons: ["Muat Ulang", "Kembali ke Web"],
+            detail: "Klik Muat Ulang untuk mencoba lagi.",
+            buttons: ["Muat Ulang"],
             defaultId: 0,
           })
-          .then(({ response }) => {
-            if (response === 1) bukaWeb();
-            else bukaKasirOffline(false);
-          });
+          .then(() => bukaKasirOffline(false));
       }
     },
   );
@@ -439,7 +458,7 @@ function buatJendela() {
       process.env.KASIRKUY_CONTOH === "1" ? { query: { contoh: "1" } } : undefined,
     );
   } else {
-    jendela.loadURL(URL_WEB);
+    bukaWeb();
   }
 
   // Untuk verifikasi tampilan tanpa layar: KASIRKUY_SCREENSHOT=berkas.png

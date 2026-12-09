@@ -77,8 +77,9 @@ Syarat sekali di awal, saat internet ada:
 Saat wifi mati:
 
 - Web yang gagal dimuat otomatis beralih ke layar Kasir Offline,
-  atau buka sendiri dari menu tray. Tombol **Kembali ke Web**
-  untuk balik saat internet pulih.
+  atau buka sendiri dari menu tray. Pindah layar hanya lewat menu
+  tray (**Buka Web** / **Kasir Offline**); muat web yang gagal atau
+  terlalu lama kembali ke layar offline dengan pesan, tidak macet.
 - Kasiran seperti biasa: cari produk, keranjang, pilih pelanggan
   tersimpan, diskon per pcs + diskon total hanya reseller, harga
   terkunci master, qty melebihi stok ditolak dengan peringatan

@@ -12,7 +12,7 @@ test("layar offline punya pengaman gagal muat, bukan putih polos", () => {
   const html = baca("layar", "kasir.html");
   assert.match(html, /id="panel-gagal-muat"/);
   assert.match(html, /id="tombol-muat-ulang"/);
-  assert.match(html, /id="tombol-gagal-ke-web"/);
+  assert.doesNotMatch(html, /tombol-web|tombol-gagal-ke-web|Kembali ke Web/);
   assert.match(html, /__tampilGagalMuat/);
   assert.match(html, /addEventListener\("error"/);
 

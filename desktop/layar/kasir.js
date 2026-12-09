@@ -11,11 +11,7 @@ const L = window.LogikaOffline;
 const api = window.kasirOffline;
 
 const modeContoh = new URLSearchParams(window.location.search).has("contoh");
-// Layar ini dibuka otomatis karena web gagal dimuat: boleh kembali
-// ke web sendiri saat internet balik. Dibuka manual tidak.
-let bolehKembaliOtomatis =
-  new URLSearchParams(window.location.search).has("otomatis");
-let sudahPeringatkanKeranjang = false;
+const pesanAwal = new URLSearchParams(window.location.search).get("pesan");
 let keadaan = null;
 let keranjang = []; // {productId, qty, discountPerUnit}
 let pelanggan = null;
@@ -409,7 +405,10 @@ el("tombol-login").addEventListener("click", async () => {
     keadaan = await api.kirim();
     gambar();
   } catch (e) {
-    el("login-galat").textContent = e.message || String(e);
+    el("login-galat").textContent = String(e.message || e).replace(
+      /^Error invoking remote method '[^']+': (Error: )?/,
+      "",
+    );
   }
 });
 el("tombol-keluar").addEventListener("click", async () => {
@@ -423,36 +422,21 @@ el("tombol-segarkan").addEventListener("click", (e) =>
 el("tombol-kirim").addEventListener("click", (e) =>
   jalankan(e.currentTarget, () => api.kirim()),
 );
-el("tombol-web").addEventListener("click", () => api.keWeb());
 el("tombol-akui-rusak").addEventListener("click", async () => {
   keadaan = await api.akuiDataRusak();
   gambar();
 });
 
-// Internet balik: kirim antrean, lalu kembali ke web otomatis
-// hanya bila layar ini dibuka karena web gagal dimuat dan
-// keranjang kosong. Keranjang berisi tidak pernah dihapus:
-// ditunda sampai kasir selesai, lalu tombol Kembali ke Web.
-async function periksaKembaliKeWeb() {
-  if (modeContoh || !bolehKembaliOtomatis || !navigator.onLine) return;
-  try {
-    await fetch("https://kasirelsea.vercel.app/login", {
-      mode: "no-cors",
-      cache: "no-store",
-    });
-  } catch {
-    return;
-  }
-  if (keranjang.length > 0) {
-    if (!sudahPeringatkanKeranjang) {
-      sudahPeringatkanKeranjang = true;
-      beriTahu(
-        "Internet sudah balik dan antrean dikirim. Keranjang yang sedang disusun tidak dihapus; selesaikan transaksi ini, lalu klik Kembali ke Web.",
-      );
-    }
-    return;
-  }
-  api.keWeb();
+// Internet balik: antrean dikirim, layar tetap di sini.
+// Perpindahan ke web hanya lewat menu tray (keputusan Irwand
+// 9 Des 2026: tombol Kembali ke Web dihapus karena macet).
+let sudahKabariInternetBalik = false;
+function kabariInternetBalik() {
+  if (modeContoh || sudahKabariInternetBalik) return;
+  sudahKabariInternetBalik = true;
+  beriTahu(
+    "Internet sudah balik dan antrean dikirim. Tetap kasiran di sini, atau pindah ke web lewat klik kanan ikon tray.",
+  );
 }
 
 window.addEventListener("online", async () => {
@@ -460,13 +444,12 @@ window.addEventListener("online", async () => {
   beriTahu("Internet balik. Mengirim antrean…");
   keadaan = await api.kirim();
   gambar();
-  void periksaKembaliKeWeb();
+  kabariInternetBalik();
 });
 window.addEventListener("offline", () => {
-  bolehKembaliOtomatis = true;
+  sudahKabariInternetBalik = false;
   gambarStatus();
 });
-setInterval(() => void periksaKembaliKeWeb(), 30000);
 
 // Cek berkala ringan ke server: wifi tersambung tapi internet mati
 // tetap terbaca Offline di lencana pojok.
@@ -500,13 +483,14 @@ api.keadaan().catch((e) => {
   window.__tampilGagalMuat(
     "Data Kasir Offline gagal diambil dari aplikasi (" +
       (e.message || e) +
-      "). Klik Muat Ulang, atau Kembali ke Web bila internet ada.",
+      "). Klik Muat Ulang untuk mencoba lagi.",
   );
   return null;
 }).then((awal) => {
   if (!awal) return;
   keadaan = awal;
   gambar();
+  if (pesanAwal) beriTahu(pesanAwal);
   if (modeContoh && keadaan.sesi) {
     el("cari-produk").value = "WAROK";
     pelanggan =

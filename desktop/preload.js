@@ -24,7 +24,6 @@ if (window.location.protocol === "file:") {
     cobaLagi: (clientUuid) => ipcRenderer.invoke("offline:coba-lagi", clientUuid),
     buangGagal: (clientUuid) => ipcRenderer.invoke("offline:buang-gagal", clientUuid),
     cetakUlang: (clientUuid) => ipcRenderer.invoke("offline:cetak-ulang", clientUuid),
-    keWeb: () => ipcRenderer.invoke("offline:ke-web"),
     akuiDataRusak: () => ipcRenderer.invoke("offline:akui-data-rusak"),
     onPerubahan: (cb) => {
       ipcRenderer.on("offline:perubahan", (_e, keadaan) => cb(keadaan));

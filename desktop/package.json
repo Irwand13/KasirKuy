@@ -3,6 +3,7 @@
     "appId": "id.kasirkuy.desktop",
     "files": [
       "main.js",
+      "pindah-layar.js",
       "update.js",
       "preload.js",
       "konfigurasi.js",
@@ -49,7 +50,7 @@
     "test": "node --test tests/*.uji.js",
     "rilis:win": "electron-builder --win nsis --publish always"
   },
-  "version": "0.3.3",
+  "version": "0.3.5",
   "dependencies": {
     "electron-updater": "^6.8.11"
   }

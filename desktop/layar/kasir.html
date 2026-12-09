@@ -21,12 +21,12 @@ window.addEventListener("error", function (e) {
   window.__tampilGagalMuat(
     "Layar Kasir Offline gagal dimuat" +
       (e.message ? " (" + e.message + ")" : "") +
-      ". Klik Muat Ulang, atau Kembali ke Web bila internet ada.",
+      ". Klik Muat Ulang untuk mencoba lagi.",
   );
 });
 setTimeout(function () {
   window.__tampilGagalMuat(
-    "Layar Kasir Offline terlalu lama memuat. Klik Muat Ulang, atau Kembali ke Web bila internet ada.",
+    "Layar Kasir Offline terlalu lama memuat. Klik Muat Ulang untuk mencoba lagi.",
   );
 }, 8000);
 </script>
@@ -40,16 +40,14 @@ setTimeout(function () {
   <div class="kop-kanan">
     <span id="status-jaringan" class="lencana">Memeriksa…</span>
     <span id="status-data" class="sub"></span>
-    <button id="tombol-web" type="button">Kembali ke Web</button>
   </div>
 </header>
 
 <main>
   <section id="panel-gagal-muat" class="sheet peringatan-keras" role="alert" hidden>
     <h2>Layar Kasir Offline gagal dimuat</h2>
-    <p id="gagal-muat-isi">Klik Muat Ulang, atau Kembali ke Web bila internet ada.</p>
+    <p id="gagal-muat-isi">Klik Muat Ulang untuk mencoba lagi.</p>
     <button id="tombol-muat-ulang" type="button" class="utama">Muat Ulang</button>
-    <button id="tombol-gagal-ke-web" type="button">Kembali ke Web</button>
   </section>
 
   <section id="peringatan-keras" class="sheet peringatan-keras" role="alert" hidden>
@@ -142,10 +140,6 @@ setTimeout(function () {
 <script>
 document.getElementById("tombol-muat-ulang").addEventListener("click", function () {
   window.location.reload();
-});
-document.getElementById("tombol-gagal-ke-web").addEventListener("click", function () {
-  if (window.kasirOffline && window.kasirOffline.keWeb) window.kasirOffline.keWeb();
-  else window.location.href = "https://kasirelsea.vercel.app";
 });
 </script>
 <script src="../offline/logika.js"></script>

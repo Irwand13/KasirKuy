@@ -31,6 +31,7 @@ function buatKlien({ url, anonKey, fetchFn }) {
     let res;
     try {
       res = await ambil(url + jalur, {
+        signal: AbortSignal.timeout(20000),
         method: o.method || "GET",
         headers: {
           apikey: anonKey,
@@ -41,8 +42,10 @@ function buatKlien({ url, anonKey, fetchFn }) {
         body: o.body === undefined ? undefined : JSON.stringify(o.body),
       });
     } catch (e) {
+      const sebab = e?.cause?.code || e?.code || e?.name || "";
       throw new GalatSupabase(
-        "Tidak tersambung ke server. Periksa internet toko.",
+        "Tidak tersambung ke server. Periksa internet toko." +
+          (sebab ? " (" + sebab + ")" : ""),
         0,
         true,
       );
@@ -56,8 +59,10 @@ function buatKlien({ url, anonKey, fetchFn }) {
     }
     if (!res.ok) {
       const pesan =
-        data?.message || data?.msg || data?.error_description || data?.error ||
-        "Server menolak permintaan (" + res.status + ").";
+        data?.error_code === "invalid_credentials"
+          ? "Email atau kata sandi salah."
+          : data?.message || data?.msg || data?.error_description || data?.error ||
+            "Server menolak permintaan (" + res.status + ").";
       throw new GalatSupabase(String(pesan), res.status, false);
     }
     return data;
