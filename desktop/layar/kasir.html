@@ -32,31 +32,48 @@ setTimeout(function () {
 </script>
 </head>
 <body>
-<header class="kop">
-  <div>
-    <h1 id="nama-toko">ELSEA GROSIR</h1>
-    <p class="sub">Kasir offline aplikasi desktop</p>
+<div class="kerangka">
+<aside class="sidebar">
+  <div class="merek">
+    <span class="logo" aria-hidden="true">K</span>
+    <div class="merek-teks"><p class="merek-nama">KasirKuy</p><p id="nama-toko" class="merek-toko">ELSEA GROSIR</p></div>
   </div>
-  <div class="kop-kanan">
-    <span id="status-jaringan" class="lencana">Memeriksa…</span>
-    <span id="status-data" class="sub"></span>
+  <nav class="menu" aria-label="Menu utama">
+    <p class="menu-grup">Transaksi</p>
+    <a class="menu-item aktif" href="#" aria-current="page">Kasir</a>
+    <a class="menu-item" href="#antrean">Antrean Offline</a>
+    <p class="menu-catatan">Menu lain (Produk, Gudang, Laporan) ada di mode online.</p>
+  </nav>
+  <div class="sidebar-kaki">
+    <p id="sesi-teks" class="sesi"></p>
+    <button id="tombol-keluar" type="button" class="keluar">Keluar</button>
   </div>
-</header>
+</aside>
 
+<div class="isi">
 <main>
-  <section id="panel-gagal-muat" class="sheet peringatan-keras" role="alert" hidden>
+  <div class="kop">
+    <h1>Kasir</h1>
+    <span class="lencana-mode">Mode Offline</span>
+    <div class="kop-aksi">
+      <button id="tombol-segarkan" type="button" class="aksi-teks">Segarkan Katalog</button>
+      <button id="tombol-kirim" type="button" class="aksi-teks">Kirim Sekarang</button>
+      <span id="status-jaringan" class="lencana">Memeriksa…</span>
+    </div>
+  </div>
+  <p class="baris-data"><span id="status-data" class="sub"></span></p>
+
+<section id="panel-gagal-muat" class="sheet peringatan-keras" role="alert" hidden>
     <h2>Layar Kasir Offline gagal dimuat</h2>
     <p id="gagal-muat-isi">Klik Muat Ulang untuk mencoba lagi.</p>
     <button id="tombol-muat-ulang" type="button" class="utama">Muat Ulang</button>
   </section>
-
-  <section id="peringatan-keras" class="sheet peringatan-keras" role="alert" hidden>
+<section id="peringatan-keras" class="sheet peringatan-keras" role="alert" hidden>
     <h2 id="peringatan-judul"></h2>
     <p id="peringatan-isi"></p>
     <button id="tombol-akui-rusak" type="button" hidden>Saya owner, saya paham. Lanjutkan kasiran</button>
   </section>
-
-  <section id="panel-login" class="sheet" hidden>
+<section id="panel-login" class="sheet" hidden>
     <h2>Login KasirKuy</h2>
     <p class="sub">Login sekali saat internet ada. Sesudah itu sesi terakhir boleh kasiran walau wifi mati.</p>
     <label>Email <input id="login-email" type="email" autocomplete="username" /></label>
@@ -64,41 +81,32 @@ setTimeout(function () {
     <button id="tombol-login" class="utama" type="button">Login</button>
     <p id="login-galat" class="galat" role="alert"></p>
   </section>
-
   <div id="panel-kasir" hidden>
-    <div class="bilah">
-      <span id="sesi-teks"></span>
-      <span class="ruang"></span>
-      <button id="tombol-segarkan" type="button">Segarkan Katalog</button>
-      <button id="tombol-kirim" type="button">Kirim Sekarang</button>
-      <button id="tombol-keluar" type="button">Keluar</button>
-    </div>
     <p id="pemberitahuan" class="pemberitahuan" role="status" hidden></p>
-
     <div class="tata">
-      <section class="sheet kiri">
-        <h2>Cari Produk</h2>
+      <section class="sheet kiri" aria-label="Keranjang">
+        <label class="label-cari" for="cari-produk">Cari Produk</label>
         <input id="cari-produk" type="search" placeholder="Ketik nama produk…" autocomplete="off" />
         <ul id="hasil-produk" class="hasil"></ul>
-        <h2>Pelanggan</h2>
-        <input id="cari-pelanggan" type="search" placeholder="Cari pelanggan tersimpan…" autocomplete="off" />
-        <ul id="hasil-pelanggan" class="hasil"></ul>
-        <p class="sub">Pelanggan dipilih dari data tersimpan. Tambah pelanggan baru tetap lewat web saat online.</p>
-      </section>
-
-      <section class="sheet kanan">
-        <div class="nota-kop">
-          <strong id="pelanggan-nama">Umum</strong>
-          <span id="pelanggan-tipe" class="lencana kecil">Umum</span>
-        </div>
         <table class="keranjang">
           <thead>
             <tr><th>Produk</th><th class="kanan">Harga</th><th>Qty</th><th class="kanan">Diskon/pcs</th><th class="kanan">Subtotal</th><th></th></tr>
           </thead>
           <tbody id="isi-keranjang"></tbody>
         </table>
-        <p id="keranjang-kosong" class="sub">Keranjang kosong. Cari produk di sebelah kiri, klik untuk menambah.</p>
+        <p id="keranjang-kosong" class="sub">Keranjang kosong. Cari produk di atas, klik untuk menambah.</p>
         <p id="peringatan-stok" class="galat" role="alert"></p>
+      </section>
+
+      <section class="sheet kanan" aria-label="Ringkasan pembayaran">
+        <div class="nota-kop">
+          <strong id="pelanggan-nama">Umum</strong>
+          <span id="pelanggan-tipe" class="lencana kecil">Umum</span>
+        </div>
+        <label class="label-cari" for="cari-pelanggan">Pelanggan</label>
+        <input id="cari-pelanggan" type="search" placeholder="Cari pelanggan tersimpan…" autocomplete="off" />
+        <ul id="hasil-pelanggan" class="hasil"></ul>
+        <p class="sub">Pelanggan dipilih dari data tersimpan. Tambah pelanggan baru tetap lewat mode online.</p>
         <div class="ringkas">
           <div><span>Subtotal</span><strong id="ringkas-subtotal">Rp0</strong></div>
           <div>
@@ -125,7 +133,7 @@ setTimeout(function () {
       </section>
     </div>
 
-    <section class="sheet antrean">
+    <section id="antrean" class="sheet antrean">
       <h2>Antrean Transaksi Offline</h2>
       <p class="sub">Nomor OFL di nota adalah nomor sementara. Sesudah terkirim, nomor invoice final PJF1 dari server tampil di sini.</p>
       <table class="keranjang">
@@ -136,6 +144,8 @@ setTimeout(function () {
     </section>
   </div>
 </main>
+</div>
+</div>
 
 <script>
 document.getElementById("tombol-muat-ulang").addEventListener("click", function () {
