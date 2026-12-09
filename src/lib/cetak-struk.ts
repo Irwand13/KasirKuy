@@ -31,6 +31,25 @@ export function bacaModeTersimpan(
   }
 }
 
+// Cetak otomatis sesudah checkout hanya di laptop/desktop (layar
+// lebar, pola yang sama seperti AntreanCetakListener): nota langsung
+// tercetak sekali. Dari HP tetap manual lewat tombol Cetak di Toko,
+// tidak ada cetak/antre otomatis. Penanda invoice terakhir mencegah
+// dobel cetak bila fungsi terpanggil dua kali untuk transaksi sama.
+export const LEBAR_MIN_CETAK_OTOMATIS = 1024;
+
+export function perluCetakOtomatis(
+  lebarLayar: number,
+  invoiceNo: string,
+  invoiceTerakhirOtomatis: string | null,
+): boolean {
+  return (
+    lebarLayar >= LEBAR_MIN_CETAK_OTOMATIS &&
+    invoiceNo !== "" &&
+    invoiceNo !== invoiceTerakhirOtomatis
+  );
+}
+
 export interface HasilCetakStruk {
   jalur: PrintMode;
   // Pesan error bila jalur RAW gagal; null bila tercetak atau jalur

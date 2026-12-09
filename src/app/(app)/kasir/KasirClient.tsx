@@ -8,8 +8,11 @@ import KonfirmasiDialog from "@/components/KonfirmasiDialog";
 import PrintModeToggle, { usePrintMode } from "@/components/PrintModeToggle";
 import Spinner from "@/components/Spinner";
 import Receipt, { type ReceiptData } from "@/components/Receipt";
-import TombolDownloadNota from "@/components/TombolDownloadNota";
+import BarNotaTerakhir, {
+  type StatusCetakOtomatis,
+} from "@/components/BarNotaTerakhir";
 import { pantauTitipan, titipCetakDiToko } from "@/lib/antrean-cetak";
+import { perluCetakOtomatis } from "@/lib/cetak-struk";
 import {
   cekQtyStok,
   cartQty,
@@ -143,6 +146,13 @@ export default function KasirClient({
   const printer = usePrintMode();
   const [printError, setPrintError] = useState<string | null>(null);
   const [mencetakManual, setMencetakManual] = useState(false);
+  // Status cetak otomatis nota terakhir (khusus laptop/desktop) dan
+  // penanda invoice yang sudah dicetak otomatis supaya tidak dobel.
+  const [statusOtomatis, setStatusOtomatis] = useState<{
+    invoiceNo: string;
+    keadaan: StatusCetakOtomatis;
+  } | null>(null);
+  const invoiceOtomatisRef = useRef<string | null>(null);
   const [modal, setModal] = useState<ModalKind>("none");
 
   // Cache katalog lokal: pencarian produk/pelanggan berjalan dari sini.
@@ -1039,17 +1049,61 @@ export default function KasirClient({
       text: `Transaksi ${result.invoice_no} selesai. Kembalian ${formatRupiah(result.change_amount)}.`,
     });
     setPrintError(null);
-    // Nota TIDAK dicetak/dititipkan otomatis sesudah transaksi
-    // (keputusan Irwand 2026-12-08). Cetak hanya bila kasir menekan
-    // tombol Cetak Nota / Cetak di Toko di bar nota di bawah.
+    setStatusOtomatis(null);
+    // Di laptop/desktop nota langsung tercetak otomatis sekali
+    // (keputusan Irwand 2026-12-09). Dari HP tetap manual lewat
+    // tombol Cetak di Toko, tidak ada cetak/antre otomatis.
+    void cetakOtomatis(receiptData);
     focusSearch();
   }
 
-  // Cetak nota transaksi terakhir, hanya dari tombol manual di bar
-  // nota. Dari HP struk dititipkan ke antrean cetak toko; dari
-  // desktop dicetak langsung sesuai mode cetak tersimpan.
+  // Cetak otomatis sesudah checkout berhasil, khusus layar lebar.
+  // Penanda invoice dipasang sebelum mencetak supaya panggilan
+  // ganda tidak mencetak dua kali. Gagal cetak tidak membatalkan
+  // transaksi; kasir bisa coba lagi lewat tombol Cetak Nota.
+  async function cetakOtomatis(data: ReceiptData) {
+    if (
+      !perluCetakOtomatis(
+        window.innerWidth,
+        data.invoiceNo,
+        invoiceOtomatisRef.current,
+      )
+    )
+      return;
+    invoiceOtomatisRef.current = data.invoiceNo;
+    setStatusOtomatis({ invoiceNo: data.invoiceNo, keadaan: "mencetak" });
+    try {
+      const hasil = await printer.cetakStruk(settings, data);
+      if (hasil.jalur === "browser") {
+        // Beri waktu DOM struk tampil sebelum dialog cetak dibuka.
+        setTimeout(() => window.print(), 200);
+        setStatusOtomatis({
+          invoiceNo: data.invoiceNo,
+          keadaan: "tercetak",
+        });
+        return;
+      }
+      if (hasil.error) throw new Error(hasil.error);
+      setStatusOtomatis({ invoiceNo: data.invoiceNo, keadaan: "tercetak" });
+    } catch (err) {
+      setStatusOtomatis({ invoiceNo: data.invoiceNo, keadaan: "gagal" });
+      setPrintError(
+        `Nota ${data.invoiceNo} gagal dicetak otomatis: ${pesanError(err)} Transaksi tetap tersimpan.`,
+      );
+    }
+  }
+
+  // Cetak nota transaksi terakhir dari tombol manual di bar nota
+  // (cetak ulang di desktop, titip antrean dari HP). Dari HP struk
+  // dititipkan ke antrean cetak toko; dari desktop dicetak langsung
+  // sesuai mode cetak tersimpan.
   async function cetakManual() {
     if (!receipt || mencetakManual) return;
+    if (
+      statusOtomatis?.invoiceNo === receipt.invoiceNo &&
+      statusOtomatis.keadaan === "mencetak"
+    )
+      return;
     const data = receipt;
     setMencetakManual(true);
     setPrintError(null);
@@ -1085,14 +1139,17 @@ export default function KasirClient({
       const hasil = await printer.cetakStruk(settings, data);
       if (hasil.jalur === "browser") {
         setTimeout(() => window.print(), 80);
+        setStatusOtomatis({ invoiceNo: data.invoiceNo, keadaan: "tercetak" });
         return;
       }
       if (hasil.error) setPrintError(hasil.error);
-      else
+      else {
+        setStatusOtomatis({ invoiceNo: data.invoiceNo, keadaan: "tercetak" });
         setNotice({
           kind: "ok",
           text: `Struk ${data.invoiceNo} tercetak.`,
         });
+      }
     } finally {
       setMencetakManual(false);
     }
@@ -1387,41 +1444,26 @@ export default function KasirClient({
       )}
 
       {/* Nota transaksi terakhir: tetap tampil sampai ditutup kasir
-          (pesan sukses hilang sendiri). Cetak dan unduh nota hanya
-          dari tombol manual di bar ini, tidak otomatis. */}
+          (pesan sukses hilang sendiri). Di laptop nota tercetak
+          otomatis dan statusnya tampil di bar ini; tombol manual
+          untuk cetak ulang, dari HP untuk titip cetak di toko. */}
       {receipt && (
-        <div className="flex flex-wrap items-center gap-2 rounded-md border border-line bg-panel px-3 py-2 text-sm">
-          <span className="min-w-0 flex-1">
-            Nota <strong>{receipt.invoiceNo}</strong> untuk {receipt.customerName}
-          </span>
-          <button
-            type="button"
-            className="btn"
-            disabled={mencetakManual}
-            onClick={() => void cetakManual()}
-          >
-            <Ikon nama="cetak" ukuran={16} />
-            <span className="lg:hidden">
-              {mencetakManual ? "Menitipkan…" : "Cetak di Toko"}
-            </span>
-            <span className="hidden lg:inline">
-              {mencetakManual ? "Mencetak…" : "Cetak Nota"}
-            </span>
-          </button>
-          <TombolDownloadNota
-            settings={settings}
-            data={receipt}
-            onError={setPrintError}
-          />
-          <button
-            type="button"
-            aria-label="Tutup nota transaksi terakhir"
-            className={`inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-md hover:bg-black/5 ${fokusInset}`}
-            onClick={() => setReceipt(null)}
-          >
-            <Ikon nama="tutup" ukuran={16} />
-          </button>
-        </div>
+        <BarNotaTerakhir
+          settings={settings}
+          receipt={receipt}
+          statusOtomatis={
+            statusOtomatis?.invoiceNo === receipt.invoiceNo
+              ? statusOtomatis.keadaan
+              : null
+          }
+          mencetakManual={mencetakManual}
+          onCetakManual={() => void cetakManual()}
+          onTutup={() => {
+            setReceipt(null);
+            setStatusOtomatis(null);
+          }}
+          onErrorDownload={setPrintError}
+        />
       )}
 
       <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 xl:grid-cols-[minmax(0,1fr)_320px]">

@@ -3,6 +3,7 @@ import {
   bacaModeTersimpan,
   cetakStrukSesuaiMode,
   parsePrintMode,
+  perluCetakOtomatis,
   PRINT_MODE_STORAGE_KEY,
 } from "../src/lib/cetak-struk";
 import { buildEscPosBytes } from "../src/lib/escpos";
@@ -130,5 +131,26 @@ describe("kesamaan jalur cetak checkout dan cetak ulang", () => {
       }),
     ).toEqual({ jalur: "browser", error: null });
     expect(printBridge).not.toHaveBeenCalled();
+  });
+});
+
+describe("cetak otomatis sesudah checkout", () => {
+  it("laptop/desktop layar lebar mencetak otomatis sekali", () => {
+    expect(perluCetakOtomatis(1280, "PJF1-261209-00001", null)).toBe(true);
+    expect(perluCetakOtomatis(1024, "PJF1-261209-00001", null)).toBe(true);
+    // Invoice yang sama tidak dicetak otomatis dua kali.
+    expect(
+      perluCetakOtomatis(1280, "PJF1-261209-00001", "PJF1-261209-00001"),
+    ).toBe(false);
+    // Transaksi berikutnya tetap dicetak otomatis.
+    expect(
+      perluCetakOtomatis(1280, "PJF1-261209-00002", "PJF1-261209-00001"),
+    ).toBe(true);
+  });
+
+  it("HP tidak mencetak otomatis, tetap manual", () => {
+    expect(perluCetakOtomatis(390, "PJF1-261209-00001", null)).toBe(false);
+    expect(perluCetakOtomatis(1023, "PJF1-261209-00001", null)).toBe(false);
+    expect(perluCetakOtomatis(1280, "", null)).toBe(false);
   });
 });

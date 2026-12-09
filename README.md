@@ -33,10 +33,11 @@ tanpa shortcut keyboard, supaya gampang dipakai siapa pun yang jaga.
   barang tambahan. Selama pending, stok barang di nota itu
   **ditahan** dan tidak bisa terjual ke pembeli lain, jadi barang
   yang sudah dijanjikan tidak kehabisan di tengah jalan.
-- Sesudah bayar, kembalian terhitung otomatis. Struk tidak dicetak
-  atau dititipkan otomatis; kasir mencetaknya manual lewat tombol
-  Cetak Nota / Cetak di Toko. Nomor invoice urut per hari dengan
-  format yang sama seperti aplikasi lama toko.
+- Sesudah bayar, kembalian terhitung otomatis. Dari laptop/desktop
+  struk langsung tercetak otomatis sekali; dari HP tidak otomatis,
+  kasir menitipkannya manual lewat tombol Cetak di Toko. Tombol
+  Cetak Nota tetap ada untuk cetak ulang. Nomor invoice urut per
+  hari dengan format yang sama seperti aplikasi lama toko.
 
 ## Produk
 
