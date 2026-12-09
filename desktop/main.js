@@ -28,6 +28,12 @@ const { MesinSinkron } = require("./offline/sinkron");
 const { buatPengambilTitipan } = require("./offline/titipan");
 const logika = require("./offline/logika");
 
+// Akselerasi GPU di sebagian laptop Windows membuat jendela
+// Electron tampil putih polos sesudah disembunyikan ke tray /
+// dimaksimalkan, walau halamannya sehat. Kasir tidak butuh GPU,
+// jadi matikan demi layar yang selalu tercat.
+app.disableHardwareAcceleration();
+
 const HOST_DIIZINKAN = new Set(["kasirelsea.vercel.app"]);
 const BERKAS_LAYAR_OFFLINE = path.join(__dirname, "layar", "kasir.html");
 
@@ -82,6 +88,9 @@ function tampilkanJendela() {
   if (jendela.isMinimized()) jendela.restore();
   jendela.show();
   jendela.focus();
+  // Paksa cat ulang: jendela yang lama di tray kadang kembali
+  // putih polos walau halamannya sehat.
+  jendela.webContents.invalidate();
 }
 
 function bukaKasirOffline(otomatis) {
@@ -369,13 +378,54 @@ function buatJendela() {
     }
   });
 
+  // Cat ulang sesudah ukuran jendela berubah besar (maksimal /
+  // pulih dari minimize), titik rawan layar putih polos.
+  for (const peristiwa of ["maximize", "unmaximize", "restore"]) {
+    jendela.on(peristiwa, () => jendela.webContents.invalidate());
+  }
+
+  // Renderer mati (crash/OOM): muat ulang halamannya, jangan
+  // tinggalkan jendela putih polos tanpa penjelasan.
+  jendela.webContents.on("render-process-gone", (_e, rincian) => {
+    console.log("Renderer mati:", rincian.reason);
+    if (rincian.reason === "clean-exit") return;
+    dialog.showMessageBox(jendela, {
+      type: "warning",
+      title: "KasirKuy",
+      message: "Layar aplikasi berhenti dan dimuat ulang.",
+      detail:
+        "Transaksi offline yang sudah tersimpan tidak hilang. Bila layar tetap kosong, keluar lewat ikon tray lalu buka lagi.",
+      buttons: ["OK"],
+    });
+    jendela.webContents.reload();
+  });
+
   // Web gagal dimuat (wifi mati): beralih ke layar kasir lokal
-  // supaya kasiran tidak berhenti.
+  // supaya kasiran tidak berhenti. Layar lokal sendiri gagal
+  // dimuat: beri tahu + tawarkan web, jangan putih polos.
   jendela.webContents.on(
     "did-fail-load",
-    (_e, kode, _deskripsi, urlGagal, bingkaiUtama) => {
+    (_e, kode, deskripsi, urlGagal, bingkaiUtama) => {
       if (!bingkaiUtama || kode === -3) return;
-      if (urlGagal && urlGagal.startsWith(URL_WEB)) bukaKasirOffline(true);
+      if (urlGagal && urlGagal.startsWith(URL_WEB)) {
+        bukaKasirOffline(true);
+      } else if (urlGagal && urlGagal.startsWith("file:")) {
+        console.log("Layar offline gagal dimuat:", kode, deskripsi);
+        dialog
+          .showMessageBox(jendela, {
+            type: "error",
+            title: "KasirKuy — Kasir Offline",
+            message: "Layar Kasir Offline gagal dimuat.",
+            detail:
+              "Klik Muat Ulang untuk mencoba lagi, atau Kembali ke Web bila internet ada.",
+            buttons: ["Muat Ulang", "Kembali ke Web"],
+            defaultId: 0,
+          })
+          .then(({ response }) => {
+            if (response === 1) bukaWeb();
+            else bukaKasirOffline(false);
+          });
+      }
     },
   );
   jendela.webContents.setWindowOpenHandler(({ url }) => {

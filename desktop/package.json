@@ -49,7 +49,7 @@
     "test": "node --test tests/*.uji.js",
     "rilis:win": "electron-builder --win nsis --publish always"
   },
-  "version": "0.3.2",
+  "version": "0.3.3",
   "dependencies": {
     "electron-updater": "^6.8.11"
   }

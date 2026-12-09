@@ -3,6 +3,10 @@
 // hanya tampilan + keranjang yang sedang disusun.
 
 "use strict";
+// Posisi gulir halaman sebelumnya (web) jangan terbawa ke layar
+// ini: kop bisa terpotong/terdorong keluar jendela.
+if ("scrollRestoration" in history) history.scrollRestoration = "manual";
+window.scrollTo(0, 0);
 const L = window.LogikaOffline;
 const api = window.kasirOffline;
 
@@ -210,6 +214,9 @@ function gambarPeringatanKeras() {
 
 function gambar() {
   if (!keadaan) return;
+  // Render pertama berhasil: matikan pengaman layar putih.
+  window.__kasirSiap = true;
+  el("panel-gagal-muat").hidden = true;
   gambarStatus();
   gambarPeringatanKeras();
   const masuk = Boolean(keadaan.sesi);
@@ -489,7 +496,15 @@ api.onPerubahan((baru) => {
   gambar();
 });
 
-api.keadaan().then((awal) => {
+api.keadaan().catch((e) => {
+  window.__tampilGagalMuat(
+    "Data Kasir Offline gagal diambil dari aplikasi (" +
+      (e.message || e) +
+      "). Klik Muat Ulang, atau Kembali ke Web bila internet ada.",
+  );
+  return null;
+}).then((awal) => {
+  if (!awal) return;
   keadaan = awal;
   gambar();
   if (modeContoh && keadaan.sesi) {

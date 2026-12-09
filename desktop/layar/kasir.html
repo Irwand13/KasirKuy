@@ -5,6 +5,31 @@
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>KasirKuy — Kasir Offline</title>
 <link rel="stylesheet" href="kasir.css" />
+<script>
+// Pengaman layar putih: bila skrip utama gagal jalan atau data
+// dari proses utama tidak kunjung datang, tampilkan pesan +
+// tombol, jangan pernah putih polos tanpa penjelasan.
+window.__kasirSiap = false;
+window.__tampilGagalMuat = function (pesan) {
+  var panel = document.getElementById("panel-gagal-muat");
+  if (!panel || window.__kasirSiap) return;
+  var isi = document.getElementById("gagal-muat-isi");
+  if (isi && pesan) isi.textContent = pesan;
+  panel.hidden = false;
+};
+window.addEventListener("error", function (e) {
+  window.__tampilGagalMuat(
+    "Layar Kasir Offline gagal dimuat" +
+      (e.message ? " (" + e.message + ")" : "") +
+      ". Klik Muat Ulang, atau Kembali ke Web bila internet ada.",
+  );
+});
+setTimeout(function () {
+  window.__tampilGagalMuat(
+    "Layar Kasir Offline terlalu lama memuat. Klik Muat Ulang, atau Kembali ke Web bila internet ada.",
+  );
+}, 8000);
+</script>
 </head>
 <body>
 <header class="kop">
@@ -20,6 +45,13 @@
 </header>
 
 <main>
+  <section id="panel-gagal-muat" class="sheet peringatan-keras" role="alert" hidden>
+    <h2>Layar Kasir Offline gagal dimuat</h2>
+    <p id="gagal-muat-isi">Klik Muat Ulang, atau Kembali ke Web bila internet ada.</p>
+    <button id="tombol-muat-ulang" type="button" class="utama">Muat Ulang</button>
+    <button id="tombol-gagal-ke-web" type="button">Kembali ke Web</button>
+  </section>
+
   <section id="peringatan-keras" class="sheet peringatan-keras" role="alert" hidden>
     <h2 id="peringatan-judul"></h2>
     <p id="peringatan-isi"></p>
@@ -107,6 +139,15 @@
   </div>
 </main>
 
+<script>
+document.getElementById("tombol-muat-ulang").addEventListener("click", function () {
+  window.location.reload();
+});
+document.getElementById("tombol-gagal-ke-web").addEventListener("click", function () {
+  if (window.kasirOffline && window.kasirOffline.keWeb) window.kasirOffline.keWeb();
+  else window.location.href = "https://kasirelsea.vercel.app";
+});
+</script>
 <script src="../offline/logika.js"></script>
 <script src="kasir.js"></script>
 </body>
