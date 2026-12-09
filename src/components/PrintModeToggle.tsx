@@ -11,8 +11,10 @@ import {
 import { pingPrintBridge, printReceiptBridge } from "@/lib/print-bridge";
 import {
   bacaModeTersimpan,
+  bacaPerangkatToko,
   cetakStrukSesuaiMode,
   PRINT_MODE_STORAGE_KEY,
+  simpanPerangkatToko,
   type HasilCetakStruk,
   type PrintMode,
 } from "@/lib/cetak-struk";
@@ -32,7 +34,7 @@ export function usePrintMode() {
   const [deviceName, setDeviceName] = useState<string | null>(null);
   const [pairing, setPairing] = useState(false);
   const [bridgeStatus, setBridgeStatus] = useState<
-    "cek" | "hidup" | "mati" | null
+    "cek" | "hidup" | "mati" | "tanpa-printer" | null
   >(null);
   const [bridgePrinter, setBridgePrinter] = useState<string | null>(null);
   const [menyalakanJembatan, setMenyalakanJembatan] = useState(false);
@@ -101,7 +103,9 @@ export function usePrintMode() {
     setBridgeStatus("cek");
     void pingPrintBridge().then((status) => {
       if (batal) return;
-      setBridgeStatus(status.ok ? "hidup" : "mati");
+      setBridgeStatus(
+        status.ok ? "hidup" : status.menjawab ? "tanpa-printer" : "mati",
+      );
       setBridgePrinter(status.printer ?? null);
     });
     return () => {
@@ -126,6 +130,11 @@ export function usePrintMode() {
           const status = await pingPrintBridge();
           if (status.ok) {
             setBridgeStatus("hidup");
+            setBridgePrinter(status.printer ?? null);
+            return;
+          }
+          if (status.menjawab) {
+            setBridgeStatus("tanpa-printer");
             setBridgePrinter(status.printer ?? null);
             return;
           }
@@ -209,7 +218,7 @@ export default function PrintModeToggle({
   deviceName: string | null;
   pairing: boolean;
   onPair: () => void;
-  bridgeStatus?: "cek" | "hidup" | "mati" | null;
+  bridgeStatus?: "cek" | "hidup" | "mati" | "tanpa-printer" | null;
   bridgePrinter?: string | null;
   menyalakanJembatan?: boolean;
   onNyalakanJembatan?: () => void;
@@ -217,8 +226,10 @@ export default function PrintModeToggle({
   // WebUSB hanya ada di browser; mulai false supaya render server dan
   // client sama (tidak hydration mismatch), lalu cek sesudah mount.
   const [webUsb, setWebUsb] = useState(false);
+  const [perangkatToko, setPerangkatToko] = useState(false);
   useEffect(() => {
     setWebUsb(isWebUsbAvailable());
+    setPerangkatToko(bacaPerangkatToko());
   }, []);
   return (
     <div className="flex flex-wrap items-center gap-1.5 text-xs">
@@ -259,6 +270,11 @@ export default function PrintModeToggle({
           <span className="text-xs font-medium text-accent-dark">
             Agen hidup{bridgePrinter ? `: ${bridgePrinter}` : ""}
           </span>
+        ) : bridgeStatus === "tanpa-printer" ? (
+          <span className="text-xs font-medium text-danger">
+            Agen hidup, tapi printer toko (Epson TM-U220) tidak ditemukan
+            di perangkat ini.
+          </span>
         ) : bridgeStatus === "mati" ? (
           <>
             <span className="text-xs font-medium text-danger">
@@ -283,6 +299,29 @@ export default function PrintModeToggle({
         ) : (
           <span className="text-xs text-ink-soft">Mengecek agen...</span>
         ))}
+      {mode === "bridge" && (
+        <label className="flex w-full cursor-pointer items-start gap-2 pt-1">
+          <input
+            type="checkbox"
+            className="mt-0.5 h-4 w-4 shrink-0 accent-[#228e71]"
+            checked={perangkatToko}
+            onChange={(e) => {
+              setPerangkatToko(e.target.checked);
+              simpanPerangkatToko(e.target.checked);
+            }}
+          />
+          <span>
+            <span className="block text-xs font-semibold text-ink">
+              Perangkat ini laptop toko
+            </span>
+            <span className="block text-xs text-ink-soft">
+              Hanya perangkat yang saklar ini menyala yang mengambil
+              titipan cetak dari HP. Nyalakan hanya di laptop toko yang
+              tersambung printer, jangan di laptop/HP lain.
+            </span>
+          </span>
+        </label>
+      )}
       {mode === "usb" &&
         (deviceName ? (
           <span className="text-xs font-medium text-accent-dark">

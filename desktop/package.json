@@ -3,6 +3,7 @@
     "appId": "id.kasirkuy.desktop",
     "files": [
       "main.js",
+      "update.js",
       "preload.js",
       "konfigurasi.js",
       "jembatan.js",
@@ -25,7 +26,14 @@
     "win": {
       "icon": "build/icon.png",
       "target": "nsis"
-    }
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "Irwand13",
+        "repo": "KasirKuy"
+      }
+    ]
   },
   "description": "Aplikasi desktop KasirKuy untuk laptop toko ELSEA GROSIR",
   "devDependencies": {
@@ -36,9 +44,13 @@
   "name": "kasirkuy-desktop",
   "private": true,
   "scripts": {
-    "dist:win": "electron-builder --win nsis",
+    "dist:win": "electron-builder --win nsis --publish never",
     "start": "electron .",
-    "test": "node --test tests/*.uji.js"
+    "test": "node --test tests/*.uji.js",
+    "rilis:win": "electron-builder --win nsis --publish always"
   },
-  "version": "0.2.0"
+  "version": "0.3.0",
+  "dependencies": {
+    "electron-updater": "^6.8.11"
+  }
 }

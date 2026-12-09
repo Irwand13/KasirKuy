@@ -31,6 +31,11 @@ transaksi antre di laptop dan terkirim sendiri begitu internet balik.
 5. Di KasirKuy, mode Cetak pilih **Jembatan lokal**. Status harus
    terbaca **"Agen hidup: (nama printer)"**. Tes satu transaksi kecil:
    nota harus keluar sendiri sesudah bayar.
+6. Di lipatan Cetak yang sama, nyalakan saklar **"Perangkat ini
+   laptop toko"** sekali di laptop toko ini. Hanya perangkat yang
+   saklarnya menyala yang mengambil titipan cetak dari HP; jangan
+   nyalakan di laptop/HP lain. Cetak hanya ke printer Epson
+   TM-U220 yang ditemukan, tidak pernah jatuh ke printer default.
 
 Aplikasi jalan otomatis setiap login Windows. Menutup jendela hanya
 menyembunyikannya ke tray (ikon kecil dekat jam) supaya antrean cetak
@@ -105,5 +110,24 @@ Batas mode offline:
   saat sinkron, lalu masuk daftar Gagal di atas.
 - Printer tetap Epson TM-U220B lewat driver Windows yang ada; driver
   tidak diganti, aplikasi vendor lama tetap bisa mencetak.
-- Update aplikasi masih manual: unduh installer baru, pasang menimpa
-  yang lama. Data, antrean, dan login tidak hilang.
+- Data, antrean, dan login tidak hilang saat aplikasi diperbarui.
+
+## Update otomatis
+
+Mulai versi 0.3.0 aplikasi memeriksa versi baru sendiri saat mulai
+dan tiap 4 jam, lalu mengunduhnya di latar dari GitHub Releases
+repo KasirKuy. Sesudah unduhan siap muncul pertanyaan
+**"Restart sekarang"** atau **"Nanti"**: restart memasang update,
+Nanti berarti update terpasang saat aplikasi dikeluarkan beneran.
+Aplikasi tidak pernah restart sendiri di tengah kasiran. Gagal
+memeriksa (mis. internet mati) diam saja dan dicoba lagi nanti.
+Menu tray juga ada **Periksa update** manual dan nomor versi
+aplikasi yang sedang jalan.
+
+Pasang 0.3.0 adalah install manual terakhir: sesudah itu update
+aplikasi desktop datang sendiri seperti di atas. Update website
+(tampilan dan fitur kasir web) tetap langsung live tanpa install
+ulang apa pun, aplikasi desktop ikut karena membuka web yang sama.
+Karena aplikasi belum punya sertifikat berbayar, Windows mungkin
+tetap menampilkan peringatan SmartScreen saat update memasang;
+klik **More info** lalu **Run anyway** bila muncul.

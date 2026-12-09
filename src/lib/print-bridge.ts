@@ -12,6 +12,9 @@ export const BRIDGE_URL = "http://127.0.0.1:8917";
 export interface BridgeStatus {
   ok: boolean;
   printer?: string;
+  // Agen menjawab tapi printer toko tidak ditemukan di perangkat ini.
+  menjawab?: boolean;
+  error?: string;
 }
 
 async function fetchBridge(
@@ -36,8 +39,17 @@ export async function pingPrintBridge(): Promise<BridgeStatus> {
   try {
     const res = await fetchBridge("/ping", { method: "GET" }, 2500);
     if (!res.ok) return { ok: false };
-    const data = (await res.json()) as { ok?: boolean; printer?: string };
-    return { ok: Boolean(data.ok), printer: data.printer };
+    const data = (await res.json()) as {
+      ok?: boolean;
+      printer?: string;
+      error?: string;
+    };
+    return {
+      ok: Boolean(data.ok),
+      printer: data.printer,
+      menjawab: true,
+      error: data.error,
+    };
   } catch {
     return { ok: false };
   }

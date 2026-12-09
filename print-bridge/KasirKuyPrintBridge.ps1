@@ -17,7 +17,7 @@ $ErrorActionPreference = "Stop"
 $AllowedOrigin = "https://kasirelsea.vercel.app"
 $MaxPayload = 65536
 
-# --- Cari printer: nama diberikan, atau Epson/TM-U220, atau default ---
+# --- Cari printer: nama diberikan (harus ada), atau Epson/TM-U220 ---
 function Find-Printer {
     param([string]$Wanted)
     $printers = @()
@@ -29,14 +29,15 @@ function Find-Printer {
     if ($Wanted) {
         $match = $printers | Where-Object { $_.Name -eq $Wanted } | Select-Object -First 1
         if ($match) { return $match.Name }
-        return $Wanted
+        return $null
     }
     $epson = $printers |
         Where-Object { $_.Name -match "TM-U220|EPSON" } |
         Select-Object -First 1
     if ($epson) { return $epson.Name }
-    $default = $printers | Where-Object { $_.Default } | Select-Object -First 1
-    if ($default) { return $default.Name }
+    # Tanpa fallback printer default: di laptop tanpa Epson, struk
+    # pernah jatuh ke printer virtual dan spooler melapor sukses,
+    # antrean berstatus Tercetak padahal tidak ada yang tercetak.
     return $null
 }
 
@@ -188,7 +189,8 @@ try {
                 $current = Find-Printer -Wanted $PrinterName
                 $name = if ($current) { $current.Replace('"', "'") } else { "" }
                 $ok = if ($current) { "true" } else { "false" }
-                Send-Json $response 200 "{`"ok`":$ok,`"printer`":`"$name`"}"
+                $galat = if ($current) { "" } else { "Printer toko (Epson TM-U220) tidak ditemukan di perangkat ini." }
+                Send-Json $response 200 "{`"ok`":$ok,`"printer`":`"$name`",`"error`":`"$galat`"}"
                 continue
             }
 
@@ -215,7 +217,7 @@ try {
                 }
                 $current = Find-Printer -Wanted $PrinterName
                 if (-not $current) {
-                    Send-Json $response 503 '{"ok":false,"error":"Printer tidak ditemukan di Windows. Periksa kabel dan driver Epson."}'
+                    Send-Json $response 503 '{"ok":false,"error":"Printer toko (Epson TM-U220) tidak ditemukan di perangkat ini."}'
                     continue
                 }
                 try {

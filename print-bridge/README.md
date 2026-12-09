@@ -22,7 +22,12 @@ dan kalau suatu saat mati bisa dinyalakan lagi dari tombol di web KasirKuy.
 5. Buka KasirKuy di Chrome, klik lipatan **Cetak** di kanan atas,
    pilih **Jembatan lokal**. Status harus terbaca
    **"Agen hidup: (nama printer)"**.
-6. Tes satu transaksi kecil. Selesai bayar, struk langsung tercetak
+6. Di lipatan Cetak yang sama, nyalakan saklar **"Perangkat ini
+   laptop toko"** sekali di laptop toko ini. Hanya perangkat yang
+   saklarnya menyala yang mengambil titipan cetak dari HP; jangan
+   nyalakan di laptop/HP lain. Agen hanya mencetak ke printer Epson
+   TM-U220 yang ditemukan, tidak pernah jatuh ke printer default.
+7. Tes satu transaksi kecil. Selesai bayar, struk langsung tercetak
    tanpa dialog print.
 
 ## Kalau agen mati: nyalakan dari web

@@ -1,7 +1,11 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { bacaModeTersimpan } from "@/lib/cetak-struk";
+import {
+  bacaModeTersimpan,
+  bacaPerangkatToko,
+  bolehAmbilAntreanCetak,
+} from "@/lib/cetak-struk";
 import { printReceiptBridge } from "@/lib/print-bridge";
 import type { ReceiptData } from "@/lib/receipt";
 import { createClient } from "@/lib/supabase/client";
@@ -15,27 +19,37 @@ interface PrintJob {
   receipt_data: ReceiptData;
 }
 
-// Pendengar antrean cetak jarak jauh, dipasang di Shell. Hanya aktif
-// di perangkat yang mode cetaknya jembatan lokal (laptop toko) dan
-// layar lebar, supaya HP tidak ikut mengklaim pekerjaan. Memeriksa
-// antrean tiap 5 detik, termasuk saat tab tersembunyi/jendela
-// diminimize (timer Web Worker, lihat timer-latar); claim atomik di
-// database mencegah dobel cetak bila dua laptop toko terbuka
-// bersamaan. Tab ditutup atau laptop sleep tetap tidak bisa mencetak
-// sampai dibuka lagi, antreannya menunggu.
+// Pendengar antrean cetak jarak jauh, dipasang di Shell. Hanya
+// mengambil antrean di perangkat yang ditandai laptop toko (saklar
+// "Perangkat ini laptop toko" di lipatan Cetak), mode cetaknya
+// jembatan lokal, dan layar lebar, supaya HP dan laptop lain tidak
+// ikut mengklaim pekerjaan. Syarat dibaca segar tiap pemeriksaan,
+// jadi menyalakan/mematikan saklar berlaku tanpa muat ulang.
+// Memeriksa antrean tiap 5 detik, termasuk saat tab
+// tersembunyi/jendela diminimize (timer Web Worker, lihat
+// timer-latar); claim atomik di database mencegah dobel cetak bila
+// dua laptop toko terbuka bersamaan. Tab ditutup atau laptop sleep
+// tetap tidak bisa mencetak sampai dibuka lagi, antreannya menunggu.
 export default function AntreanCetakListener() {
   const [pesan, setPesan] = useState<string | null>(null);
   const sibukRef = useRef(false);
 
   useEffect(() => {
-    if (bacaModeTersimpan() !== "bridge") return;
-    if (window.innerWidth < 1024) return;
     const supabase = createClient();
     let berhenti = false;
     let timerPesan: ReturnType<typeof setTimeout> | undefined;
 
     async function periksa() {
       if (berhenti || sibukRef.current) return;
+      if (
+        !bolehAmbilAntreanCetak({
+          mode: bacaModeTersimpan(),
+          lebarLayar: window.innerWidth,
+          perangkatToko: bacaPerangkatToko(),
+        })
+      ) {
+        return;
+      }
       sibukRef.current = true;
       try {
         const { data, error } = await supabase.rpc("claim_print_job");

@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import {
   bacaModeTersimpan,
+  bacaPerangkatToko,
+  bolehAmbilAntreanCetak,
   cetakStrukSesuaiMode,
   parsePrintMode,
   perluCetakOtomatis,
@@ -152,5 +154,30 @@ describe("cetak otomatis sesudah checkout", () => {
     expect(perluCetakOtomatis(390, "PJF1-261209-00001", null)).toBe(false);
     expect(perluCetakOtomatis(1023, "PJF1-261209-00001", null)).toBe(false);
     expect(perluCetakOtomatis(1280, "", null)).toBe(false);
+  });
+});
+
+describe("penanda perangkat toko", () => {
+  it("mati secara bawaan, hanya nilai 1 yang menyala", () => {
+    const buat = (nilai: string | null) => ({
+      getItem: () => nilai,
+    });
+    expect(bacaPerangkatToko(buat(null))).toBe(false);
+    expect(bacaPerangkatToko(buat("0"))).toBe(false);
+    expect(bacaPerangkatToko(buat("1"))).toBe(true);
+    expect(bacaPerangkatToko(null)).toBe(false);
+  });
+
+  it("antrean hanya diambil laptop toko mode jembatan layar lebar", () => {
+    const dasar = { mode: "bridge" as const, lebarLayar: 1280 };
+    expect(bolehAmbilAntreanCetak({ ...dasar, perangkatToko: true })).toBe(true);
+    // Laptop pribadi tanpa penanda tidak ikut mengklaim titipan.
+    expect(bolehAmbilAntreanCetak({ ...dasar, perangkatToko: false })).toBe(false);
+    expect(
+      bolehAmbilAntreanCetak({ mode: "browser", lebarLayar: 1280, perangkatToko: true }),
+    ).toBe(false);
+    expect(
+      bolehAmbilAntreanCetak({ mode: "bridge", lebarLayar: 390, perangkatToko: true }),
+    ).toBe(false);
   });
 });

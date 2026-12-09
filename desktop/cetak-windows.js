@@ -26,14 +26,15 @@ function Find-Printer {
     if ($Wanted) {
         $match = $printers | Where-Object { $_.Name -eq $Wanted } | Select-Object -First 1
         if ($match) { return $match.Name }
-        return $Wanted
+        return $null
     }
     $epson = $printers |
         Where-Object { $_.Name -match "TM-U220|EPSON" } |
         Select-Object -First 1
     if ($epson) { return $epson.Name }
-    $default = $printers | Where-Object { $_.Default } | Select-Object -First 1
-    if ($default) { return $default.Name }
+    # Tanpa fallback printer default: di laptop tanpa Epson, struk
+    # pernah jatuh ke printer virtual dan spooler melapor sukses,
+    # antrean berstatus Tercetak padahal tidak ada yang tercetak.
     return $null
 }
 
@@ -156,6 +157,13 @@ function jalankanPs(args) {
   });
 }
 
+// Pilih printer toko dari daftar nama printer Windows: hanya
+// TM-U220/EPSON. Printer default/virtual tidak pernah dipakai.
+function pilihPrinterToko(daftarNama) {
+  const nama = (daftarNama || []).find((n) => /TM-U220|EPSON/i.test(n));
+  return nama || null;
+}
+
 // Nama printer yang akan dipakai, atau null bila tidak ditemukan.
 async function cariPrinter() {
   if (process.platform !== "win32") return null;
@@ -177,7 +185,7 @@ async function cetakRaw(bytes) {
     const hasil = await jalankanPs(["-Mode", "print", "-Berkas", berkas]);
     if (hasil.kode === 3) {
       const e = new Error(
-        "Printer tidak ditemukan di Windows. Periksa kabel dan driver Epson.",
+        "Printer toko (Epson TM-U220) tidak ditemukan di perangkat ini.",
       );
       e.printerTidakAda = true;
       throw e;
@@ -193,4 +201,4 @@ async function cetakRaw(bytes) {
   }
 }
 
-module.exports = { cariPrinter, cetakRaw };
+module.exports = { cariPrinter, cetakRaw, pilihPrinterToko };

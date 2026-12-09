@@ -146,3 +146,7 @@ KasirKuy berjalan berdampingan selama masa uji coba.
 Pilihan alat cetak hanya tampil di komputer kasir. Di HP pilihan itu
 disembunyikan karena memang tidak bisa mencetak dari sana, tetapi
 semua menu lain tetap bisa dibuka dari HP untuk memantau toko.
+Titipan cetak dari HP hanya diambil perangkat yang saklar
+"Perangkat ini laptop toko" di lipatan Cetak dinyalakan sekali di
+laptop toko yang tersambung printer; perangkat lain tidak ikut
+mengambil antrean, dan cetak tidak pernah jatuh ke printer default.

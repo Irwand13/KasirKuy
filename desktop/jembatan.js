@@ -62,6 +62,10 @@ async function tangani(req, res) {
   if (jalur === "/ping" && req.method === "GET") {
     const nama = await namaPrinter();
     const jawaban = { ok: Boolean(nama), printer: nama || "" };
+    if (!nama && process.platform === "win32") {
+      jawaban.error =
+        "Printer toko (Epson TM-U220) tidak ditemukan di perangkat ini.";
+    }
     if (process.platform !== "win32") jawaban.mode = "pengembangan";
     kirimJson(res, 200, jawaban);
     return;

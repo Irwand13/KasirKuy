@@ -9,11 +9,14 @@ const {
   BrowserWindow,
   Menu,
   Tray,
+  dialog,
   ipcMain,
   nativeImage,
   safeStorage,
   shell,
 } = require("electron");
+const { autoUpdater } = require("electron-updater");
+const { siapkanUpdateOtomatis } = require("./update");
 const fs = require("node:fs");
 const path = require("node:path");
 const { mulaiJembatan, berhentiJembatan, namaPrinter } = require("./jembatan");
@@ -35,6 +38,7 @@ let jendela = null;
 let tray = null;
 let benarBenarKeluar = false;
 let mesin = null;
+let updateOtomatis = null;
 
 function berkasPengaturan() {
   return path.join(app.getPath("userData"), "pengaturan.json");
@@ -251,6 +255,12 @@ async function segarkanMenuTray() {
         },
       },
       { type: "separator" },
+      { label: `Versi aplikasi ${app.getVersion()}`, enabled: false },
+      {
+        label: "Periksa update",
+        click: () => updateOtomatis?.periksa(true),
+      },
+      { type: "separator" },
       {
         label: "Keluar",
         click: () => {
@@ -359,6 +369,15 @@ if (!app.requestSingleInstanceLock()) {
 
     mulaiJembatan((pesan) => console.log(pesan));
     siapkanMesinOffline();
+    updateOtomatis = siapkanUpdateOtomatis({
+      app,
+      dialog,
+      autoUpdater,
+      catat: (pesan) => console.log(pesan),
+      sebelumRestart: () => {
+        benarBenarKeluar = true;
+      },
+    });
     buatJendela();
 
     tray = new Tray(ikonAplikasi().resize({ width: 16, height: 16 }));

@@ -31,6 +31,58 @@ export function bacaModeTersimpan(
   }
 }
 
+// Penanda laptop toko: hanya perangkat yang saklarnya dinyalakan
+// manual yang boleh mengambil titipan cetak dari HP. Tanpa penanda
+// ini, laptop mana pun yang mode jembatan + layar lebar ikut
+// mengklaim antrean (kejadian 9 Des 2026: laptop pribadi mengambil
+// titipan dan melapor Tercetak padahal printer toko tidak mencetak).
+// Mati secara bawaan di perangkat baru; cetak langsung sesudah
+// transaksi di perangkat itu sendiri tidak digerbangi penanda ini.
+export const PERANGKAT_TOKO_STORAGE_KEY = "kasirkuy:perangkat-toko";
+
+export function bacaPerangkatToko(
+  storage?: Pick<Storage, "getItem"> | null,
+): boolean {
+  const sumber =
+    storage ??
+    (typeof window !== "undefined" ? window.localStorage : null);
+  if (!sumber) return false;
+  try {
+    return sumber.getItem(PERANGKAT_TOKO_STORAGE_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+export function simpanPerangkatToko(
+  aktif: boolean,
+  storage?: Pick<Storage, "setItem" | "removeItem"> | null,
+): void {
+  const sumber =
+    storage ??
+    (typeof window !== "undefined" ? window.localStorage : null);
+  if (!sumber) return;
+  try {
+    if (aktif) sumber.setItem(PERANGKAT_TOKO_STORAGE_KEY, "1");
+    else sumber.removeItem(PERANGKAT_TOKO_STORAGE_KEY);
+  } catch {
+    // localStorage penuh/diblokir: saklar tidak tersimpan, antrean
+    // tetap tidak diambil perangkat ini (aman, bukan dobel cetak).
+  }
+}
+
+export function bolehAmbilAntreanCetak(opsi: {
+  mode: PrintMode;
+  lebarLayar: number;
+  perangkatToko: boolean;
+}): boolean {
+  return (
+    opsi.mode === "bridge" &&
+    opsi.lebarLayar >= LEBAR_MIN_CETAK_OTOMATIS &&
+    opsi.perangkatToko
+  );
+}
+
 // Cetak otomatis sesudah checkout hanya di laptop/desktop (layar
 // lebar, pola yang sama seperti AntreanCetakListener): nota langsung
 // tercetak sekali. Dari HP tetap manual lewat tombol Cetak di Toko,
