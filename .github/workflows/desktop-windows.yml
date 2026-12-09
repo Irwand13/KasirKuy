@@ -6,6 +6,9 @@ on:
     tags:
       - "desktop-v*"
 
+permissions:
+  contents: write
+
 jobs:
   bangun-installer:
     runs-on: windows-latest
@@ -26,14 +29,17 @@ jobs:
         shell: pwsh
         run: ./scripts/buat-ikon.ps1
 
-      - name: Bangun installer NSIS
-        run: npm run dist:win
+      - name: Bangun installer dan terbitkan GitHub Release
+        run: npm run rilis:win
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: "false"
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Unggah installer
+      - name: Unggah installer sebagai artifact cadangan
         uses: actions/upload-artifact@v4
         with:
           name: KasirKuy-Setup
-          path: desktop/dist/*.exe
+          path: |
+            desktop/dist/*.exe
+            desktop/dist/latest.yml
           if-no-files-found: error
