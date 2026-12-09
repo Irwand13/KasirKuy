@@ -5,6 +5,7 @@ import { bacaModeTersimpan } from "@/lib/cetak-struk";
 import { printReceiptBridge } from "@/lib/print-bridge";
 import type { ReceiptData } from "@/lib/receipt";
 import { createClient } from "@/lib/supabase/client";
+import { mulaiTimerLatar } from "@/lib/timer-latar";
 import type { StoreSettings } from "@/lib/types";
 
 interface PrintJob {
@@ -17,8 +18,11 @@ interface PrintJob {
 // Pendengar antrean cetak jarak jauh, dipasang di Shell. Hanya aktif
 // di perangkat yang mode cetaknya jembatan lokal (laptop toko) dan
 // layar lebar, supaya HP tidak ikut mengklaim pekerjaan. Memeriksa
-// antrean tiap 5 detik; claim atomik di database mencegah dobel cetak
-// bila dua laptop toko terbuka bersamaan.
+// antrean tiap 5 detik, termasuk saat tab tersembunyi/jendela
+// diminimize (timer Web Worker, lihat timer-latar); claim atomik di
+// database mencegah dobel cetak bila dua laptop toko terbuka
+// bersamaan. Tab ditutup atau laptop sleep tetap tidak bisa mencetak
+// sampai dibuka lagi, antreannya menunggu.
 export default function AntreanCetakListener() {
   const [pesan, setPesan] = useState<string | null>(null);
   const sibukRef = useRef(false);
@@ -31,7 +35,7 @@ export default function AntreanCetakListener() {
     let timerPesan: ReturnType<typeof setTimeout> | undefined;
 
     async function periksa() {
-      if (berhenti || sibukRef.current || document.hidden) return;
+      if (berhenti || sibukRef.current) return;
       sibukRef.current = true;
       try {
         const { data, error } = await supabase.rpc("claim_print_job");
@@ -66,10 +70,18 @@ export default function AntreanCetakListener() {
     }
 
     void periksa();
-    const interval = setInterval(() => void periksa(), 5000);
+    const hentikanTimer = mulaiTimerLatar(5000, () => void periksa());
+    // Tab baru disembunyikan/ditampilkan lagi: periksa langsung,
+    // tidak menunggu detak berikutnya.
+    const saatVisibilitasBerubah = () => void periksa();
+    document.addEventListener("visibilitychange", saatVisibilitasBerubah);
     return () => {
       berhenti = true;
-      clearInterval(interval);
+      hentikanTimer();
+      document.removeEventListener(
+        "visibilitychange",
+        saatVisibilitasBerubah,
+      );
       clearTimeout(timerPesan);
     };
   }, []);
