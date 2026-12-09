@@ -84,8 +84,10 @@ class MesinSinkron {
   }
 
   keluar() {
-    // Keluar beneran menghapus sesi; antrean yang belum terkirim
-    // tetap tersimpan dan terkirim sesudah login lagi.
+    // Log out EKSPLISIT satu-satunya yang menghapus sesi offline
+    // permanen; antrean yang belum terkirim tetap tersimpan dan
+    // terkirim sesudah login lagi. Keluar aplikasi dari tray
+    // tidak lewat sini.
     this.penyimpanan.simpanSesi(null);
     return this.keadaan();
   }
@@ -106,13 +108,15 @@ class MesinSinkron {
       return baru.accessToken;
     } catch (e) {
       if (e.jenis === "sementara" || e.jaringan) throw e;
-      // Refresh token ditolak server (401/403): sesi memang sudah
-      // mati. Tandai perlu login ulang supaya antrean berhenti
-      // menunggu, bukan ditandai gagal satu-satu.
-      this.penyimpanan.simpanSesi(null);
+      // Refresh token ditolak server (401/403): token memang sudah
+      // mati, TAPI sesi/identitas terakhir TIDAK dihapus (login
+      // offline cuma sekali): kasiran offline tetap jalan dengan
+      // identitas terakhir, antrean menunggu. Panel login muncul
+      // lagi hanya untuk login ulang saat online supaya antrean
+      // terkirim; bukan syarat kasiran.
       this.perluLoginUlang = true;
       const galat = new Error(
-        "Sesi login sudah berakhir. Login lagi saat internet ada, antrean offline tetap menunggu dan terkirim sesudah login.",
+        "Sesi login sudah berakhir. Kasiran offline tetap jalan dengan identitas terakhir; login lagi saat internet ada supaya antrean terkirim.",
       );
       galat.jenis = "sesi";
       throw galat;
@@ -288,7 +292,7 @@ class MesinSinkron {
             // supaya sisa antrean tidak ikut ditandai gagal.
             this.perluLoginUlang = true;
             this.terakhirGalat =
-              "Sesi login sudah berakhir. Login lagi, antrean offline tetap menunggu dan terkirim sesudah login.";
+              "Sesi login sudah berakhir. Kasiran offline tetap jalan; login lagi saat internet ada, antrean tetap menunggu dan terkirim sesudah login.";
             this.penyimpanan.simpanData();
             break;
           }

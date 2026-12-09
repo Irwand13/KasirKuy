@@ -409,3 +409,39 @@ test(".tmp tertinggal bug lama diadopsi jadi berkas utama", () => {
   assert.equal(penyimpanan.sesi.email, "kasir@elsea.local");
   assert.equal(fs.existsSync(path.join(folder, "sesi-offline.json")), true);
 });
+
+test("refresh token ditolak: identitas bertahan, kasiran offline tetap jalan", async () => {
+  const klien = {
+    segarkanToken: async () => {
+      throw new GalatSupabase("refresh token revoked", 401, false);
+    },
+    checkout: async () => {
+      throw new GalatSupabase("JWT expired", 401, false);
+    },
+    katalog: async () => ({ products: [], customers: [], pengaturanMentah: {} }),
+  };
+  const { mesin, penyimpanan, folder } = mesinContoh(klien);
+  // Token kedaluwarsa, refresh ditolak server.
+  penyimpanan.sesi.expiresAt = Date.now() - 1000;
+  penyimpanan.simpanSesi(penyimpanan.sesi);
+  mesin.buatTransaksi({
+    customerId: "c2",
+    items: [{ productId: "p1", qty: 1, discountPerUnit: 0 }],
+    discountTotal: 0, paid: 78000, paymentMethod: "tunai",
+  });
+  const keadaan = await mesin.kirimAntrean();
+  assert.equal(keadaan.perluLoginUlang, true);
+  // Sesi/identitas tidak dihapus, berkas sesi tetap ada.
+  assert.equal(mesin.sesi.profil.name, "ADMIN");
+  assert.ok(fs.existsSync(path.join(folder, "sesi-offline.json")));
+  // Kasiran offline tetap boleh dengan identitas terakhir.
+  const tx = mesin.buatTransaksi({
+    customerId: "c2",
+    items: [{ productId: "p1", qty: 1, discountPerUnit: 0 }],
+    discountTotal: 0, paid: 78000, paymentMethod: "tunai",
+  });
+  assert.equal(tx.cashierName, "ADMIN");
+  assert.equal(tx.status, "menunggu");
+  // Dibuka lagi pun identitas masih ada tanpa login.
+  assert.equal(new Penyimpanan(folder, null).sesi.profil.name, "ADMIN");
+});

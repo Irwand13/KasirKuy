@@ -1,18 +1,21 @@
-// Keluar beneran dari aplikasi = wajib login ulang saat dibuka
-// lagi (perintah Irwand 9 Des 2026). Sesi web (cookies/local
-// storage partisi Electron) dan sesi Kasir Offline dihapus.
-// Antrean offline yang belum terkirim dan katalog tersimpan
-// TIDAK ikut terhapus: antrean menunggu dan terkirim sesudah
-// login lagi. Tutup jendela ke tray bukan keluar, tidak lewat
-// sini, sesi tetap supaya antrean cetak jalan di latar.
+// Keluar beneran dari aplikasi (tray Keluar / restart update):
+// sesi mode ONLINE dihapus (aturan lama Irwand 9 Des 2026, dibuka
+// lagi mode online wajib login), tetapi sesi Kasir OFFLINE
+// DIPERTAHANKAN permanen di perangkat (perintah Irwand 9 Des 2026
+// malam: login offline cuma sekali). Buka aplikasi lagi langsung
+// bisa kasiran offline dengan identitas terakhir, antrean dan
+// katalog utuh. Sesi offline hanya terhapus oleh log out
+// eksplisit (tombol Keluar di layar offline / log out mode
+// online). Tutup jendela ke tray bukan keluar, tidak lewat sini.
 
 async function bersihkanSesiSaatKeluar({ mesin, sesiWeb }) {
   const antreanMenunggu = mesin
     ? mesin.data.antrean.filter((t) => t.status === "menunggu").length
     : 0;
-  // Sesi offline: berkas sesi + cadangannya dihapus, data
-  // (antrean + katalog) tidak disentuh.
-  if (mesin) mesin.keluar();
+  // Sesi offline sengaja TIDAK disentuh: berkas sesi (token
+  // terenkripsi safeStorage bila tersedia), antrean, dan katalog
+  // tetap di perangkat untuk pembukaan berikutnya.
+  const sesiOfflineTetap = Boolean(mesin && mesin.sesi);
   // Sesi web: cookies, local storage (tempat token Supabase),
   // indexedDB, service worker partisi aplikasi.
   if (sesiWeb) {
@@ -24,7 +27,7 @@ async function bersihkanSesiSaatKeluar({ mesin, sesiWeb }) {
       await sesiWeb.clearAuthCache().catch(() => {});
     }
   }
-  return { antreanMenunggu };
+  return { antreanMenunggu, sesiOfflineTetap };
 }
 
 module.exports = { bersihkanSesiSaatKeluar };

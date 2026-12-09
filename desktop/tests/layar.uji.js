@@ -104,6 +104,22 @@ test("zoom keyboard kedua mode, animasi keranjang, daftar produk offline", () =>
   assert.match(css, /prefers-reduced-motion/);
 
   const pkg = JSON.parse(baca("package.json"));
-  assert.equal(pkg.version, "0.3.9");
+  assert.equal(pkg.version, "0.3.10");
   assert.ok(pkg.build.files.includes("zoom.js"));
+});
+
+// Tambahan Irwand 9 Des 2026 malam: default login + awal terang.
+test("offline: email bawaan akun toko, layar mulai terang, sandi kosong", () => {
+  const html = baca("layar", "kasir.html");
+  assert.match(html, /id="login-email"[^>]*value="admin@elsea\.com"/);
+  assert.doesNotMatch(html, /id="login-sandi"[^>]*value=/);
+
+  const js = baca("layar", "kasir.js");
+  assert.match(js, /kasirkuy-email-terakhir/);
+  assert.match(js, /keadaan\.sesi\?\.email/);
+  assert.match(js, /dataset\.diubah/);
+
+  const css = baca("layar", "kasir.css");
+  assert.match(css, /color-scheme: light/);
+  assert.doesNotMatch(css, /prefers-color-scheme: dark/);
 });

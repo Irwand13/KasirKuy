@@ -273,7 +273,7 @@ class Penyimpanan {
   simpanSesi(sesi) {
     this.sesi = sesi;
     if (!sesi) {
-      for (const berkas of [this.berkasSesi, this.berkasSesi + ".bak"]) {
+      for (const berkas of [this.berkasSesi, this.berkasSesi + ".bak", this.berkasSesi + ".tmp"]) {
         try {
           fs.unlinkSync(berkas);
         } catch {

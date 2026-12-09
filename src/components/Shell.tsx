@@ -39,7 +39,7 @@ const GRUP_OWNER: { judul: string; items: MenuItem[] }[] = [
   {
     judul: "Laporan",
     items: [
-      { href: "/laporan", label: "Laporan Harian", labelPendek: "Laporan", ikon: "laporan" },
+      { href: "/laporan", label: "Laporan Keuangan", labelPendek: "Laporan", ikon: "laporan" },
       { href: "/pengaturan", label: "Pengaturan", ikon: "pengaturan" },
     ],
   },

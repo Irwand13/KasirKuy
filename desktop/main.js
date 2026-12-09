@@ -590,10 +590,10 @@ if (!app.requestSingleInstanceLock()) {
   });
 
   // Keluar beneran dari aplikasi (menu tray Keluar / update
-  // restart): sesi mode online + sesi Kasir Offline dihapus,
-  // dibuka lagi wajib login ulang. Antrean offline yang belum
-  // terkirim dan katalog TIDAK ikut terhapus. Tutup jendela ke
-  // tray bukan keluar: sesi tetap, antrean cetak jalan di latar.
+  // restart): sesi mode online dihapus (dibuka lagi mode online
+  // wajib login), sesi Kasir Offline DIPERTAHANKAN permanen
+  // (login offline cuma sekali, buka lagi langsung kasiran).
+  // Antrean + katalog utuh. Tutup jendela ke tray bukan keluar.
   let sesiSudahDibersihkan = false;
   app.on("before-quit", (e) => {
     benarBenarKeluar = true;

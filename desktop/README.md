@@ -27,9 +27,11 @@ transaksi antre di laptop dan terkirim sendiri begitu internet balik.
 4. Buka aplikasi, login. Selama aplikasi tinggal di tray (tutup
    jendela), login tetap awet dan antrean cetak jalan di latar.
    Kalau aplikasi dikeluarkan beneran (menu tray → **Keluar**),
-   sesi mode online + mode offline dihapus: dibuka lagi wajib
-   login ulang. Antrean offline yang belum terkirim tidak ikut
-   terhapus, terkirim sesudah login lagi.
+   sesi mode online dihapus (dibuka lagi mode online wajib login),
+   tetapi sesi Kasir Offline tersimpan permanen: login offline
+   cuma sekali, dibuka lagi langsung kasiran offline. Antrean
+   offline yang belum terkirim tidak ikut terhapus. Sesi offline
+   hanya terhapus oleh log out eksplisit.
 5. Di KasirKuy, mode Cetak pilih **Jembatan lokal**. Status harus
    terbaca **"Agen hidup: (nama printer)"**. Tes satu transaksi kecil:
    nota harus keluar sendiri sesudah bayar.
@@ -48,7 +50,8 @@ dari HP tetap jalan walau jendela ditutup atau diminimize.
 - Sembunyi sementara: tutup jendela seperti biasa, aplikasi tetap
   jalan di tray.
 - Keluar beneran: klik kanan ikon KasirKuy di tray, pilih **Keluar**.
-  Sesi dihapus, dibuka lagi wajib login ulang. Selama aplikasi
+  Sesi mode online dihapus; sesi Kasir Offline tetap, dibuka lagi
+  langsung kasiran offline tanpa login. Selama aplikasi
   keluar, titip cetak dari HP menunggu di antrean dan tercetak
   begitu aplikasi dibuka lagi.
 - Matikan jalan otomatis: klik kanan ikon tray, hilangkan centang
@@ -120,8 +123,9 @@ Batas mode offline:
   tidak diganti, aplikasi vendor lama tetap bisa mencetak.
 - Data, antrean, dan login tidak hilang saat aplikasi diperbarui.
 - Sesi login berakhir saat sinkron: antrean berhenti dalam keadaan
-  menunggu (bukan gagal), layar minta login ulang, dan antrean
-  terkirim sendiri sesudah login. Server sibuk/jaringan putus
+  menunggu (bukan gagal), kasiran offline tetap jalan dengan
+  identitas terakhir, panel login muncul lagi untuk login ulang
+  saat online, dan antrean terkirim sendiri sesudah login. Server sibuk/jaringan putus
   dicoba lagi otomatis dengan jadwal yang tampil di layar.
 - Berkas data offline disimpan dua generasi (utama + cadangan
   .bak). Berkas utama rusak dipulihkan dari cadangan dengan

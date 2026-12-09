@@ -1,6 +1,8 @@
 /* Samakan dengan mode online (src/app/globals.css + Shell + Kasir):
    token warna, sidebar pine, kop bergaris, sheet, tabel nota. */
 :root {
+  /* Layar offline selalu mulai terang, tidak ikut tema sistem. */
+  color-scheme: light;
   --ink: #0e2e27;
   --ink-soft: #3d6659;
   --paper: #e2efe9;

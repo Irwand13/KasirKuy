@@ -42,7 +42,7 @@ test("mode online gagal dimuat: jeda sebelum mencoba lagi, tidak berputar", () =
   );
 });
 
-test("keluar aplikasi: sesi web + offline bersih, antrean + katalog utuh", async () => {
+test("keluar aplikasi: sesi web bersih, sesi offline permanen, antrean + katalog utuh", async () => {
   const folder = fs.mkdtempSync(path.join(os.tmpdir(), "kasirkuy-keluar-"));
   const penyimpanan = new Penyimpanan(folder, null);
   penyimpanan.simpanSesi({
@@ -71,14 +71,25 @@ test("keluar aplikasi: sesi web + offline bersih, antrean + katalog utuh", async
 
   assert.equal(webDibersihkan, 1);
   assert.equal(hasil.antreanMenunggu, 1);
-  assert.equal(mesin.sesi, null);
-  assert.equal(fs.existsSync(path.join(folder, "sesi-offline.json")), false);
-  assert.equal(fs.existsSync(path.join(folder, "sesi-offline.json.bak")), false);
+  assert.equal(hasil.sesiOfflineTetap, true);
+  // Sesi offline TIDAK ikut terhapus keluar aplikasi.
+  assert.equal(mesin.sesi.profil.name, "ADMIN");
+  assert.equal(fs.existsSync(path.join(folder, "sesi-offline.json")), true);
 
-  // Dibuka lagi: sesi kosong (wajib login), antrean + katalog tetap.
+  // Dibuka lagi: langsung kasiran offline tanpa login, antrean +
+  // katalog tetap.
   const penyimpananBaru = new Penyimpanan(folder, null);
-  assert.equal(penyimpananBaru.sesi, null);
+  assert.equal(penyimpananBaru.sesi.profil.name, "ADMIN");
   assert.equal(penyimpananBaru.data.antrean.length, 2);
   assert.equal(penyimpananBaru.data.antrean[0].status, "menunggu");
   assert.equal(penyimpananBaru.data.katalog.products.length, 1);
+
+  // Log out eksplisit satu-satunya yang menghapus sesi offline.
+  const mesinBaru = new MesinSinkron({ penyimpanan: penyimpananBaru, klien: {} });
+  mesinBaru.keluar();
+  assert.equal(mesinBaru.sesi, null);
+  assert.equal(fs.existsSync(path.join(folder, "sesi-offline.json")), false);
+  assert.equal(fs.existsSync(path.join(folder, "sesi-offline.json.bak")), false);
+  assert.equal(fs.existsSync(path.join(folder, "sesi-offline.json.tmp")), false);
+  assert.equal(new Penyimpanan(folder, null).sesi, null);
 });

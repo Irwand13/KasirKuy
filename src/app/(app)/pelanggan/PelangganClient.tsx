@@ -7,7 +7,7 @@ import {
   PageHeader,
   SuccessBanner,
 } from "@/components/AdminUi";
-import { formatAngka } from "@/lib/format";
+import { formatAngka, formatRupiah } from "@/lib/format";
 import { pesanError } from "@/lib/errors";
 import { createClient } from "@/lib/supabase/client";
 import CustomerBadge from "@/components/CustomerBadge";
@@ -15,17 +15,24 @@ import Ikon from "@/components/Ikon";
 import KonfirmasiDialog from "@/components/KonfirmasiDialog";
 import { ThUrut, useUrutan } from "@/components/KolomUrut";
 import { urutkanBaris } from "@/lib/urutan";
+import {
+  ambilTotalBelanja,
+  type KlienTransaksi,
+} from "@/lib/total-belanja";
 import Spinner from "@/components/Spinner";
 import type { Customer, CustomerType } from "@/lib/types";
 
 export default function PelangganClient({
   initialCustomers,
+  initialTotalBelanja,
   initialError,
 }: {
   initialCustomers: Customer[];
+  initialTotalBelanja: Record<string, number>;
   initialError: string | null;
 }) {
   const [customers, setCustomers] = useState(initialCustomers);
+  const [totalBelanja, setTotalBelanja] = useState(initialTotalBelanja);
   const [search, setSearch] = useState("");
   const [filterTipe, setFilterTipe] = useState<"semua" | CustomerType>(
     "semua",
@@ -45,7 +52,7 @@ export default function PelangganClient({
   const [tipe, setTipe] = useState<CustomerType>("umum");
 
   const { urutan, klik: klikKolom } =
-    useUrutan<"nama" | "tipe" | "telepon" | "alamat">();
+    useUrutan<"nama" | "tipe" | "telepon" | "alamat" | "totalBelanja">();
   const tampil = useMemo(() => {
     const q = search.trim().toLowerCase();
     const tersaring = customers.filter(
@@ -65,20 +72,24 @@ export default function PelangganClient({
           return c.phone;
         case "alamat":
           return c.address;
+        case "totalBelanja":
+          return totalBelanja[c.id] ?? 0;
       }
     });
-  }, [customers, search, filterTipe, urutan]);
+  }, [customers, search, filterTipe, urutan, totalBelanja]);
   const jumlahReseller = customers.filter((c) => c.type === "reseller").length;
 
   async function muatUlang() {
     try {
     const supabase = createClient();
-    const { data, error: err } = await supabase
-      .from("customers")
-      .select("*")
-      .order("name");
+    const [{ data, error: err }, belanja] = await Promise.all([
+      supabase.from("customers").select("*").order("name"),
+      ambilTotalBelanja(supabase as unknown as KlienTransaksi),
+    ]);
     if (err) setError(err.message);
     else setCustomers((data ?? []) as Customer[]);
+    if (belanja.error) setError(belanja.error);
+    else setTotalBelanja(belanja.total);
     } catch (err) {
       setError(pesanError(err));
     }
@@ -275,6 +286,7 @@ export default function PelangganClient({
               <ThUrut label="Tipe" kolom="tipe" urutan={urutan} onKlik={klikKolom} />
               <ThUrut label="Telepon" kolom="telepon" urutan={urutan} onKlik={klikKolom} />
               <ThUrut label="Alamat" kolom="alamat" urutan={urutan} onKlik={klikKolom} />
+              <ThUrut label="Total Belanja" kolom="totalBelanja" urutan={urutan} onKlik={klikKolom} arahAwal="turun" className="num" />
               <th className="num">Aksi</th>
             </tr>
           </thead>
@@ -287,6 +299,9 @@ export default function PelangganClient({
                 </td>
                 <td className="whitespace-nowrap">{c.phone ?? "—"}</td>
                 <td>{c.address ?? "—"}</td>
+                <td className="num whitespace-nowrap tabular-nums">
+                  {formatRupiah(totalBelanja[c.id] ?? 0)}
+                </td>
                 <td className="num whitespace-nowrap">
                   <button
                     type="button"
@@ -311,7 +326,7 @@ export default function PelangganClient({
             ))}
             {tampil.length === 0 && (
               <tr>
-                <td colSpan={5} className="py-6 text-center text-ink-soft">
+                <td colSpan={6} className="py-6 text-center text-ink-soft">
                   {customers.length === 0 ? (
                     "Belum ada pelanggan terdaftar. Tekan Tambah Pelanggan untuk mencatat yang pertama."
                   ) : (

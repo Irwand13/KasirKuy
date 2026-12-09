@@ -213,7 +213,7 @@ function gambarPeringatanKeras() {
     judul = "Sesi login berakhir — antrean menunggu";
     isi =
       menunggu +
-      " transaksi offline tetap menunggu, tidak gagal. Login lagi di bawah, antrean terkirim sendiri sesudah login.";
+      " transaksi offline tetap menunggu, tidak gagal. Kasiran tetap jalan; login lagi di bawah saat internet ada, antrean terkirim sendiri sesudah login.";
   }
   kotak.hidden = !judul;
   el("peringatan-judul").textContent = judul;
@@ -229,7 +229,25 @@ function gambar() {
   gambarStatus();
   gambarPeringatanKeras();
   const masuk = Boolean(keadaan.sesi);
-  el("panel-login").hidden = masuk;
+  // Sesi offline permanen: panel login hanya untuk login pertama,
+  // atau login ulang saat token mati supaya antrean terkirim.
+  // Kasiran tetap jalan dengan identitas terakhir selagi itu.
+  el("panel-login").hidden = masuk && !keadaan.perluLoginUlang;
+  // Email terisi bawaan akun toko; email sesi/terakhir yang
+  // berhasil login didahulukan. Ketikan kasir tidak ditimpa,
+  // kata sandi tidak pernah diisi.
+  const kolomEmail = el("login-email");
+  if (kolomEmail.dataset.diubah !== "1") {
+    let terakhir = keadaan.sesi?.email || "";
+    if (!terakhir) {
+      try {
+        terakhir = localStorage.getItem("kasirkuy-email-terakhir") || "";
+      } catch {
+        terakhir = "";
+      }
+    }
+    kolomEmail.value = terakhir.trim() || "admin@elsea.com";
+  }
   // Antrean tetap kelihatan walau sesi mati, supaya kasir tahu
   // transaksinya menunggu login, bukan hilang/gagal.
   el("panel-kasir").hidden = !masuk && keadaan.antrean.length === 0;
@@ -536,11 +554,22 @@ el("isi-antrean").addEventListener("click", async (e) => {
   }
 });
 
+el("login-email").addEventListener("input", (e) => {
+  e.currentTarget.dataset.diubah = "1";
+});
 el("tombol-login").addEventListener("click", async () => {
   el("login-galat").textContent = "";
   try {
     keadaan = await api.login(el("login-email").value.trim(), el("login-sandi").value);
     el("login-sandi").value = "";
+    try {
+      localStorage.setItem(
+        "kasirkuy-email-terakhir",
+        keadaan.sesi?.email || el("login-email").value.trim(),
+      );
+    } catch {
+      // Gagal simpan tidak menggagalkan login.
+    }
     gambar();
     keadaan = await api.kirim();
     gambar();

@@ -12,13 +12,19 @@ import {
 import { pesanError } from "@/lib/errors";
 import { labaItem, ringkasanLaba } from "@/lib/laba";
 import {
+  hariIniWib,
   formatAngka,
   formatRupiah,
   formatTanggal,
   formatTanggalJam,
 } from "@/lib/format";
 import { createClient } from "@/lib/supabase/client";
-import { rentangHariWib } from "@/lib/tanggal";
+import {
+  rentangPreset,
+  rentangWib,
+  type PresetRentang,
+  type RentangTanggal,
+} from "@/lib/tanggal";
 import type { PaymentMethod, Transaction } from "@/lib/types";
 
 const LABEL_METODE: Record<PaymentMethod, string> = {
@@ -28,6 +34,19 @@ const LABEL_METODE: Record<PaymentMethod, string> = {
 };
 
 const METODE: PaymentMethod[] = ["tunai", "transfer", "edc"];
+
+const PRESET: { nilai: PresetRentang; label: string }[] = [
+  { nilai: "hari", label: "Hari ini" },
+  { nilai: "minggu", label: "Minggu ini" },
+  { nilai: "bulan", label: "Bulan ini" },
+  { nilai: "bebas", label: "Bebas" },
+];
+
+function labelRentang(r: RentangTanggal): string {
+  const dari = formatTanggal(`${r.dari}T00:00:00+07:00`);
+  if (r.dari === r.sampai) return dari;
+  return `${dari} – ${formatTanggal(`${r.sampai}T00:00:00+07:00`)}`;
+}
 
 interface Agregat {
   jumlah: number;
@@ -43,7 +62,11 @@ export default function LaporanClient({
   initialTransactions: Transaction[];
   initialError: string | null;
 }) {
-  const [tanggal, setTanggal] = useState(initialTanggal);
+  const [preset, setPreset] = useState<PresetRentang>("hari");
+  const [rentang, setRentang] = useState<RentangTanggal>({
+    dari: initialTanggal,
+    sampai: initialTanggal,
+  });
   const [transactions, setTransactions] = useState(initialTransactions);
   const [error, setError] = useState<string | null>(initialError);
   const [busy, setBusy] = useState(false);
@@ -107,14 +130,13 @@ export default function LaporanClient({
     };
   }, [selesai, voids]);
 
-  async function gantiTanggal(tgl: string) {
-    setTanggal(tgl);
-    if (!tgl) return;
+  async function muatRentang(r: RentangTanggal) {
+    if (!r.dari || !r.sampai || r.dari > r.sampai) return;
     const requestId = ++requestRef.current;
     setBusy(true);
     setError(null);
     try {
-      const { mulai, selesai: akhir } = rentangHariWib(tgl);
+      const { mulai, selesai: akhir } = rentangWib(r);
       const supabase = createClient();
       const { data, error: err } = await supabase
         .from("transactions")
@@ -132,17 +154,36 @@ export default function LaporanClient({
       setTransactions(rows);
       if (rows.length >= 2000) {
         setError(
-          "Transaksi hari ini mencapai batas tampil 2.000 baris; angka ringkasan mungkin belum mencakup semuanya.",
+          "Transaksi pada rentang ini mencapai batas tampil 2.000 baris; angka ringkasan mungkin belum mencakup semuanya. Persempit rentang untuk angka lengkap.",
         );
       }
     } catch (err) {
       if (requestId !== requestRef.current) return;
-      // Kosongkan agar angka tanggal lama tidak terbaca sebagai tanggal baru.
+      // Kosongkan agar angka rentang lama tidak terbaca sebagai rentang baru.
       setTransactions([]);
       setError(pesanError(err));
     } finally {
       if (requestId === requestRef.current) setBusy(false);
     }
+  }
+
+  function pilihPreset(p: PresetRentang) {
+    setPreset(p);
+    if (p === "bebas") return;
+    const r = rentangPreset(p, hariIniWib());
+    setRentang(r);
+    void muatRentang(r);
+  }
+
+  function gantiBebas(r: RentangTanggal) {
+    setPreset("bebas");
+    setRentang(r);
+    if (r.dari && r.sampai && r.dari > r.sampai) {
+      setError("Tanggal Dari tidak boleh sesudah tanggal Sampai.");
+      return;
+    }
+    setError(null);
+    void muatRentang(r);
   }
 
   async function exportExcel() {
@@ -160,7 +201,7 @@ export default function LaporanClient({
       ];
       tebalkanHeader(wsRingkasan, 3);
       const barisRingkasan: (string | number)[][] = [
-        ["Tanggal", "", tanggal],
+        ["Rentang", "", labelRentang(rentang)],
         ["Omzet", selesai.length, ringkasan.omzet],
         ["Modal terjual", "", ringkasan.laba.modal],
         ["Laba item", "", ringkasan.laba.labaItem],
@@ -266,7 +307,10 @@ export default function LaporanClient({
       ]);
       for (let c = 3; c <= 5; c++) rowLaba.getCell(c).numFmt = "#,##0";
 
-      unduhExcel(await wb.xlsx.writeBuffer(), `laporan-${tanggal}.xlsx`);
+      unduhExcel(
+        await wb.xlsx.writeBuffer(),
+        `laporan-${rentang.dari}_${rentang.sampai}.xlsx`,
+      );
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
@@ -277,21 +321,47 @@ export default function LaporanClient({
   return (
     <div aria-busy={busy}>
       <PageHeader
-        title="Laporan Harian"
-        description={
-          tanggal
-            ? `Transaksi selesai pada ${formatTanggal(`${tanggal}T00:00:00+07:00`)} (WIB)`
-            : "Pilih tanggal laporan"
-        }
+        title="Laporan Keuangan"
+        description={`Transaksi selesai ${labelRentang(rentang)} (WIB)`}
       >
-        <input
-          type="date"
-          aria-label="Tanggal laporan"
-          className="input input-auto"
-          value={tanggal}
-          onChange={(e) => void gantiTanggal(e.target.value)}
-          disabled={busy}
-        />
+        <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Rentang laporan">
+          {PRESET.map((p) => (
+            <button
+              key={p.nilai}
+              type="button"
+              aria-pressed={preset === p.nilai}
+              className={`btn btn-kecil ${preset === p.nilai ? "btn-primary" : ""}`}
+              disabled={busy}
+              onClick={() => pilihPreset(p.nilai)}
+            >
+              {p.label}
+            </button>
+          ))}
+        </div>
+        <label className="flex items-center gap-1.5 text-sm text-ink-soft">
+          Dari
+          <input
+            type="date"
+            aria-label="Tanggal mulai laporan"
+            className="input input-auto"
+            value={rentang.dari}
+            max={rentang.sampai || undefined}
+            onChange={(e) => gantiBebas({ ...rentang, dari: e.target.value })}
+            disabled={busy}
+          />
+        </label>
+        <label className="flex items-center gap-1.5 text-sm text-ink-soft">
+          Sampai
+          <input
+            type="date"
+            aria-label="Tanggal akhir laporan"
+            className="input input-auto"
+            value={rentang.sampai}
+            min={rentang.dari || undefined}
+            onChange={(e) => gantiBebas({ ...rentang, sampai: e.target.value })}
+            disabled={busy}
+          />
+        </label>
         <button
           type="button"
           className="btn btn-primary"
@@ -305,7 +375,7 @@ export default function LaporanClient({
       <ErrorBanner message={error} />
       {busy && (
         <p className="mb-3 flex items-center gap-2 text-sm text-ink-soft" role="status">
-          <Spinner /> Memuat laporan tanggal terpilih…
+          <Spinner /> Memuat laporan rentang terpilih…
         </p>
       )}
 
@@ -320,7 +390,7 @@ export default function LaporanClient({
         </div>
         <div className="border-l border-line px-4 py-3">
           <p className="text-xs font-semibold tracking-wide text-ink-soft uppercase">
-            Laba Hari Ini
+            Laba
           </p>
           <p
             className={`mt-1 font-display text-xl font-extrabold ${ringkasan.laba.laba < 0 ? "text-danger" : "text-pine"}`}
@@ -483,7 +553,7 @@ export default function LaporanClient({
             {ringkasan.laba.perProduk.length === 0 && (
               <tr>
                 <td colSpan={5} className="py-6 text-center text-ink-soft">
-                  Belum ada penjualan pada tanggal ini.
+                  Belum ada penjualan pada rentang ini.
                 </td>
               </tr>
             )}
@@ -499,7 +569,7 @@ export default function LaporanClient({
             )}
             {ringkasan.laba.perProduk.length > 0 && (
               <tr className="total-line font-bold">
-                <td>Laba bersih hari ini</td>
+                <td>Laba bersih</td>
                 <td className="num">{formatAngka(ringkasan.totQty)}</td>
                 <td className="num">{formatRupiah(ringkasan.omzet)}</td>
                 <td className="num">{formatRupiah(ringkasan.laba.modal)}</td>
@@ -514,7 +584,7 @@ export default function LaporanClient({
         </table>
       </div>
 
-      <h2 className="mb-2 text-[0.95rem] font-extrabold">Transaksi Hari Ini</h2>
+      <h2 className="mb-2 text-[0.95rem] font-extrabold">Transaksi pada Rentang Ini</h2>
       <div className="sheet overflow-x-auto">
         <table className="tbl tbl-lebar-xl">
           <thead>
@@ -551,7 +621,7 @@ export default function LaporanClient({
             {selesai.length === 0 && (
               <tr>
                 <td colSpan={7} className="py-6 text-center text-ink-soft">
-                  Tidak ada transaksi selesai pada tanggal ini.
+                  Tidak ada transaksi selesai pada rentang ini.
                 </td>
               </tr>
             )}

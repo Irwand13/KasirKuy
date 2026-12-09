@@ -1,11 +1,16 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { pesanError } from "@/lib/errors";
 import Ikon, { LogoKasirKuy } from "@/components/Ikon";
 import Spinner from "@/components/Spinner";
 import { createClient, supabaseConfigured } from "@/lib/supabase/client";
+import {
+  EMAIL_LOGIN_BAWAAN,
+  KUNCI_EMAIL_TERAKHIR,
+  pilihEmailLogin,
+} from "@/lib/login-default";
 
 // Baris contoh di lembar nota panel kiri: barang grosir ELSEA apa
 // adanya, angka tabular rata kanan seperti nota cetak toko.
@@ -45,8 +50,17 @@ function PadiMotif({ className }: { className?: string }) {
 
 export default function LoginPage() {
   const router = useRouter();
-  const [email, setEmail] = useState("");
+  // Email terisi bawaan akun toko; email terakhir yang berhasil
+  // login di perangkat ini didahulukan. Kata sandi selalu kosong.
+  const [email, setEmail] = useState(EMAIL_LOGIN_BAWAAN);
   const [password, setPassword] = useState("");
+  useEffect(() => {
+    try {
+      setEmail(pilihEmailLogin(localStorage.getItem(KUNCI_EMAIL_TERAKHIR)));
+    } catch {
+      // Penyimpanan diblokir: bawaan akun toko tetap terisi.
+    }
+  }, []);
   const [lihatSandi, setLihatSandi] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -93,6 +107,11 @@ export default function LoginPage() {
             : pesanError(error),
         );
         return;
+      }
+      try {
+        localStorage.setItem(KUNCI_EMAIL_TERAKHIR, email.trim());
+      } catch {
+        // Gagal simpan tidak menggagalkan login.
       }
     } catch (err) {
       setError(pesanError(err));
