@@ -65,6 +65,7 @@ await db.exec(sql("supabase/migrations/0007_buka_eceran.sql"));
 await db.exec(sql("supabase/migrations/0008_modal_rata_rata.sql"));
 await db.exec(sql("supabase/migrations/0009_pending_tahan_stok.sql"));
 await db.exec(sql("supabase/migrations/0010_antrean_cetak.sql"));
+await db.exec(sql("supabase/migrations/0011_checkout_offline.sql"));
 await db.exec(sql("supabase/seed.sql"));
 await db.exec(`
   insert into public.profiles (id, name, role) values
@@ -787,6 +788,63 @@ check(
   "finish menandai tercetak",
   (await one(`select status from print_jobs where id = $1`, [jobId])).status === "printed",
 );
+
+// --- 0011 checkout offline idempoten ---
+await asUser(KASIR);
+const stokAwalOffline = (
+  await one(`select stock_good from products where id = $1`, [biru5.id])
+).stock_good;
+const clientUuid = "33333333-3333-3333-3333-333333333333";
+const waktuKlien = new Date(Date.now() - 26 * 3600 * 1000).toISOString();
+const itemOffline = JSON.stringify([
+  { product_id: biru5.id, price_sold: 78000, qty: 3, discount: 0 },
+]);
+const off1 = (
+  await one(
+    `select checkout($1, $2::jsonb, 0, 234000, 'tunai', null, $3, $4) as r`,
+    [umum.id, itemOffline, clientUuid, waktuKlien],
+  )
+).r;
+check("offline invoice final PJF1", /^PJF1-\d{6}-\d{5}$/.test(off1.invoice_no), off1.invoice_no);
+check("offline kiriman pertama bukan duplikat", off1.sudah_ada === false);
+const off2 = (
+  await one(
+    `select checkout($1, $2::jsonb, 0, 234000, 'tunai', null, $3, $4) as r`,
+    [umum.id, itemOffline, clientUuid, waktuKlien],
+  )
+).r;
+check("kirim ulang client_uuid sama = transaksi sama", off2.transaction_id === off1.transaction_id && off2.invoice_no === off1.invoice_no);
+check("kirim ulang ditandai sudah_ada", off2.sudah_ada === true);
+check(
+  "stok offline hanya berkurang sekali",
+  (await one(`select stock_good from products where id = $1`, [biru5.id]))
+    .stock_good === stokAwalOffline - 3,
+);
+check(
+  "hanya satu transaksi untuk client_uuid itu",
+  (
+    await one(
+      `select count(*)::int as n from transactions where client_uuid = $1`,
+      [clientUuid],
+    )
+  ).n === 1,
+);
+check(
+  "waktu selesai memakai waktu klien",
+  Math.abs(
+    new Date(
+      (await one(`select completed_at from transactions where id = $1`, [off1.transaction_id])).completed_at,
+    ).getTime() - new Date(waktuKlien).getTime(),
+  ) < 2000,
+);
+// Checkout web lama tanpa client_uuid tetap jalan.
+const webLama = (
+  await one(`select checkout($1, $2::jsonb, 0, 78000, 'tunai', null) as r`, [
+    umum.id,
+    JSON.stringify([{ product_id: biru5.id, price_sold: 78000, qty: 1, discount: 0 }]),
+  ])
+).r;
+check("checkout web tanpa client_uuid tetap jalan", !!webLama.invoice_no && webLama.invoice_no !== off1.invoice_no);
 
 console.log(`\nHasil: ${passed} lulus, ${failed} gagal`);
 await db.close();

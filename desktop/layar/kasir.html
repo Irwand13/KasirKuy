@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>KasirKuy — Kasir Offline</title>
+<link rel="stylesheet" href="kasir.css" />
+</head>
+<body>
+<header class="kop">
+  <div>
+    <h1 id="nama-toko">ELSEA GROSIR</h1>
+    <p class="sub">Kasir offline aplikasi desktop</p>
+  </div>
+  <div class="kop-kanan">
+    <span id="status-jaringan" class="lencana">Memeriksa…</span>
+    <span id="status-data" class="sub"></span>
+    <button id="tombol-web" type="button">Kembali ke Web</button>
+  </div>
+</header>
+
+<main>
+  <section id="panel-login" class="sheet" hidden>
+    <h2>Login KasirKuy</h2>
+    <p class="sub">Login sekali saat internet ada. Sesudah itu sesi terakhir boleh kasiran walau wifi mati.</p>
+    <label>Email <input id="login-email" type="email" autocomplete="username" /></label>
+    <label>Kata sandi <input id="login-sandi" type="password" autocomplete="current-password" /></label>
+    <button id="tombol-login" class="utama" type="button">Login</button>
+    <p id="login-galat" class="galat" role="alert"></p>
+  </section>
+
+  <div id="panel-kasir" hidden>
+    <div class="bilah">
+      <span id="sesi-teks"></span>
+      <span class="ruang"></span>
+      <button id="tombol-segarkan" type="button">Segarkan Katalog</button>
+      <button id="tombol-kirim" type="button">Kirim Sekarang</button>
+      <button id="tombol-keluar" type="button">Keluar</button>
+    </div>
+    <p id="pemberitahuan" class="pemberitahuan" role="status" hidden></p>
+
+    <div class="tata">
+      <section class="sheet kiri">
+        <h2>Cari Produk</h2>
+        <input id="cari-produk" type="search" placeholder="Ketik nama produk…" autocomplete="off" />
+        <ul id="hasil-produk" class="hasil"></ul>
+        <h2>Pelanggan</h2>
+        <input id="cari-pelanggan" type="search" placeholder="Cari pelanggan tersimpan…" autocomplete="off" />
+        <ul id="hasil-pelanggan" class="hasil"></ul>
+        <p class="sub">Pelanggan dipilih dari data tersimpan. Tambah pelanggan baru tetap lewat web saat online.</p>
+      </section>
+
+      <section class="sheet kanan">
+        <div class="nota-kop">
+          <strong id="pelanggan-nama">Umum</strong>
+          <span id="pelanggan-tipe" class="lencana kecil">Umum</span>
+        </div>
+        <table class="keranjang">
+          <thead>
+            <tr><th>Produk</th><th class="kanan">Harga</th><th>Qty</th><th class="kanan">Diskon/pcs</th><th class="kanan">Subtotal</th><th></th></tr>
+          </thead>
+          <tbody id="isi-keranjang"></tbody>
+        </table>
+        <p id="keranjang-kosong" class="sub">Keranjang kosong. Cari produk di sebelah kiri, klik untuk menambah.</p>
+        <p id="peringatan-stok" class="galat" role="alert"></p>
+        <div class="ringkas">
+          <div><span>Subtotal</span><strong id="ringkas-subtotal">Rp0</strong></div>
+          <div>
+            <label for="diskon-total">Diskon total</label>
+            <input id="diskon-total" inputmode="numeric" value="0" />
+          </div>
+          <div class="total"><span>Total bayar</span><strong id="ringkas-total">Rp0</strong></div>
+          <div>
+            <span>Metode</span>
+            <span class="metode">
+              <button type="button" data-metode="tunai" class="aktif">Tunai</button>
+              <button type="button" data-metode="transfer">Transfer</button>
+              <button type="button" data-metode="edc">EDC</button>
+            </span>
+          </div>
+          <div>
+            <label for="uang-diterima">Uang diterima</label>
+            <input id="uang-diterima" inputmode="numeric" value="0" />
+          </div>
+          <div><span>Kembalian</span><strong id="ringkas-kembalian">Rp0</strong></div>
+        </div>
+        <button id="tombol-bayar" class="utama besar" type="button">Bayar</button>
+        <p id="bayar-galat" class="galat" role="alert"></p>
+      </section>
+    </div>
+
+    <section class="sheet antrean">
+      <h2>Antrean Transaksi Offline</h2>
+      <p class="sub">Nomor OFL di nota adalah nomor sementara. Sesudah terkirim, nomor invoice final PJF1 dari server tampil di sini.</p>
+      <table class="keranjang">
+        <thead><tr><th>Nomor sementara</th><th>Waktu</th><th>Pelanggan</th><th class="kanan">Total</th><th>Status</th><th>Invoice final</th><th></th></tr></thead>
+        <tbody id="isi-antrean"></tbody>
+      </table>
+      <p id="antrean-kosong" class="sub">Belum ada transaksi offline.</p>
+    </section>
+  </div>
+</main>
+
+<script src="../offline/logika.js"></script>
+<script src="kasir.js"></script>
+</body>
+</html>

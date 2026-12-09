@@ -2,7 +2,9 @@
 
 Aplikasi untuk **laptop toko**: membuka KasirKuy seperti website, tapi
 jembatan cetak printer sudah menyatu di dalam aplikasi. Tidak perlu
-agen terpisah, tidak perlu terminal.
+agen terpisah, tidak perlu terminal. Wifi/internet toko mati pun
+tetap bisa kasiran lewat **Kasir Offline** (tahap 2): nota tercetak,
+transaksi antre di laptop dan terkirim sendiri begitu internet balik.
 
 - **Website** (kasirelsea.vercel.app) tetap dipakai dari **HP**: pantau
   transaksi, laporan, stok, titip cetak nota.
@@ -53,12 +55,55 @@ alih sendiri begitu agen lama dimatikan. Sesudah aplikasi desktop
 terbukti mencetak, hapus shortcut agen lama di Desktop dan folder
 Startup (`shell:startup`) supaya tidak jalan lagi.
 
-## Batas tahap 1
+## Kasir Offline (wifi mati tetap kasiran)
 
-- **Belum bisa offline.** Wifi/internet toko mati, transaksi belum
-  bisa disimpan, sama seperti website. Mode offline antre transaksi
-  adalah tahap 2.
+Syarat sekali di awal, saat internet ada:
+
+1. Jalankan migrasi `supabase/migrations/0011_checkout_offline.sql`
+   sekali di Supabase SQL Editor. Urutannya aman sebelum atau
+   sesudah aplikasi dipasang: sebelum migrasi jalan, transaksi
+   offline hanya menunggu di antrean lokal, tidak hilang.
+2. Buka **Kasir Offline** (klik kanan ikon tray → Kasir Offline),
+   login dengan akun KasirKuy yang sama seperti website. Katalog
+   produk, pelanggan, dan kop toko tersimpan di laptop; layar
+   menunjukkan "Data per HH:MM". Katalog disegarkan otomatis
+   berkala dan lewat tombol **Segarkan Katalog**.
+
+Saat wifi mati:
+
+- Web yang gagal dimuat otomatis beralih ke layar Kasir Offline,
+  atau buka sendiri dari menu tray. Tombol **Kembali ke Web**
+  untuk balik saat internet pulih.
+- Kasiran seperti biasa: cari produk, keranjang, pilih pelanggan
+  tersimpan, diskon per pcs + diskon total hanya reseller, harga
+  terkunci master, qty melebihi stok ditolak dengan peringatan
+  sisa, uang diterima terisi harga pas dan bisa diedit, metode
+  tunai/transfer/EDC. Klik **Bayar**, nota langsung tercetak.
+- Nomor di nota offline adalah nomor sementara **OFL-YYMMDD-0001**.
+  Begitu internet balik, antrean terkirim berurutan sendiri (atau
+  tombol **Kirim Sekarang**) dan server memberi nomor invoice final
+  **PJF1-...**; pasangan OFL → PJF1 tampil di daftar antrean.
+  Kirim ulang tidak menggandakan transaksi: stok hanya berkurang
+  sekali walau jawaban server sempat tidak sampai.
+- Sesi terakhir yang pernah login boleh kasiran offline. Tombol
+  **Keluar** di layar offline menghapus sesi itu; antrean yang
+  belum terkirim tetap tersimpan dan terkirim sesudah login lagi.
+
+Bila pengiriman ditolak server (mis. stok di server ternyata
+kurang), transaksi berstatus **Gagal** beserta alasannya dan tidak
+dicoba ulang sendiri. Owner memutuskan: **Coba Lagi** sesudah stok
+dibetulkan di web, atau **Buang** (stok lokal dikembalikan).
+Transaksi tidak pernah hilang diam-diam.
+
+Batas mode offline:
+
+- Hanya penjualan. Simpan pending offline dan tambah pelanggan
+  offline tidak termasuk; produk, gudang, pelanggan baru, dan
+  laporan tetap lewat web saat online.
+- Stok dan harga mengikuti katalog tersimpan terakhir. Barang yang
+  stoknya berubah sesudah katalog disegarkan bisa ditolak server
+  saat sinkron, lalu masuk daftar Gagal di atas.
 - Printer tetap Epson TM-U220B lewat driver Windows yang ada; driver
   tidak diganti, aplikasi vendor lama tetap bisa mencetak.
 - Update aplikasi masih manual: unduh installer baru, pasang menimpa
-  yang lama. Data dan login tidak hilang.
+  yang lama. Data, antrean, dan login tidak hilang.

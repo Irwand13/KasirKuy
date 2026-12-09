@@ -1,0 +1,294 @@
+// Mesin sinkron mode offline: login, segarkan katalog, buat
+// transaksi lokal, dan kirim antrean berurutan begitu internet
+// balik. Transaksi yang ditolak server (mis. stok kurang) tidak
+// hilang dan tidak dicoba ulang membabi buta: statusnya "gagal"
+// menunggu keputusan owner (coba lagi / buang).
+
+const crypto = require("node:crypto");
+const logika = require("./logika");
+
+class MesinSinkron {
+  constructor({ penyimpanan, klien, sekarang, buatUuid }) {
+    this.penyimpanan = penyimpanan;
+    this.klien = klien;
+    this.sekarang = sekarang || (() => new Date());
+    this.buatUuid = buatUuid || (() => crypto.randomUUID());
+    this.sedangKirim = false;
+    this.sedangSegarkan = false;
+    this.terakhirGalat = null;
+  }
+
+  get data() {
+    return this.penyimpanan.data;
+  }
+
+  get sesi() {
+    return this.penyimpanan.sesi;
+  }
+
+  keadaan() {
+    return {
+      sesi: this.sesi
+        ? {
+            email: this.sesi.email,
+            nama: this.sesi.profil?.name || this.sesi.email,
+            role: this.sesi.profil?.role || null,
+          }
+        : null,
+      katalog: this.data.katalog,
+      pengaturan: this.data.pengaturan,
+      antrean: this.data.antrean,
+      terakhirGalat: this.terakhirGalat,
+    };
+  }
+
+  async login(email, password) {
+    const sesi = await this.klien.login(email, password);
+    const profil = await this.klien.profil(sesi.accessToken, sesi.userId);
+    if (!profil)
+      throw new Error(
+        "Akun ini belum punya profil KasirKuy. Minta owner membuatkannya dulu.",
+      );
+    sesi.profil = profil;
+    this.penyimpanan.simpanSesi(sesi);
+    this.terakhirGalat = null;
+    await this.segarkanKatalog().catch(() => {});
+    return this.keadaan();
+  }
+
+  keluar() {
+    // Keluar beneran menghapus sesi; antrean yang belum terkirim
+    // tetap tersimpan dan terkirim sesudah login lagi.
+    this.penyimpanan.simpanSesi(null);
+    return this.keadaan();
+  }
+
+  // Token segar untuk panggilan server. Gagal jaringan saat refresh
+  // tidak menghapus sesi: kasiran offline tetap boleh jalan dengan
+  // sesi terakhir, kirim antrean menunggu internet balik.
+  async tokenSegar() {
+    const sesi = this.sesi;
+    if (!sesi) throw new Error("Belum login.");
+    if (sesi.expiresAt - Date.now() > 60000) return sesi.accessToken;
+    try {
+      const baru = await this.klien.segarkanToken(sesi.refreshToken);
+      baru.profil = sesi.profil;
+      baru.email = baru.email || sesi.email;
+      baru.userId = baru.userId || sesi.userId;
+      this.penyimpanan.simpanSesi(baru);
+      return baru.accessToken;
+    } catch (e) {
+      if (e.jaringan) throw e;
+      // Refresh token ditolak server: sesi memang sudah mati.
+      this.penyimpanan.simpanSesi(null);
+      throw new Error("Sesi login sudah berakhir. Login lagi saat internet ada.");
+    }
+  }
+
+  // Stok tersedia katalog = fisik server - tertahan pending -
+  // qty transaksi antrean lokal yang belum tercatat di server
+  // (menunggu/gagal). Tanpa ini stok yang sudah terjual offline
+  // muncul lagi sesudah katalog disegarkan.
+  terapkanAntreanKeKatalog() {
+    const belumTercatat = {};
+    for (const tx of this.data.antrean) {
+      if (tx.status === "terkirim") continue;
+      for (const item of tx.items) {
+        belumTercatat[item.productId] =
+          (belumTercatat[item.productId] || 0) + item.qty;
+      }
+    }
+    for (const p of this.data.katalog.products) {
+      p.stock_tersedia = Math.max(
+        0,
+        p.stock_good - (p.stock_held || 0) - (belumTercatat[p.id] || 0),
+      );
+    }
+  }
+
+  async segarkanKatalog() {
+    if (this.sedangSegarkan) return this.keadaan();
+    this.sedangSegarkan = true;
+    try {
+      const token = await this.tokenSegar();
+      const hasil = await this.klien.katalog(token);
+      this.data.katalog = {
+        savedAt: this.sekarang().getTime(),
+        products: hasil.products,
+        customers: hasil.customers,
+      };
+      const mentah = hasil.pengaturanMentah || {};
+      const p = this.data.pengaturan;
+      for (const kunci of [
+        "store_name",
+        "store_address",
+        "store_phone",
+        "receipt_footer_1",
+        "receipt_footer_2",
+      ]) {
+        if (mentah[kunci]) p[kunci] = mentah[kunci];
+      }
+      if (Number(mentah.receipt_columns))
+        p.receipt_columns = Number(mentah.receipt_columns);
+      if (Number(mentah.paper_width_mm))
+        p.paper_width_mm = Number(mentah.paper_width_mm);
+      this.terapkanAntreanKeKatalog();
+      this.penyimpanan.simpanData();
+      this.terakhirGalat = null;
+      return this.keadaan();
+    } catch (e) {
+      this.terakhirGalat = e.message;
+      throw e;
+    } finally {
+      this.sedangSegarkan = false;
+    }
+  }
+
+  // Buat transaksi penjualan lokal. Validasi sama web; stok katalog
+  // lokal langsung berkurang; nota dicetak pemanggil dari hasil ini.
+  buatTransaksi(isian) {
+    if (!this.sesi)
+      throw new Error("Belum login. Login sekali saat internet ada, sesudah itu kasiran offline bisa jalan.");
+    const katalog = this.data.katalog;
+    const produkById = new Map(katalog.products.map((p) => [p.id, p]));
+    const items = (isian.items || []).map((i) => {
+      const produk = produkById.get(i.productId);
+      if (!produk) throw new Error("Produk tidak ada di katalog lokal. Segarkan katalog saat internet ada.");
+      return {
+        productId: produk.id,
+        name: produk.name,
+        priceMaster: produk.price,
+        qty: i.qty,
+        discountPerUnit: i.discountPerUnit || 0,
+        stokTersedia: logika.stokTersediaProduk(produk),
+      };
+    });
+    const pelanggan = isian.customerId
+      ? katalog.customers.find((c) => c.id === isian.customerId)
+      : null;
+    if (isian.customerId && !pelanggan)
+      throw new Error("Pelanggan tidak ada di data lokal. Pilih dari daftar yang tersimpan.");
+    const tipe = pelanggan?.type || "umum";
+    const galat = logika.validasiKeranjang(items, isian.discountTotal || 0, tipe);
+    if (galat) throw new Error(galat);
+    const total = logika.totalKeranjang(items, isian.discountTotal || 0);
+    if (!["tunai", "transfer", "edc"].includes(isian.paymentMethod))
+      throw new Error("Metode bayar tidak valid.");
+    if ((isian.paid || 0) < total)
+      throw new Error(
+        "Uang diterima kurang " + logika.formatRupiah(total - (isian.paid || 0)) + ".",
+      );
+
+    const kini = this.sekarang();
+    const kunci = logika.kunciHariWib(kini);
+    const urutan = (this.data.urutanOfl[kunci] || 0) + 1;
+    this.data.urutanOfl[kunci] = urutan;
+
+    const tx = logika.buatTransaksiAntrean({
+      clientUuid: this.buatUuid(),
+      nomorSementara: logika.nomorSementara(kini, urutan),
+      dibuatPada: kini.toISOString(),
+      customerId: pelanggan?.id || null,
+      customerName: pelanggan?.name || "Umum",
+      customerType: tipe,
+      cashierName: this.sesi.profil?.name || this.sesi.email || "-",
+      items,
+      discountTotal: isian.discountTotal || 0,
+      paid: isian.paid,
+      paymentMethod: isian.paymentMethod,
+    });
+
+    for (const item of items) {
+      const produk = produkById.get(item.productId);
+      produk.stock_good = Math.max(0, produk.stock_good - item.qty);
+      produk.stock_tersedia = Math.max(
+        0,
+        logika.stokTersediaProduk(produk) - item.qty,
+      );
+    }
+    this.data.antrean.push(tx);
+    this.penyimpanan.simpanData();
+    return tx;
+  }
+
+  // Kirim antrean berurutan. Gagal jaringan berhenti di transaksi
+  // itu juga (sisanya menunggu); penolakan server menandai gagal
+  // lalu lanjut ke transaksi berikutnya.
+  async kirimAntrean() {
+    if (this.sedangKirim) return this.keadaan();
+    if (!this.sesi) return this.keadaan();
+    this.sedangKirim = true;
+    let adaTerkirim = false;
+    try {
+      for (const tx of this.data.antrean) {
+        if (tx.status !== "menunggu") continue;
+        tx.percobaan += 1;
+        tx.terakhirCoba = this.sekarang().toISOString();
+        try {
+          const token = await this.tokenSegar();
+          const hasil = await this.klien.checkout(token, tx);
+          tx.status = "terkirim";
+          tx.invoiceFinal = hasil.invoice_no;
+          tx.transactionId = hasil.transaction_id;
+          tx.alasanGagal = null;
+          adaTerkirim = true;
+        } catch (e) {
+          if (e.jaringan) {
+            this.terakhirGalat = e.message;
+            this.penyimpanan.simpanData();
+            break;
+          }
+          tx.status = "gagal";
+          tx.alasanGagal = e.message;
+        }
+        this.penyimpanan.simpanData();
+      }
+      if (adaTerkirim) {
+        this.terakhirGalat = null;
+        // Samakan stok lokal dengan server sesudah terkirim.
+        await this.segarkanKatalog().catch(() => {});
+      }
+      return this.keadaan();
+    } finally {
+      this.sedangKirim = false;
+    }
+  }
+
+  cobaLagi(clientUuid) {
+    const tx = this.data.antrean.find((t) => t.clientUuid === clientUuid);
+    if (tx && tx.status === "gagal") {
+      tx.status = "menunggu";
+      tx.alasanGagal = null;
+      this.penyimpanan.simpanData();
+    }
+    return this.keadaan();
+  }
+
+  // Buang transaksi gagal atas keputusan owner: stok lokal yang
+  // sempat berkurang dikembalikan ke katalog.
+  buangGagal(clientUuid) {
+    const idx = this.data.antrean.findIndex((t) => t.clientUuid === clientUuid);
+    if (idx < 0) return this.keadaan();
+    const tx = this.data.antrean[idx];
+    if (tx.status !== "gagal") return this.keadaan();
+    const produkById = new Map(
+      this.data.katalog.products.map((p) => [p.id, p]),
+    );
+    for (const item of tx.items) {
+      const produk = produkById.get(item.productId);
+      if (!produk) continue;
+      produk.stock_good += item.qty;
+      produk.stock_tersedia =
+        logika.stokTersediaProduk(produk) + item.qty;
+    }
+    this.data.antrean.splice(idx, 1);
+    this.penyimpanan.simpanData();
+    return this.keadaan();
+  }
+
+  cariAntrean(clientUuid) {
+    return this.data.antrean.find((t) => t.clientUuid === clientUuid) || null;
+  }
+}
+
+module.exports = { MesinSinkron };

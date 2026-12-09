@@ -1,25 +1,40 @@
 // Aplikasi desktop KasirKuy untuk laptop toko: membuka web KasirKuy
 // apa adanya (data satu di server, sama dengan HP) plus jembatan
-// cetak lokal menyatu, jadi tidak perlu agen terpisah lagi.
+// cetak lokal menyatu, jadi tidak perlu agen terpisah lagi. Tahap 2
+// menambah layar kasir lokal: wifi mati tetap bisa kasiran, nota
+// tercetak, transaksi antre dan terkirim sendiri saat internet balik.
 
 const {
   app,
   BrowserWindow,
   Menu,
   Tray,
+  ipcMain,
   nativeImage,
+  safeStorage,
   shell,
 } = require("electron");
 const fs = require("node:fs");
 const path = require("node:path");
 const { mulaiJembatan, berhentiJembatan, namaPrinter } = require("./jembatan");
+const { cetakRaw } = require("./cetak-windows");
+const { SUPABASE_URL, SUPABASE_ANON_KEY, URL_WEB } = require("./konfigurasi");
+const { Penyimpanan } = require("./offline/penyimpanan");
+const { buatKlien } = require("./offline/supabase");
+const { MesinSinkron } = require("./offline/sinkron");
+const logika = require("./offline/logika");
 
-const URL_WEB = "https://kasirelsea.vercel.app";
 const HOST_DIIZINKAN = new Set(["kasirelsea.vercel.app"]);
+const BERKAS_LAYAR_OFFLINE = path.join(__dirname, "layar", "kasir.html");
+
+if (process.env.KASIRKUY_USERDATA) {
+  app.setPath("userData", process.env.KASIRKUY_USERDATA);
+}
 
 let jendela = null;
 let tray = null;
 let benarBenarKeluar = false;
+let mesin = null;
 
 function berkasPengaturan() {
   return path.join(app.getPath("userData"), "pengaturan.json");
@@ -62,6 +77,144 @@ function tampilkanJendela() {
   jendela.focus();
 }
 
+function bukaKasirOffline() {
+  if (!jendela) return;
+  jendela.loadFile(BERKAS_LAYAR_OFFLINE);
+  tampilkanJendela();
+}
+
+function bukaWeb() {
+  if (!jendela) return;
+  jendela.loadURL(URL_WEB);
+  tampilkanJendela();
+}
+
+function siarkanKeadaan() {
+  if (!jendela || jendela.isDestroyed() || !mesin) return;
+  if (jendela.webContents.getURL().startsWith("file:")) {
+    jendela.webContents.send("offline:perubahan", mesin.keadaan());
+  }
+}
+
+// Cetak nota antrean lewat cetak menyatu internal, bukan port 8917.
+async function cetakNotaAntrean(tx) {
+  const byte = logika.buatByteEscPos(
+    mesin.data.pengaturan,
+    logika.dataNotaDariAntrean(tx),
+  );
+  await cetakRaw(Buffer.from(byte));
+}
+
+function siapkanMesinOffline() {
+  const codec =
+    safeStorage.isEncryptionAvailable()
+      ? {
+          kunci: (teks) => safeStorage.encryptString(teks).toString("base64"),
+          buka: (b64) =>
+            safeStorage.decryptString(Buffer.from(b64, "base64")),
+        }
+      : null;
+  const penyimpanan = new Penyimpanan(app.getPath("userData"), codec);
+  mesin = new MesinSinkron({
+    penyimpanan,
+    klien: buatKlien({ url: SUPABASE_URL, anonKey: SUPABASE_ANON_KEY }),
+  });
+
+  // Data contoh hanya untuk screenshot verifikasi tampilan.
+  if (process.env.KASIRKUY_CONTOH === "1" && !mesin.sesi) {
+    penyimpanan.simpanSesi({
+      accessToken: "contoh",
+      refreshToken: "contoh",
+      expiresAt: Date.now() + 3600000,
+      userId: "contoh",
+      email: "kasir@elsea.local",
+      profil: { name: "ADMIN", role: "owner" },
+    });
+    mesin.data.katalog = {
+      savedAt: Date.now(),
+      products: [
+        { id: "p1", name: "WAROK BIRU 5KG", merk: "WAROK", category: "LUSIA PONOROGO", price: 78000, stock_good: 120, stock_held: 0, stock_tersedia: 118 },
+        { id: "p2", name: "WAROK HIJAU 25KG", merk: "WAROK", category: "LUSIA PONOROGO", price: 363000, stock_good: 40, stock_held: 0, stock_tersedia: 40 },
+        { id: "p3", name: "Gula KBA 50kg", merk: "KBA", category: "GULA", price: 880000, stock_good: 15, stock_held: 0, stock_tersedia: 15 },
+        { id: "p4", name: "Minyak SunCo 2L", merk: "SunCo", category: "MINYAK", price: 262000, stock_good: 60, stock_held: 0, stock_tersedia: 60 },
+      ],
+      customers: [
+        { id: "c1", name: "TOKO IFA", type: "reseller", phone: null, address: null },
+        { id: "c2", name: "BERKAH JAYA", type: "umum", phone: null, address: null },
+      ],
+    };
+    mesin.data.antrean = [
+      {
+        clientUuid: "contoh-1",
+        nomorSementara: logika.nomorSementara(new Date(), 1),
+        dibuatPada: new Date().toISOString(),
+        customerId: "c1",
+        customerName: "TOKO IFA",
+        customerType: "reseller",
+        cashierName: "ADMIN",
+        items: [{ productId: "p1", name: "WAROK BIRU 5KG", priceMaster: 78000, qty: 2, discountPerUnit: 1000 }],
+        discountTotal: 0,
+        subtotal: 154000,
+        total: 154000,
+        paid: 200000,
+        change: 46000,
+        paymentMethod: "tunai",
+        status: "menunggu",
+        invoiceFinal: null,
+        transactionId: null,
+        alasanGagal: null,
+        percobaan: 0,
+        terakhirCoba: null,
+      },
+    ];
+    penyimpanan.simpanData();
+  }
+
+  ipcMain.handle("offline:keadaan", () => mesin.keadaan());
+  ipcMain.handle("offline:login", async (_e, email, sandi) => {
+    const keadaan = await mesin.login(email, sandi);
+    mesin.kirimAntrean().then(siarkanKeadaan).catch(() => {});
+    return keadaan;
+  });
+  ipcMain.handle("offline:keluar", () => mesin.keluar());
+  ipcMain.handle("offline:segarkan", () => mesin.segarkanKatalog());
+  ipcMain.handle("offline:kirim", () => mesin.kirimAntrean());
+  ipcMain.handle("offline:buat-transaksi", async (_e, isian) => {
+    const tx = mesin.buatTransaksi(isian);
+    let cetakError = null;
+    try {
+      await cetakNotaAntrean(tx);
+    } catch (err) {
+      cetakError = err.message;
+    }
+    return { transaksi: tx, keadaan: mesin.keadaan(), cetakError };
+  });
+  ipcMain.handle("offline:coba-lagi", (_e, clientUuid) =>
+    mesin.cobaLagi(clientUuid),
+  );
+  ipcMain.handle("offline:buang-gagal", (_e, clientUuid) =>
+    mesin.buangGagal(clientUuid),
+  );
+  ipcMain.handle("offline:cetak-ulang", async (_e, clientUuid) => {
+    const tx = mesin.cariAntrean(clientUuid);
+    if (!tx) throw new Error("Transaksi tidak ditemukan di antrean lokal.");
+    await cetakNotaAntrean(tx);
+    return true;
+  });
+  ipcMain.handle("offline:ke-web", () => bukaWeb());
+
+  // Berkala: kirim antrean + segarkan katalog bila sesi ada. Gagal
+  // jaringan diam saja, dicoba lagi putaran berikutnya.
+  const putaran = async () => {
+    if (!mesin.sesi) return;
+    await mesin.kirimAntrean().catch(() => {});
+    await mesin.segarkanKatalog().catch(() => {});
+    siarkanKeadaan();
+  };
+  setTimeout(putaran, 15000);
+  setInterval(putaran, 60000);
+}
+
 async function segarkanMenuTray() {
   if (!tray) return;
   const pengaturan = bacaPengaturan();
@@ -72,9 +225,20 @@ async function segarkanMenuTray() {
       : printer
         ? `Printer: ${printer}`
         : "Printer: tidak ditemukan";
+  const menunggu = mesin
+    ? mesin.data.antrean.filter((t) => t.status === "menunggu").length
+    : 0;
   tray.setContextMenu(
     Menu.buildFromTemplate([
       { label: "Buka KasirKuy", click: tampilkanJendela },
+      { label: "Kasir Offline", click: bukaKasirOffline },
+      {
+        label:
+          menunggu > 0
+            ? `Antrean offline: ${menunggu} menunggu kirim`
+            : "Antrean offline: kosong",
+        enabled: false,
+      },
       { label: statusPrinter, enabled: false },
       { type: "separator" },
       {
@@ -101,7 +265,7 @@ async function segarkanMenuTray() {
 function buatJendela() {
   jendela = new BrowserWindow({
     width: 1366,
-    height: 768,
+    height: process.env.KASIRKUY_SCREENSHOT ? 1180 : 768,
     minWidth: 1024,
     minHeight: 640,
     title: "KasirKuy",
@@ -116,6 +280,7 @@ function buatJendela() {
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
+      preload: path.join(__dirname, "preload.js"),
     },
   });
   jendela.setMenuBarVisibility(false);
@@ -129,25 +294,45 @@ function buatJendela() {
     }
   });
 
-  // Navigasi hanya di domain KasirKuy; link luar dibuka di browser bawaan.
+  // Navigasi hanya di domain KasirKuy dan layar lokal aplikasi;
+  // link luar dibuka di browser bawaan.
   jendela.webContents.on("will-navigate", (e, url) => {
-    let host = "";
+    let parsed = null;
     try {
-      host = new URL(url).hostname;
+      parsed = new URL(url);
     } catch {
       // url aneh, blokir saja
     }
-    if (!HOST_DIIZINKAN.has(host)) {
+    if (parsed?.protocol === "file:") return;
+    if (!parsed || !HOST_DIIZINKAN.has(parsed.hostname)) {
       e.preventDefault();
-      if (/^https?:$/.test(new URL(url).protocol)) shell.openExternal(url);
+      if (parsed && /^https?:$/.test(parsed.protocol))
+        shell.openExternal(url);
     }
   });
+
+  // Web gagal dimuat (wifi mati): beralih ke layar kasir lokal
+  // supaya kasiran tidak berhenti.
+  jendela.webContents.on(
+    "did-fail-load",
+    (_e, kode, _deskripsi, urlGagal, bingkaiUtama) => {
+      if (!bingkaiUtama || kode === -3) return;
+      if (urlGagal && urlGagal.startsWith(URL_WEB)) bukaKasirOffline();
+    },
+  );
   jendela.webContents.setWindowOpenHandler(({ url }) => {
     if (/^https?:$/.test(new URL(url).protocol)) shell.openExternal(url);
     return { action: "deny" };
   });
 
-  jendela.loadURL(URL_WEB);
+  if (process.env.KASIRKUY_LAYAR === "offline") {
+    jendela.loadFile(
+      BERKAS_LAYAR_OFFLINE,
+      process.env.KASIRKUY_CONTOH === "1" ? { query: { contoh: "1" } } : undefined,
+    );
+  } else {
+    jendela.loadURL(URL_WEB);
+  }
 
   // Untuk verifikasi tampilan tanpa layar: KASIRKUY_SCREENSHOT=berkas.png
   const tujuanScreenshot = process.env.KASIRKUY_SCREENSHOT;
@@ -173,6 +358,7 @@ if (!app.requestSingleInstanceLock()) {
     terapkanJalanOtomatis(pengaturan.jalanOtomatis !== false);
 
     mulaiJembatan((pesan) => console.log(pesan));
+    siapkanMesinOffline();
     buatJendela();
 
     tray = new Tray(ikonAplikasi().resize({ width: 16, height: 16 }));
