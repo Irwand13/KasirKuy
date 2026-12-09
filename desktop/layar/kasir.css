@@ -102,3 +102,11 @@ td input.diskon { width: 96px; text-align: right; padding: 4px 7px; }
 .status-gagal { color: var(--galat); font-weight: 600; }
 #panel-login { max-width: 430px; margin: 40px auto; }
 #panel-login button { width: 100%; padding: 11px; margin-top: 6px; }
+
+.peringatan-keras { border: 2px solid var(--galat); margin-bottom: 16px; }
+.peringatan-keras h2 { color: var(--galat); margin: 0 0 6px; }
+.peringatan-keras p { margin: 0 0 10px; }
+
+#status-jaringan { display: inline-flex; align-items: center; gap: 6px; }
+.titik-koneksi { width: 8px; height: 8px; border-radius: 999px; background: var(--pine); display: inline-block; }
+#status-jaringan.mati .titik-koneksi { background: var(--galat); }

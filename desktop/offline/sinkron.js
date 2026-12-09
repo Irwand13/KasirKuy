@@ -16,6 +16,13 @@ class MesinSinkron {
     this.sedangKirim = false;
     this.sedangSegarkan = false;
     this.terakhirGalat = null;
+    // Sesi mati saat sinkron: antrean berhenti dalam keadaan
+    // menunggu dan layar minta login ulang, bukan gagal satu-satu.
+    this.perluLoginUlang = false;
+    // Server sibuk/jaringan putus: kapan percobaan berikut dan
+    // alasannya, supaya antrean tidak macet tanpa kabar.
+    this.cobaLagiPada = null;
+    this.alasanTunda = null;
   }
 
   get data() {
@@ -39,6 +46,13 @@ class MesinSinkron {
       pengaturan: this.data.pengaturan,
       antrean: this.data.antrean,
       terakhirGalat: this.terakhirGalat,
+      perluLoginUlang:
+        this.perluLoginUlang ||
+        (!this.sesi &&
+          this.data.antrean.some((t) => t.status === "menunggu")),
+      cobaLagiPada: this.cobaLagiPada,
+      alasanTunda: this.alasanTunda,
+      pemulihan: this.penyimpanan.pemulihan || null,
     };
   }
 
@@ -52,6 +66,9 @@ class MesinSinkron {
     sesi.profil = profil;
     this.penyimpanan.simpanSesi(sesi);
     this.terakhirGalat = null;
+    this.perluLoginUlang = false;
+    this.cobaLagiPada = null;
+    this.alasanTunda = null;
     await this.segarkanKatalog().catch(() => {});
     return this.keadaan();
   }
@@ -78,10 +95,17 @@ class MesinSinkron {
       this.penyimpanan.simpanSesi(baru);
       return baru.accessToken;
     } catch (e) {
-      if (e.jaringan) throw e;
-      // Refresh token ditolak server: sesi memang sudah mati.
+      if (e.jenis === "sementara" || e.jaringan) throw e;
+      // Refresh token ditolak server (401/403): sesi memang sudah
+      // mati. Tandai perlu login ulang supaya antrean berhenti
+      // menunggu, bukan ditandai gagal satu-satu.
       this.penyimpanan.simpanSesi(null);
-      throw new Error("Sesi login sudah berakhir. Login lagi saat internet ada.");
+      this.perluLoginUlang = true;
+      const galat = new Error(
+        "Sesi login sudah berakhir. Login lagi saat internet ada, antrean offline tetap menunggu dan terkirim sesudah login.",
+      );
+      galat.jenis = "sesi";
+      throw galat;
     }
   }
 
@@ -138,6 +162,7 @@ class MesinSinkron {
       return this.keadaan();
     } catch (e) {
       this.terakhirGalat = e.message;
+      if (e.jenis === "sesi") this.perluLoginUlang = true;
       throw e;
     } finally {
       this.sedangSegarkan = false;
@@ -147,6 +172,10 @@ class MesinSinkron {
   // Buat transaksi penjualan lokal. Validasi sama web; stok katalog
   // lokal langsung berkurang; nota dicetak pemanggil dari hasil ini.
   buatTransaksi(isian) {
+    if (this.penyimpanan.dataRusakBelumDiakui)
+      throw new Error(
+        "Berkas data offline rusak dan cadangan juga tidak terbaca. Periksa peringatan di layar dan konfirmasi sebagai owner sebelum kasiran lagi, supaya nomor OFL tidak terulang diam-diam.",
+      );
     if (!this.sesi)
       throw new Error("Belum login. Login sekali saat internet ada, sesudah itu kasiran offline bisa jalan.");
     const katalog = this.data.katalog;
@@ -211,12 +240,23 @@ class MesinSinkron {
     return tx;
   }
 
-  // Kirim antrean berurutan. Gagal jaringan berhenti di transaksi
-  // itu juga (sisanya menunggu); penolakan server menandai gagal
-  // lalu lanjut ke transaksi berikutnya.
-  async kirimAntrean() {
+  // Kirim antrean berurutan. Sesi mati (401/403) berhenti dan
+  // antrean tetap menunggu login ulang. Jaringan putus / server
+  // sibuk (429/5xx) berhenti dengan jadwal coba lagi. Penolakan
+  // bisnis server menandai transaksi itu gagal lalu lanjut.
+  async kirimAntrean(opsi) {
     if (this.sedangKirim) return this.keadaan();
-    if (!this.sesi) return this.keadaan();
+    if (!this.sesi) {
+      if (this.data.antrean.some((t) => t.status === "menunggu"))
+        this.perluLoginUlang = true;
+      return this.keadaan();
+    }
+    if (
+      !opsi?.paksa &&
+      this.cobaLagiPada &&
+      this.sekarang().getTime() < this.cobaLagiPada
+    )
+      return this.keadaan();
     this.sedangKirim = true;
     let adaTerkirim = false;
     try {
@@ -233,8 +273,31 @@ class MesinSinkron {
           tx.alasanGagal = null;
           adaTerkirim = true;
         } catch (e) {
-          if (e.jaringan) {
-            this.terakhirGalat = e.message;
+          if (e.jenis === "sesi") {
+            // Bukan salah transaksinya: tetap menunggu, berhenti
+            // supaya sisa antrean tidak ikut ditandai gagal.
+            this.perluLoginUlang = true;
+            this.terakhirGalat =
+              "Sesi login sudah berakhir. Login lagi, antrean offline tetap menunggu dan terkirim sesudah login.";
+            this.penyimpanan.simpanData();
+            break;
+          }
+          if (e.jenis === "sementara" || e.jaringan) {
+            const jedaMs = Math.min(
+              300000,
+              30000 * Math.pow(2, Math.min(tx.percobaan - 1, 4)),
+            );
+            this.cobaLagiPada = this.sekarang().getTime() + jedaMs;
+            this.alasanTunda = e.message;
+            this.terakhirGalat =
+              e.message +
+              " Antrean tetap menunggu, dicoba lagi otomatis pukul " +
+              new Date(this.cobaLagiPada).toLocaleTimeString("id-ID", {
+                hour: "2-digit",
+                minute: "2-digit",
+                timeZone: "Asia/Jakarta",
+              }) +
+              " WIB.";
             this.penyimpanan.simpanData();
             break;
           }
@@ -245,6 +308,8 @@ class MesinSinkron {
       }
       if (adaTerkirim) {
         this.terakhirGalat = null;
+        this.cobaLagiPada = null;
+        this.alasanTunda = null;
         // Samakan stok lokal dengan server sesudah terkirim.
         await this.segarkanKatalog().catch(() => {});
       }

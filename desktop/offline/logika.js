@@ -369,10 +369,11 @@
       .replace(/[^\x20-\x7e]/g, "?");
   }
 
-  // Byte ESC/POS sama web: hanya ESC @, ESC E, ESC d 5. Tanpa
+  // Byte ESC/POS sama web: hanya ESC @, ESC E, ESC d. Tanpa
   // ESC a / GS ! / ESC ! yang terbukti menggeser baris di TM-U220B.
-  // Kasir langsung sobek manual, tidak ada autocutter.
-  function buatByteEscPos(pengaturan, data) {
+  // Kasir langsung sobek manual; autocutter (GS V) hanya nota
+  // titipan antrean, opsi potong, sama seperti web.
+  function buatByteEscPos(pengaturan, data, opsi) {
     const baris = buatBarisNota(pengaturan, data);
     const byte = [];
     const dorongTeks = (teks) => {
@@ -390,7 +391,12 @@
       byte.push(0x0a);
     }
     if (tebal) byte.push(0x1b, 0x45, 0);
-    byte.push(0x1b, 0x64, 5);
+    if (opsi?.potong) {
+      byte.push(0x1b, 0x64, 3);
+      byte.push(0x1d, 0x56, 66, 0);
+    } else {
+      byte.push(0x1b, 0x64, 5);
+    }
     return new Uint8Array(byte);
   }
 

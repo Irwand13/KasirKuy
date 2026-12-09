@@ -4,6 +4,15 @@
 
 const { contextBridge, ipcRenderer } = require("electron");
 
+if (window.location.protocol === "https:" && window.location.hostname === "kasirelsea.vercel.app") {
+  // Halaman web hanya boleh melaporkan saklar perangkat toko +
+  // mode cetak ke proses utama. Tidak ada API data/token di sini.
+  contextBridge.exposeInMainWorld("kasirDesktop", {
+    laporPerangkatToko: (aktif, mode) =>
+      ipcRenderer.invoke("desktop:lapor-perangkat-toko", aktif, mode),
+  });
+}
+
 if (window.location.protocol === "file:") {
   contextBridge.exposeInMainWorld("kasirOffline", {
     keadaan: () => ipcRenderer.invoke("offline:keadaan"),
@@ -16,6 +25,7 @@ if (window.location.protocol === "file:") {
     buangGagal: (clientUuid) => ipcRenderer.invoke("offline:buang-gagal", clientUuid),
     cetakUlang: (clientUuid) => ipcRenderer.invoke("offline:cetak-ulang", clientUuid),
     keWeb: () => ipcRenderer.invoke("offline:ke-web"),
+    akuiDataRusak: () => ipcRenderer.invoke("offline:akui-data-rusak"),
     onPerubahan: (cb) => {
       ipcRenderer.on("offline:perubahan", (_e, keadaan) => cb(keadaan));
     },

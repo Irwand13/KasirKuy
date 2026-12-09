@@ -71,16 +71,16 @@ export function simpanPerangkatToko(
   }
 }
 
+// Gerbang ambil titipan hanya saklar perangkat toko + mode
+// jembatan, TIDAK lebar jendela: jendela laptop toko yang
+// dikecilkan atau zoom besar (innerWidth < 1024) tetap harus
+// mengambil titipan. Lebar hanya urusan tampilan. HP/laptop lain
+// saklarnya mati secara bawaan, tetap tidak mengambil.
 export function bolehAmbilAntreanCetak(opsi: {
   mode: PrintMode;
-  lebarLayar: number;
   perangkatToko: boolean;
 }): boolean {
-  return (
-    opsi.mode === "bridge" &&
-    opsi.lebarLayar >= LEBAR_MIN_CETAK_OTOMATIS &&
-    opsi.perangkatToko
-  );
+  return opsi.mode === "bridge" && opsi.perangkatToko;
 }
 
 // Cetak otomatis sesudah checkout hanya di laptop/desktop (layar
@@ -94,12 +94,23 @@ export function perluCetakOtomatis(
   lebarLayar: number,
   invoiceNo: string,
   invoiceTerakhirOtomatis: string | null,
+  perangkatToko = false,
 ): boolean {
   return (
-    lebarLayar >= LEBAR_MIN_CETAK_OTOMATIS &&
+    (lebarLayar >= LEBAR_MIN_CETAK_OTOMATIS || perangkatToko) &&
     invoiceNo !== "" &&
     invoiceNo !== invoiceTerakhirOtomatis
   );
+}
+
+// Tombol cetak manual: titip ke antrean toko hanya dari perangkat
+// sempit yang BUKAN laptop toko (HP). Laptop toko jendela kecil /
+// zoom besar mencetak langsung, tidak menitip ke dirinya sendiri.
+export function titipKeAntreanToko(opsi: {
+  lebarLayar: number;
+  perangkatToko: boolean;
+}): boolean {
+  return opsi.lebarLayar < LEBAR_MIN_CETAK_OTOMATIS && !opsi.perangkatToko;
 }
 
 export interface HasilCetakStruk {

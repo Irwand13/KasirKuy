@@ -220,3 +220,129 @@ test("antrean dan sesi bertahan sesudah aplikasi dibuka lagi", () => {
   assert.equal(lagi.sesi.profil.name, "ADMIN");
   assert.equal(lagi.data.urutanOfl["20261209"], 1);
 });
+
+test("401 saat sinkron: antrean tetap menunggu, bukan gagal beruntun", async () => {
+  let panggilan = 0;
+  const klien = {
+    checkout: async () => {
+      panggilan++;
+      throw new GalatSupabase("JWT expired", 401, false);
+    },
+    katalog: async () => ({ products: [], customers: [], pengaturanMentah: {} }),
+  };
+  const { mesin } = mesinContoh(klien);
+  for (let i = 0; i < 3; i++)
+    mesin.buatTransaksi({
+      customerId: "c2",
+      items: [{ productId: "p1", qty: 1, discountPerUnit: 0 }],
+      discountTotal: 0, paid: 78000, paymentMethod: "tunai",
+    });
+  const keadaan = await mesin.kirimAntrean();
+  assert.equal(panggilan, 1);
+  assert.ok(mesin.data.antrean.every((t) => t.status === "menunggu"));
+  assert.equal(keadaan.perluLoginUlang, true);
+});
+
+test("429/5xx saat sinkron: tetap menunggu dengan jadwal coba lagi", async () => {
+  const klien = {
+    checkout: async () => {
+      throw new GalatSupabase("Terlalu banyak permintaan", 429, false);
+    },
+    katalog: async () => ({ products: [], customers: [], pengaturanMentah: {} }),
+  };
+  const { mesin } = mesinContoh(klien);
+  mesin.buatTransaksi({
+    customerId: "c2",
+    items: [{ productId: "p1", qty: 1, discountPerUnit: 0 }],
+    discountTotal: 0, paid: 78000, paymentMethod: "tunai",
+  });
+  const keadaan = await mesin.kirimAntrean();
+  assert.equal(mesin.data.antrean[0].status, "menunggu");
+  assert.ok(keadaan.cobaLagiPada > Date.now() - 86400000);
+  assert.match(keadaan.terakhirGalat, /dicoba lagi otomatis/);
+});
+
+test("berkas data rusak pulih dari cadangan, berkas rusak disimpan", () => {
+  const { mesin, penyimpanan, folder } = mesinContoh(klienMati);
+  mesin.buatTransaksi({
+    customerId: "c2",
+    items: [{ productId: "p2", qty: 1, discountPerUnit: 0 }],
+    discountTotal: 0, paid: 880000, paymentMethod: "transfer",
+  });
+  // Simpan sekali lagi supaya generasi berisi antrean jadi .bak.
+  penyimpanan.simpanData();
+  fs.writeFileSync(path.join(folder, "data-offline.json"), "{rusak");
+  const lagi = new Penyimpanan(folder, null);
+  assert.equal(lagi.data.antrean.length, 1);
+  assert.equal(lagi.pemulihan.sumber, "cadangan");
+  assert.ok(lagi.pemulihan.berkasRusak.includes(".rusak-"));
+  assert.ok(fs.existsSync(path.join(folder, lagi.pemulihan.berkasRusak)));
+  assert.equal(lagi.data.urutanOfl["20261209"], 1);
+});
+
+test("utama dan cadangan rusak: peringatan keras, kasiran dikunci sampai diakui", () => {
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), "kasirkuy-rusak-"));
+  fs.writeFileSync(path.join(folder, "data-offline.json"), "{rusak");
+  fs.writeFileSync(path.join(folder, "data-offline.json.bak"), "{rusak juga");
+  const penyimpanan = new Penyimpanan(folder, null);
+  assert.equal(penyimpanan.pemulihan.sumber, "gagal");
+  assert.equal(penyimpanan.dataRusakBelumDiakui, true);
+  const mesin = new MesinSinkron({ penyimpanan, klien: klienMati });
+  penyimpanan.simpanSesi({
+    accessToken: "t", refreshToken: "r", expiresAt: Date.now() + 3600000,
+    userId: "u", email: "a@b.c", profil: { name: "ADMIN", role: "owner" },
+  });
+  assert.throws(
+    () => mesin.buatTransaksi({ items: [], paid: 0, paymentMethod: "tunai" }),
+    /nomor OFL tidak terulang/,
+  );
+  penyimpanan.akuiDataRusak();
+  assert.equal(penyimpanan.dataRusakBelumDiakui, false);
+});
+
+test("titipan HP tetap diambil proses utama selagi layar offline", async () => {
+  const { buatPengambilTitipan } = require("../offline/titipan");
+  const { mesin } = mesinContoh(klienMati);
+  let selesai = null;
+  let byteDicetak = null;
+  const klien = {
+    claimPrintJob: async () => ({
+      id: "job-1",
+      invoice_no: "PJF1-261209-00003",
+      settings: logika.PENGATURAN_BAWAAN,
+      receipt_data: {
+        invoiceNo: "PJF1-261209-00003", customerName: "Umum",
+        cashierName: "ADMIN", dateIso: "2026-12-09T03:00:00Z",
+        items: [{ name: "WAROK BIRU 5KG", priceSold: 78000, qty: 1, discount: 0, subtotal: 78000 }],
+        subtotal: 78000, discountTotal: 0, total: 78000, paid: 78000, change: 0,
+      },
+    }),
+    finishPrintJob: async (_token, id, ok, error) => {
+      selesai = { id, ok, error };
+    },
+  };
+  const pengambil = buatPengambilTitipan({
+    mesin,
+    klien,
+    cetakRaw: async (byte) => { byteDicetak = byte; },
+    printerSiap: async () => true,
+    bolehAmbil: () => true,
+  });
+  const hasil = await pengambil.periksaSekali();
+  assert.equal(hasil.ok, true);
+  assert.deepEqual(selesai, { id: "job-1", ok: true, error: null });
+  // Nota titipan diautocut: byte berakhir GS V 66 0.
+  assert.deepEqual([...byteDicetak.slice(-4)], [0x1d, 0x56, 66, 0]);
+
+  // Saklar mati: tidak mengklaim sama sekali.
+  let klaim = 0;
+  const mati = buatPengambilTitipan({
+    mesin,
+    klien: { claimPrintJob: async () => { klaim++; return null; } },
+    cetakRaw: async () => {},
+    printerSiap: async () => true,
+    bolehAmbil: () => false,
+  });
+  await mati.periksaSekali();
+  assert.equal(klaim, 0);
+});

@@ -11,6 +11,7 @@ import PrintModeToggle, { usePrintMode } from "@/components/PrintModeToggle";
 import Receipt from "@/components/Receipt";
 import TombolDownloadNota from "@/components/TombolDownloadNota";
 import { pantauTitipan, titipCetakDiToko } from "@/lib/antrean-cetak";
+import { bacaPerangkatToko, titipKeAntreanToko } from "@/lib/cetak-struk";
 import { receiptDataDariTransaksi } from "@/lib/receipt";
 import {
   formatAngka,
@@ -138,7 +139,13 @@ export default function RiwayatClient({
   async function cetakUlang(tx: Transaction) {
     setPrintError(null);
     // Dari HP tidak ada printer: titipkan ke antrean cetak toko.
-    if (window.innerWidth < 1024) {
+    // Laptop toko jendela kecil/zoom besar tetap cetak langsung.
+    if (
+      titipKeAntreanToko({
+        lebarLayar: window.innerWidth,
+        perangkatToko: bacaPerangkatToko(),
+      })
+    ) {
       await cetakDiToko(tx);
       return;
     }

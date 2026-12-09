@@ -6,7 +6,7 @@ import {
   bacaPerangkatToko,
   bolehAmbilAntreanCetak,
 } from "@/lib/cetak-struk";
-import { printReceiptBridge } from "@/lib/print-bridge";
+import { pingPrintBridge, printReceiptBridge } from "@/lib/print-bridge";
 import type { ReceiptData } from "@/lib/receipt";
 import { createClient } from "@/lib/supabase/client";
 import { mulaiTimerLatar } from "@/lib/timer-latar";
@@ -21,10 +21,17 @@ interface PrintJob {
 
 // Pendengar antrean cetak jarak jauh, dipasang di Shell. Hanya
 // mengambil antrean di perangkat yang ditandai laptop toko (saklar
-// "Perangkat ini laptop toko" di lipatan Cetak), mode cetaknya
-// jembatan lokal, dan layar lebar, supaya HP dan laptop lain tidak
-// ikut mengklaim pekerjaan. Syarat dibaca segar tiap pemeriksaan,
-// jadi menyalakan/mematikan saklar berlaku tanpa muat ulang.
+// "Perangkat ini laptop toko" di lipatan Cetak) dan mode cetaknya
+// jembatan lokal, supaya HP dan laptop lain tidak ikut mengklaim
+// pekerjaan. Lebar jendela tidak lagi jadi syarat: jendela laptop
+// toko yang dikecilkan atau zoom besar tetap mengambil titipan.
+// Syarat dibaca segar tiap pemeriksaan, jadi menyalakan/mematikan
+// saklar berlaku tanpa muat ulang. Saklar + mode juga dilaporkan ke
+// aplikasi desktop (bila halaman ini dibuka di dalamnya) supaya
+// proses utama bisa tetap mengambil titipan selagi layar Kasir
+// Offline tampil. Saklar menyala tapi jembatan/printer belum siap
+// ditampilkan sebagai peringatan dan titipan tidak diklaim dulu,
+// supaya tidak ditandai gagal padahal printer cuma belum siap.
 // Memeriksa antrean tiap 5 detik, termasuk saat tab
 // tersembunyi/jendela diminimize (timer Web Worker, lihat
 // timer-latar); claim atomik di database mencegah dobel cetak bila
@@ -41,19 +48,46 @@ export default function AntreanCetakListener() {
 
     async function periksa() {
       if (berhenti || sibukRef.current) return;
-      if (
-        !bolehAmbilAntreanCetak({
-          mode: bacaModeTersimpan(),
-          lebarLayar: window.innerWidth,
-          perangkatToko: bacaPerangkatToko(),
-        })
-      ) {
+      const mode = bacaModeTersimpan();
+      const perangkatToko = bacaPerangkatToko();
+      const desktop = (
+        window as unknown as {
+          kasirDesktop?: {
+            laporPerangkatToko: (aktif: boolean, mode: string) => void;
+          };
+        }
+      ).kasirDesktop;
+      desktop?.laporPerangkatToko(perangkatToko, mode);
+      if (!perangkatToko) return;
+      if (!bolehAmbilAntreanCetak({ mode, perangkatToko })) {
+        setPesan(
+          "Saklar Perangkat ini laptop toko menyala, tapi mode cetak bukan Jembatan lokal. Titipan dari HP tidak diambil. Ubah mode cetak di lipatan Cetak.",
+        );
         return;
       }
       sibukRef.current = true;
       try {
+        const statusJembatan = await pingPrintBridge();
+        if (!statusJembatan.ok) {
+          setPesan(
+            statusJembatan.menjawab
+              ? "Saklar Perangkat ini laptop toko menyala, tapi printer toko (Epson TM-U220) tidak ditemukan di perangkat ini. Titipan dari HP menunggu, belum diambil."
+              : "Saklar Perangkat ini laptop toko menyala, tapi jembatan cetak tidak menjawab. Titipan dari HP menunggu, belum diambil.",
+          );
+          return;
+        }
+      } finally {
+        sibukRef.current = false;
+      }
+      if (berhenti || sibukRef.current) return;
+      sibukRef.current = true;
+      try {
         const { data, error } = await supabase.rpc("claim_print_job");
-        if (error || !data) return;
+        if (error) return;
+        if (!data) {
+          setPesan(null);
+          return;
+        }
         const job = data as PrintJob;
         if (!job.id) return;
         setPesan(`Mencetak struk titipan ${job.invoice_no ?? ""}…`);

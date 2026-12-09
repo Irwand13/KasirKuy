@@ -25,6 +25,7 @@ const { SUPABASE_URL, SUPABASE_ANON_KEY, URL_WEB } = require("./konfigurasi");
 const { Penyimpanan } = require("./offline/penyimpanan");
 const { buatKlien } = require("./offline/supabase");
 const { MesinSinkron } = require("./offline/sinkron");
+const { buatPengambilTitipan } = require("./offline/titipan");
 const logika = require("./offline/logika");
 
 const HOST_DIIZINKAN = new Set(["kasirelsea.vercel.app"]);
@@ -54,7 +55,9 @@ function bacaPengaturan() {
 
 function simpanPengaturan(pengaturan) {
   fs.mkdirSync(path.dirname(berkasPengaturan()), { recursive: true });
-  fs.writeFileSync(berkasPengaturan(), JSON.stringify(pengaturan), "utf8");
+  const gabungan = { ...bacaPengaturan(), ...pengaturan };
+  fs.writeFileSync(berkasPengaturan(), JSON.stringify(gabungan), "utf8");
+  return gabungan;
 }
 
 function terapkanJalanOtomatis(aktif) {
@@ -81,9 +84,15 @@ function tampilkanJendela() {
   jendela.focus();
 }
 
-function bukaKasirOffline() {
+function bukaKasirOffline(otomatis) {
   if (!jendela) return;
-  jendela.loadFile(BERKAS_LAYAR_OFFLINE);
+  // otomatis = layar ini dibuka karena web gagal dimuat (wifi
+  // mati); hanya dalam keadaan itu layar boleh kembali ke web
+  // sendiri saat internet balik. Dibuka manual dari tray tidak.
+  jendela.loadFile(
+    BERKAS_LAYAR_OFFLINE,
+    otomatis ? { query: { otomatis: "1" } } : undefined,
+  );
   tampilkanJendela();
 }
 
@@ -177,12 +186,26 @@ function siapkanMesinOffline() {
   ipcMain.handle("offline:keadaan", () => mesin.keadaan());
   ipcMain.handle("offline:login", async (_e, email, sandi) => {
     const keadaan = await mesin.login(email, sandi);
-    mesin.kirimAntrean().then(siarkanKeadaan).catch(() => {});
+    mesin.kirimAntrean({ paksa: true }).then(siarkanKeadaan).catch(() => {});
     return keadaan;
   });
   ipcMain.handle("offline:keluar", () => mesin.keluar());
   ipcMain.handle("offline:segarkan", () => mesin.segarkanKatalog());
-  ipcMain.handle("offline:kirim", () => mesin.kirimAntrean());
+  ipcMain.handle("offline:kirim", () => mesin.kirimAntrean({ paksa: true }));
+  ipcMain.handle("offline:akui-data-rusak", () => {
+    penyimpanan.akuiDataRusak();
+    return mesin.keadaan();
+  });
+  // Halaman web melaporkan saklar perangkat toko + mode cetak,
+  // disimpan supaya proses utama tahu gerbang titipan selagi
+  // layar offline tampil. Tidak ada token yang lewat sini.
+  ipcMain.handle("desktop:lapor-perangkat-toko", (_e, aktif, mode) => {
+    simpanPengaturan({
+      perangkatToko: Boolean(aktif),
+      modeCetak: typeof mode === "string" ? mode : "browser",
+    });
+    return true;
+  });
   ipcMain.handle("offline:buat-transaksi", async (_e, isian) => {
     const tx = mesin.buatTransaksi(isian);
     let cetakError = null;
@@ -217,6 +240,29 @@ function siapkanMesinOffline() {
   };
   setTimeout(putaran, 15000);
   setInterval(putaran, 60000);
+
+  // Titipan cetak HP tetap diambil selagi layar Kasir Offline
+  // tampil. Di halaman web pendengar web yang bekerja, jadi
+  // proses utama hanya jalan saat layar lokal yang tampil.
+  const pengambilTitipan = buatPengambilTitipan({
+    mesin,
+    klien: mesin.klien,
+    cetakRaw,
+    printerSiap: async () =>
+      process.platform !== "win32" ? false : Boolean(await namaPrinter()),
+    bolehAmbil: () => {
+      const pengaturan = bacaPengaturan();
+      return (
+        pengaturan.perangkatToko === true &&
+        pengaturan.modeCetak === "bridge"
+      );
+    },
+  });
+  setInterval(() => {
+    if (!jendela || jendela.isDestroyed()) return;
+    if (!jendela.webContents.getURL().startsWith("file:")) return;
+    pengambilTitipan.periksaSekali().catch(() => {});
+  }, 5000);
 }
 
 async function segarkanMenuTray() {
@@ -235,7 +281,7 @@ async function segarkanMenuTray() {
   tray.setContextMenu(
     Menu.buildFromTemplate([
       { label: "Buka KasirKuy", click: tampilkanJendela },
-      { label: "Kasir Offline", click: bukaKasirOffline },
+      { label: "Kasir Offline", click: () => bukaKasirOffline(false) },
       {
         label:
           menunggu > 0
@@ -327,7 +373,7 @@ function buatJendela() {
     "did-fail-load",
     (_e, kode, _deskripsi, urlGagal, bingkaiUtama) => {
       if (!bingkaiUtama || kode === -3) return;
-      if (urlGagal && urlGagal.startsWith(URL_WEB)) bukaKasirOffline();
+      if (urlGagal && urlGagal.startsWith(URL_WEB)) bukaKasirOffline(true);
     },
   );
   jendela.webContents.setWindowOpenHandler(({ url }) => {

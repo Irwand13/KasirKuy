@@ -7,6 +7,11 @@ const L = window.LogikaOffline;
 const api = window.kasirOffline;
 
 const modeContoh = new URLSearchParams(window.location.search).has("contoh");
+// Layar ini dibuka otomatis karena web gagal dimuat: boleh kembali
+// ke web sendiri saat internet balik. Dibuka manual tidak.
+let bolehKembaliOtomatis =
+  new URLSearchParams(window.location.search).has("otomatis");
+let sudahPeringatkanKeranjang = false;
 let keadaan = null;
 let keranjang = []; // {productId, qty, discountPerUnit}
 let pelanggan = null;
@@ -46,10 +51,15 @@ function beriTahu(teks) {
   kotak.hidden = !teks;
 }
 
+let serverTerjangkau = null;
 function gambarStatus() {
-  const daring = modeContoh ? false : navigator.onLine;
+  const daring = modeContoh
+    ? false
+    : navigator.onLine && serverTerjangkau !== false;
   const lencana = el("status-jaringan");
-  lencana.textContent = daring ? "Online" : "Offline — kasiran tetap jalan";
+  lencana.innerHTML =
+    '<span class="titik-koneksi" aria-hidden="true"></span>' +
+    (daring ? "Online" : "Offline — kasiran tetap jalan");
   lencana.classList.toggle("mati", !daring);
   const per = keadaan?.katalog?.savedAt;
   el("status-data").textContent = per
@@ -133,7 +143,13 @@ function gambarAntrean() {
           : tx.status === "gagal"
             ? '<span class="status-gagal">Gagal</span><br /><span class="sub">' +
               esc(tx.alasanGagal || "") + "</span>"
-            : '<span class="status-menunggu">Menunggu kirim</span>';
+            : '<span class="status-menunggu">Menunggu kirim</span>' +
+              (keadaan.cobaLagiPada && keadaan.cobaLagiPada > Date.now()
+                ? '<br /><span class="sub">Dicoba lagi otomatis pukul ' +
+                  new Date(keadaan.cobaLagiPada).toLocaleTimeString("id-ID", {
+                    hour: "2-digit", minute: "2-digit", timeZone: "Asia/Jakarta",
+                  }) + " WIB</span>"
+                : "");
       const aksi =
         '<button type="button" data-cetak-ulang="' + esc(tx.clientUuid) + '">Cetak Ulang</button>' +
         (tx.status === "gagal"
@@ -151,13 +167,61 @@ function gambarAntrean() {
     .join("");
 }
 
+function gambarPeringatanKeras() {
+  const kotak = el("peringatan-keras");
+  const pulih = keadaan.pemulihan;
+  const menunggu = keadaan.antrean.filter((t) => t.status === "menunggu").length;
+  let judul = "";
+  let isi = "";
+  let tombolAkui = false;
+  if (pulih?.sumber === "gagal") {
+    judul = "Berkas data offline rusak";
+    isi =
+      "Berkas data utama dan cadangannya sama-sama tidak terbaca. Berkas rusak disimpan sebagai " +
+      (pulih.berkasRusak || "data-offline.rusak") +
+      " untuk diperiksa, tidak dibuang. Antrean lama mungkin tidak terbaca dan nomor OFL bisa mulai lagi, jadi kasiran dikunci sampai owner mengonfirmasi di bawah.";
+    tombolAkui = true;
+  } else if (pulih?.sumber === "cadangan") {
+    judul = "Data offline dipulihkan dari cadangan";
+    isi =
+      "Berkas data utama rusak" +
+      (pulih.berkasRusak ? " dan disimpan sebagai " + pulih.berkasRusak : "") +
+      ". Data yang dipakai sekarang dari cadangan" +
+      (pulih.pada
+        ? " per " +
+          new Date(pulih.pada).toLocaleString("id-ID", {
+            day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit",
+            timeZone: "Asia/Jakarta",
+          }) +
+          " WIB"
+        : "") +
+      ". Periksa antrean di bawah, transaksi sesudah jam cadangan mungkin belum ada.";
+  } else if (keadaan.perluLoginUlang && menunggu > 0) {
+    judul = "Sesi login berakhir — antrean menunggu";
+    isi =
+      menunggu +
+      " transaksi offline tetap menunggu, tidak gagal. Login lagi di bawah, antrean terkirim sendiri sesudah login.";
+  }
+  kotak.hidden = !judul;
+  el("peringatan-judul").textContent = judul;
+  el("peringatan-isi").textContent = isi;
+  el("tombol-akui-rusak").hidden = !tombolAkui;
+}
+
 function gambar() {
   if (!keadaan) return;
   gambarStatus();
+  gambarPeringatanKeras();
   const masuk = Boolean(keadaan.sesi);
   el("panel-login").hidden = masuk;
-  el("panel-kasir").hidden = !masuk;
-  if (!masuk) return;
+  // Antrean tetap kelihatan walau sesi mati, supaya kasir tahu
+  // transaksinya menunggu login, bukan hilang/gagal.
+  el("panel-kasir").hidden = !masuk && keadaan.antrean.length === 0;
+  if (!masuk) {
+    el("sesi-teks").textContent = "Belum login";
+    gambarAntrean();
+    return;
+  }
   el("sesi-teks").textContent =
     "Kasir: " + keadaan.sesi.nama +
     (keadaan.sesi.role ? " (" + keadaan.sesi.role + ")" : "");
@@ -353,14 +417,72 @@ el("tombol-kirim").addEventListener("click", (e) =>
   jalankan(e.currentTarget, () => api.kirim()),
 );
 el("tombol-web").addEventListener("click", () => api.keWeb());
+el("tombol-akui-rusak").addEventListener("click", async () => {
+  keadaan = await api.akuiDataRusak();
+  gambar();
+});
+
+// Internet balik: kirim antrean, lalu kembali ke web otomatis
+// hanya bila layar ini dibuka karena web gagal dimuat dan
+// keranjang kosong. Keranjang berisi tidak pernah dihapus:
+// ditunda sampai kasir selesai, lalu tombol Kembali ke Web.
+async function periksaKembaliKeWeb() {
+  if (modeContoh || !bolehKembaliOtomatis || !navigator.onLine) return;
+  try {
+    await fetch("https://kasirelsea.vercel.app/login", {
+      mode: "no-cors",
+      cache: "no-store",
+    });
+  } catch {
+    return;
+  }
+  if (keranjang.length > 0) {
+    if (!sudahPeringatkanKeranjang) {
+      sudahPeringatkanKeranjang = true;
+      beriTahu(
+        "Internet sudah balik dan antrean dikirim. Keranjang yang sedang disusun tidak dihapus; selesaikan transaksi ini, lalu klik Kembali ke Web.",
+      );
+    }
+    return;
+  }
+  api.keWeb();
+}
 
 window.addEventListener("online", async () => {
   gambarStatus();
   beriTahu("Internet balik. Mengirim antrean…");
   keadaan = await api.kirim();
   gambar();
+  void periksaKembaliKeWeb();
 });
-window.addEventListener("offline", gambarStatus);
+window.addEventListener("offline", () => {
+  bolehKembaliOtomatis = true;
+  gambarStatus();
+});
+setInterval(() => void periksaKembaliKeWeb(), 30000);
+
+// Cek berkala ringan ke server: wifi tersambung tapi internet mati
+// tetap terbaca Offline di lencana pojok.
+async function cekKoneksiServer() {
+  if (modeContoh) return;
+  if (!navigator.onLine) {
+    serverTerjangkau = false;
+    gambarStatus();
+    return;
+  }
+  try {
+    await fetch("https://kasirelsea.vercel.app/login", {
+      mode: "no-cors",
+      cache: "no-store",
+    });
+    serverTerjangkau = true;
+  } catch {
+    serverTerjangkau = false;
+  }
+  gambarStatus();
+}
+void cekKoneksiServer();
+setInterval(() => void cekKoneksiServer(), 30000);
 
 api.onPerubahan((baru) => {
   keadaan = baru;

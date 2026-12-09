@@ -10,6 +10,16 @@ class GalatSupabase extends Error {
     // jaringan = tidak sampai server (wifi mati dsb), aman dicoba
     // lagi nanti. Bukan jaringan = server menolak, jangan retry buta.
     this.jaringan = Boolean(jaringan);
+    // jenis membedakan nasib antrean offline:
+    // sesi (401/403) = berhenti, login ulang, antrean tetap menunggu;
+    // sementara (429/5xx/jaringan) = coba lagi nanti, tetap menunggu;
+    // bisnis = penolakan server atas transaksi itu, status gagal.
+    this.jenis =
+      this.status === 401 || this.status === 403
+        ? "sesi"
+        : this.jaringan || this.status === 429 || this.status >= 500
+          ? "sementara"
+          : "bisnis";
   }
 }
 
@@ -48,7 +58,7 @@ function buatKlien({ url, anonKey, fetchFn }) {
       const pesan =
         data?.message || data?.msg || data?.error_description || data?.error ||
         "Server menolak permintaan (" + res.status + ").";
-      throw new GalatSupabase(String(pesan), res.status, res.status >= 500);
+      throw new GalatSupabase(String(pesan), res.status, false);
     }
     return data;
   }
@@ -132,6 +142,24 @@ function buatKlien({ url, anonKey, fetchFn }) {
         })),
         pengaturanMentah: petaPengaturan,
       };
+    },
+
+    // Titipan cetak dari HP, diambil proses utama saat layar offline
+    // tampil (pendengar web tidak jalan di layar lokal).
+    async claimPrintJob(token) {
+      return panggil("/rest/v1/rpc/claim_print_job", {
+        method: "POST",
+        token,
+        body: {},
+      });
+    },
+
+    async finishPrintJob(token, jobId, ok, error) {
+      return panggil("/rest/v1/rpc/finish_print_job", {
+        method: "POST",
+        token,
+        body: { p_job_id: jobId, p_ok: ok, p_error: error || null },
+      });
     },
 
     async checkout(token, tx) {

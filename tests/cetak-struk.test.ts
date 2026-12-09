@@ -6,6 +6,7 @@ import {
   cetakStrukSesuaiMode,
   parsePrintMode,
   perluCetakOtomatis,
+  titipKeAntreanToko,
   PRINT_MODE_STORAGE_KEY,
 } from "../src/lib/cetak-struk";
 import { buildEscPosBytes } from "../src/lib/escpos";
@@ -168,16 +169,32 @@ describe("penanda perangkat toko", () => {
     expect(bacaPerangkatToko(null)).toBe(false);
   });
 
-  it("antrean hanya diambil laptop toko mode jembatan layar lebar", () => {
-    const dasar = { mode: "bridge" as const, lebarLayar: 1280 };
-    expect(bolehAmbilAntreanCetak({ ...dasar, perangkatToko: true })).toBe(true);
-    // Laptop pribadi tanpa penanda tidak ikut mengklaim titipan.
-    expect(bolehAmbilAntreanCetak({ ...dasar, perangkatToko: false })).toBe(false);
+  it("antrean hanya diambil laptop toko mode jembatan, lebar jendela tidak menentukan", () => {
     expect(
-      bolehAmbilAntreanCetak({ mode: "browser", lebarLayar: 1280, perangkatToko: true }),
+      bolehAmbilAntreanCetak({ mode: "bridge", perangkatToko: true }),
+    ).toBe(true);
+    // Laptop pribadi tanpa penanda tidak ikut mengklaim titipan.
+    expect(
+      bolehAmbilAntreanCetak({ mode: "bridge", perangkatToko: false }),
     ).toBe(false);
     expect(
-      bolehAmbilAntreanCetak({ mode: "bridge", lebarLayar: 390, perangkatToko: true }),
+      bolehAmbilAntreanCetak({ mode: "browser", perangkatToko: true }),
+    ).toBe(false);
+  });
+
+  it("saklar menyala lebar kecil tetap cetak otomatis dan tidak menitip ke diri sendiri", () => {
+    // Jendela laptop toko dikecilkan / zoom besar: innerWidth 800.
+    expect(perluCetakOtomatis(800, "PJF1-261209-00001", null, true)).toBe(true);
+    expect(
+      titipKeAntreanToko({ lebarLayar: 800, perangkatToko: true }),
+    ).toBe(false);
+    // HP saklar mati tetap manual menitip.
+    expect(perluCetakOtomatis(390, "PJF1-261209-00001", null, false)).toBe(false);
+    expect(
+      titipKeAntreanToko({ lebarLayar: 390, perangkatToko: false }),
+    ).toBe(true);
+    expect(
+      titipKeAntreanToko({ lebarLayar: 1280, perangkatToko: false }),
     ).toBe(false);
   });
 });

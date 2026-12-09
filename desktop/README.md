@@ -111,6 +111,16 @@ Batas mode offline:
 - Printer tetap Epson TM-U220B lewat driver Windows yang ada; driver
   tidak diganti, aplikasi vendor lama tetap bisa mencetak.
 - Data, antrean, dan login tidak hilang saat aplikasi diperbarui.
+- Sesi login berakhir saat sinkron: antrean berhenti dalam keadaan
+  menunggu (bukan gagal), layar minta login ulang, dan antrean
+  terkirim sendiri sesudah login. Server sibuk/jaringan putus
+  dicoba lagi otomatis dengan jadwal yang tampil di layar.
+- Berkas data offline disimpan dua generasi (utama + cadangan
+  .bak). Berkas utama rusak dipulihkan dari cadangan dengan
+  peringatan di layar; berkas rusak disimpan untuk diperiksa.
+- Titipan cetak dari HP tetap diambil selagi layar Kasir Offline
+  tampil, dan layar yang terbuka karena wifi mati kembali ke web
+  sendiri saat internet balik bila keranjang kosong.
 
 ## Update otomatis
 

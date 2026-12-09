@@ -12,7 +12,11 @@ import BarNotaTerakhir, {
   type StatusCetakOtomatis,
 } from "@/components/BarNotaTerakhir";
 import { pantauTitipan, titipCetakDiToko } from "@/lib/antrean-cetak";
-import { perluCetakOtomatis } from "@/lib/cetak-struk";
+import {
+  bacaPerangkatToko,
+  perluCetakOtomatis,
+  titipKeAntreanToko,
+} from "@/lib/cetak-struk";
 import {
   cekQtyStok,
   cartQty,
@@ -1067,6 +1071,7 @@ export default function KasirClient({
         window.innerWidth,
         data.invoiceNo,
         invoiceOtomatisRef.current,
+        bacaPerangkatToko(),
       )
     )
       return;
@@ -1108,7 +1113,12 @@ export default function KasirClient({
     setMencetakManual(true);
     setPrintError(null);
     try {
-      if (window.innerWidth < 1024) {
+      if (
+        titipKeAntreanToko({
+          lebarLayar: window.innerWidth,
+          perangkatToko: bacaPerangkatToko(),
+        })
+      ) {
         const hasil = await titipCetakDiToko(settings, data);
         if (hasil.error || !hasil.jobId) {
           setPrintError(hasil.error);
