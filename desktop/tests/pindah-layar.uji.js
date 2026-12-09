@@ -37,7 +37,7 @@ test("muat web menggantung dihentikan, kembali offline + pesan", async () => {
   assert.equal(hasil.layar, "offline");
   assert.ok(j.panggilan.includes("stop"));
   const muatOffline = j.panggilan.find((p) => Array.isArray(p) && p[0] === "loadFile");
-  assert.match(muatOffline[2].query.pesan, /Web tidak bisa dimuat/);
+  assert.match(muatOffline[2].query.pesan, /Mode online tidak bisa dimuat/);
 });
 
 test("muat web gagal langsung kembali offline", async () => {

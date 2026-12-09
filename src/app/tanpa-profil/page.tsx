@@ -1,16 +1,14 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
+import { keluarDariAplikasi } from "@/lib/keluar";
 
 export default function TanpaProfilPage() {
-  const router = useRouter();
-
   async function logout() {
     const supabase = createClient();
-    await supabase.auth.signOut();
-    router.push("/login");
-    router.refresh();
+    await keluarDariAplikasi(() =>
+      supabase.auth.signOut({ scope: "local" }),
+    );
   }
 
   return (

@@ -80,7 +80,7 @@ function buatPemindahLayar({
         const hasil = await muatOffline(jendela, nomor, {
           otomatis: "1",
           pesan:
-            "Web tidak bisa dimuat (internet belum pulih). Tetap kasiran di sini; pindah ke web lewat menu tray bila internet sudah balik.",
+            "Mode online tidak bisa dimuat (internet belum pulih). Tetap kasiran di sini; aplikasi mencoba lagi otomatis, atau pindah lewat menu tray.",
         });
         return { ...hasil, ok: false, layar: "offline", error: err };
       } catch (errOffline) {

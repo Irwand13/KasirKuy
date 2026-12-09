@@ -14,6 +14,7 @@ const {
   nativeImage,
   net,
   safeStorage,
+  session,
   shell,
 } = require("electron");
 const { autoUpdater } = require("electron-updater");
@@ -29,6 +30,7 @@ const { MesinSinkron } = require("./offline/sinkron");
 const { buatPengambilTitipan } = require("./offline/titipan");
 const logika = require("./offline/logika");
 const { buatPemindahLayar } = require("./pindah-layar");
+const { bersihkanSesiSaatKeluar } = require("./keluar-aplikasi");
 
 // Akselerasi GPU di sebagian laptop Windows membuat jendela
 // Electron tampil putih polos sesudah disembunyikan ke tray /
@@ -95,9 +97,12 @@ function tampilkanJendela() {
   jendela.webContents.invalidate();
 }
 
-// Perpindahan layar hanya lewat menu tray. Muat web berbatas
+// Perpindahan mode online/offline tetap di jendela aplikasi
+// yang sama, bukan membuka browser. Muat mode online berbatas
 // waktu: gagal/terlalu lama kembali ke layar offline + pesan,
-// tidak menggantung membuat jendela tidak bisa diklik.
+// tidak menggantung membuat jendela tidak bisa diklik. Saat
+// online aplikasi pindah ke mode online otomatis (tanpa
+// tombol, keranjang harus kosong); menu tray untuk manual.
 const pemindahLayar = buatPemindahLayar({
   ambilJendela: () => jendela,
   urlWeb: URL_WEB,
@@ -216,7 +221,24 @@ function siapkanMesinOffline() {
     mesin.kirimAntrean({ paksa: true }).then(siarkanKeadaan).catch(() => {});
     return keadaan;
   });
-  ipcMain.handle("offline:keluar", () => mesin.keluar());
+  // Keluar dari layar offline: sesi offline + sesi mode online
+  // sama-sama dihapus, kembali ke login. Antrean utuh.
+  ipcMain.handle("offline:keluar", async () => {
+    const keadaan = mesin.keluar();
+    await session
+      .fromPartition("persist:kasirkuy")
+      .clearStorageData()
+      .catch(() => {});
+    return keadaan;
+  });
+  // Logout dari mode online: sesi offline ikut dihapus supaya
+  // pindah mode tidak menghidupkan login lama. Antrean utuh.
+  ipcMain.handle("desktop:keluar-sesi", (e) => {
+    const urlPengirim = e.senderFrame?.url || "";
+    if (!urlPengirim.startsWith(URL_WEB)) return false;
+    mesin.keluar();
+    return true;
+  });
   ipcMain.handle("offline:segarkan", () => mesin.segarkanKatalog());
   ipcMain.handle("offline:kirim", () => mesin.kirimAntrean({ paksa: true }));
   ipcMain.handle("offline:akui-data-rusak", () => {
@@ -249,6 +271,29 @@ function siapkanMesinOffline() {
   ipcMain.handle("offline:buang-gagal", (_e, clientUuid) =>
     mesin.buangGagal(clientUuid),
   );
+  let sedangAutoModeOnline = false;
+  let autoModeOnlineGagalPada = 0;
+  ipcMain.handle("offline:pindah-mode-online-otomatis", async (e) => {
+    const urlPengirim = e.senderFrame?.url || "";
+    if (!urlPengirim.startsWith("file:")) return { ok: false, ditunda: true };
+    if (sedangAutoModeOnline) return { ok: false, ditunda: true, cobaLagiMs: 5000 };
+    const jeda = 60000 - (Date.now() - autoModeOnlineGagalPada);
+    if (autoModeOnlineGagalPada && jeda > 0) {
+      return { ok: false, ditunda: true, cobaLagiMs: jeda };
+    }
+    sedangAutoModeOnline = true;
+    try {
+      // Antrean dikirim sebelum pindah dan tetap dipegang proses
+      // utama sesudah pindah; tidak hilang karena ganti layar.
+      mesin.kirimAntrean().catch(() => {});
+      const hasil = await bukaWeb();
+      if (!hasil.ok) autoModeOnlineGagalPada = Date.now();
+      mesin.kirimAntrean().catch(() => {});
+      return hasil;
+    } finally {
+      sedangAutoModeOnline = false;
+    }
+  });
   ipcMain.handle("offline:cetak-ulang", async (_e, clientUuid) => {
     const tx = mesin.cariAntrean(clientUuid);
     if (!tx) throw new Error("Transaksi tidak ditemukan di antrean lokal.");
@@ -307,8 +352,8 @@ async function segarkanMenuTray() {
   tray.setContextMenu(
     Menu.buildFromTemplate([
       { label: "Buka KasirKuy", click: tampilkanJendela },
-      { label: "Buka Web", click: () => bukaWeb() },
-      { label: "Kasir Offline", click: () => bukaKasirOffline(false) },
+      { label: "Mode Online", click: () => bukaWeb() },
+      { label: "Mode Offline", click: () => bukaKasirOffline(false) },
       {
         label:
           menunggu > 0
@@ -508,8 +553,25 @@ if (!app.requestSingleInstanceLock()) {
     // Sengaja tidak keluar: aplikasi tinggal di tray.
   });
 
-  app.on("before-quit", () => {
+  // Keluar beneran dari aplikasi (menu tray Keluar / update
+  // restart): sesi mode online + sesi Kasir Offline dihapus,
+  // dibuka lagi wajib login ulang. Antrean offline yang belum
+  // terkirim dan katalog TIDAK ikut terhapus. Tutup jendela ke
+  // tray bukan keluar: sesi tetap, antrean cetak jalan di latar.
+  let sesiSudahDibersihkan = false;
+  app.on("before-quit", (e) => {
     benarBenarKeluar = true;
     berhentiJembatan();
+    if (sesiSudahDibersihkan) return;
+    e.preventDefault();
+    bersihkanSesiSaatKeluar({
+      mesin,
+      sesiWeb: session.fromPartition("persist:kasirkuy"),
+    })
+      .catch((err) => console.log("Bersihkan sesi saat keluar gagal:", err.message))
+      .finally(() => {
+        sesiSudahDibersihkan = true;
+        app.quit();
+      });
   });
 }

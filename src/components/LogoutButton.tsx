@@ -1,7 +1,8 @@
 "use client";
 
-import { useRouter } from "next/navigation";
+import { useState } from "react";
 import { createClient } from "@/lib/supabase/client";
+import { keluarDariAplikasi } from "@/lib/keluar";
 import Ikon from "@/components/Ikon";
 
 export default function LogoutButton({
@@ -10,16 +11,19 @@ export default function LogoutButton({
   // dark: di atas sidebar pine; light: di atas lembar putih (menu HP).
   variant?: "dark" | "light";
 }) {
-  const router = useRouter();
+  const [sedangKeluar, setSedangKeluar] = useState(false);
   async function logout() {
+    if (sedangKeluar) return;
+    setSedangKeluar(true);
     const supabase = createClient();
-    await supabase.auth.signOut();
-    router.push("/login");
-    router.refresh();
+    await keluarDariAplikasi(() =>
+      supabase.auth.signOut({ scope: "local" }),
+    );
   }
   return (
     <button
       onClick={logout}
+      disabled={sedangKeluar}
       className={
         variant === "light"
           ? "flex min-h-12 w-full items-center gap-2.5 rounded-md border border-line px-3 py-2 text-left text-[0.95rem] font-semibold text-danger hover:bg-danger/5"
@@ -27,7 +31,7 @@ export default function LogoutButton({
       }
     >
       <Ikon nama="keluar" ukuran={18} />
-      Keluar
+      {sedangKeluar ? "Keluar…" : "Keluar"}
     </button>
   );
 }

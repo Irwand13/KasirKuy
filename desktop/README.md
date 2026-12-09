@@ -24,10 +24,12 @@ transaksi antre di laptop dan terkirim sendiri begitu internet balik.
    hanya sekali saat pasang pertama.
 3. Ikuti pemasangan, selesai. Shortcut **KasirKuy** muncul di Desktop
    dan Start Menu.
-4. Buka aplikasi, login seperti di website. Selama aplikasi tinggal
-   di tray, login tetap awet. Kalau aplikasi dikeluarkan beneran lalu
-   dibuka lagi, mungkin diminta login lagi, mengikuti aturan website
-   (tutup tab = logout).
+4. Buka aplikasi, login. Selama aplikasi tinggal di tray (tutup
+   jendela), login tetap awet dan antrean cetak jalan di latar.
+   Kalau aplikasi dikeluarkan beneran (menu tray → **Keluar**),
+   sesi mode online + mode offline dihapus: dibuka lagi wajib
+   login ulang. Antrean offline yang belum terkirim tidak ikut
+   terhapus, terkirim sesudah login lagi.
 5. Di KasirKuy, mode Cetak pilih **Jembatan lokal**. Status harus
    terbaca **"Agen hidup: (nama printer)"**. Tes satu transaksi kecil:
    nota harus keluar sendiri sesudah bayar.
@@ -46,8 +48,9 @@ dari HP tetap jalan walau jendela ditutup atau diminimize.
 - Sembunyi sementara: tutup jendela seperti biasa, aplikasi tetap
   jalan di tray.
 - Keluar beneran: klik kanan ikon KasirKuy di tray, pilih **Keluar**.
-  Selama aplikasi keluar, titip cetak dari HP menunggu di antrean dan
-  tercetak begitu aplikasi dibuka lagi.
+  Sesi dihapus, dibuka lagi wajib login ulang. Selama aplikasi
+  keluar, titip cetak dari HP menunggu di antrean dan tercetak
+  begitu aplikasi dibuka lagi.
 - Matikan jalan otomatis: klik kanan ikon tray, hilangkan centang
   **Jalan otomatis saat login Windows**.
 - Hapus permanen: Settings → Apps → KasirKuy → Uninstall.
@@ -68,7 +71,7 @@ Syarat sekali di awal, saat internet ada:
    sekali di Supabase SQL Editor. Urutannya aman sebelum atau
    sesudah aplikasi dipasang: sebelum migrasi jalan, transaksi
    offline hanya menunggu di antrean lokal, tidak hilang.
-2. Buka **Kasir Offline** (klik kanan ikon tray → Kasir Offline),
+2. Buka **Mode Offline** (klik kanan ikon tray → Mode Offline),
    login dengan akun KasirKuy yang sama seperti website. Katalog
    produk, pelanggan, dan kop toko tersimpan di laptop; layar
    menunjukkan "Data per HH:MM". Katalog disegarkan otomatis
@@ -76,10 +79,14 @@ Syarat sekali di awal, saat internet ada:
 
 Saat wifi mati:
 
-- Web yang gagal dimuat otomatis beralih ke layar Kasir Offline,
-  atau buka sendiri dari menu tray. Pindah layar hanya lewat menu
-  tray (**Buka Web** / **Kasir Offline**); muat web yang gagal atau
-  terlalu lama kembali ke layar offline dengan pesan, tidak macet.
+- Mode online yang gagal dimuat otomatis beralih ke layar Kasir
+  Offline di jendela aplikasi yang sama. Begitu online lagi,
+  aplikasi langsung pindah sendiri ke mode online (tanpa tombol),
+  asal keranjang kosong; keranjang berisi ditunda dengan
+  pemberitahuan sampai kosong. Pindah manual lewat menu tray
+  (**Mode Online** / **Mode Offline**). Muat mode online yang
+  gagal atau terlalu lama kembali ke layar offline dengan pesan,
+  tidak macet, dan dicoba lagi otomatis.
 - Kasiran seperti biasa: cari produk, keranjang, pilih pelanggan
   tersimpan, diskon per pcs + diskon total hanya reseller, harga
   terkunci master, qty melebihi stok ditolak dengan peringatan

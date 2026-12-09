@@ -4,6 +4,8 @@
     "files": [
       "main.js",
       "pindah-layar.js",
+      "auto-web.js",
+      "keluar-aplikasi.js",
       "update.js",
       "preload.js",
       "konfigurasi.js",
@@ -50,7 +52,7 @@
     "test": "node --test tests/*.uji.js",
     "rilis:win": "electron-builder --win nsis --publish always"
   },
-  "version": "0.3.5",
+  "version": "0.3.6",
   "dependencies": {
     "electron-updater": "^6.8.11"
   }

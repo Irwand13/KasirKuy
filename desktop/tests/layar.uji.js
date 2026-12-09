@@ -26,3 +26,42 @@ test("layar offline punya pengaman gagal muat, bukan putih polos", () => {
   assert.match(main, /render-process-gone/);
   assert.match(main, /webContents\.invalidate\(\)/);
 });
+
+// Perintah Irwand 9 Des 2026 malam: online = aplikasi langsung
+// ke mode online di jendela yang sama, tanpa tombol; keluar
+// aplikasi = wajib login ulang, tutup ke tray sesi tetap.
+test("auto mode online tanpa tombol, tray Mode Online/Offline, keluar hapus sesi", () => {
+  const html = baca("layar", "kasir.html");
+  assert.match(html, /auto-web\.js/);
+  assert.doesNotMatch(html, /Kembali ke Web/);
+
+  const js = baca("layar", "kasir.js");
+  assert.match(js, /periksaAutoModeOnline/);
+  assert.match(js, /pindahModeOnlineOtomatis/);
+  assert.match(js, /tunda-keranjang|keranjang ini kosong/);
+
+  const main = baca("main.js");
+  assert.match(main, /label: "Mode Online"/);
+  assert.match(main, /label: "Mode Offline"/);
+  assert.match(main, /offline:pindah-mode-online-otomatis/);
+  assert.match(main, /bersihkanSesiSaatKeluar/);
+  assert.match(main, /before-quit/);
+});
+
+// Bug Irwand 9 Des 2026 malam: tombol log out tidak bisa.
+// Keluar offline tidak boleh bergantung dialog confirm bawaan;
+// logout dua mode saling membersihkan sesi, antrean utuh.
+test("logout dua mode: tanpa confirm bawaan, sesi saling dibersihkan", () => {
+  const js = baca("layar", "kasir.js");
+  assert.doesNotMatch(js, /confirm\(/);
+  assert.match(js, /Yakin keluar\? Klik lagi/);
+  assert.match(js, /api\.keluar\(\)/);
+
+  const main = baca("main.js");
+  assert.match(main, /offline:keluar/);
+  assert.match(main, /desktop:keluar-sesi/);
+  assert.match(main, /clearStorageData/);
+
+  const preload = baca("preload.js");
+  assert.match(preload, /keluarSesi/);
+});

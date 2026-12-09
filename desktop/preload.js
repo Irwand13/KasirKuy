@@ -10,6 +10,9 @@ if (window.location.protocol === "https:" && window.location.hostname === "kasir
   contextBridge.exposeInMainWorld("kasirDesktop", {
     laporPerangkatToko: (aktif, mode) =>
       ipcRenderer.invoke("desktop:lapor-perangkat-toko", aktif, mode),
+    // Logout mode online ikut menghapus sesi mode offline.
+    // Antrean offline yang belum terkirim tidak disentuh.
+    keluarSesi: () => ipcRenderer.invoke("desktop:keluar-sesi"),
   });
 }
 
@@ -25,6 +28,8 @@ if (window.location.protocol === "file:") {
     buangGagal: (clientUuid) => ipcRenderer.invoke("offline:buang-gagal", clientUuid),
     cetakUlang: (clientUuid) => ipcRenderer.invoke("offline:cetak-ulang", clientUuid),
     akuiDataRusak: () => ipcRenderer.invoke("offline:akui-data-rusak"),
+    pindahModeOnlineOtomatis: () =>
+      ipcRenderer.invoke("offline:pindah-mode-online-otomatis"),
     onPerubahan: (cb) => {
       ipcRenderer.on("offline:perubahan", (_e, keadaan) => cb(keadaan));
     },

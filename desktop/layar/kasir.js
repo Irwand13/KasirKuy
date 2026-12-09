@@ -52,6 +52,9 @@ function beriTahu(teks) {
 }
 
 let serverTerjangkau = null;
+let sedangPindahModeOnline = false;
+let autoModeOnlineGagalPada = 0;
+let sudahKabariTundaKeranjang = false;
 function gambarStatus() {
   const daring = modeContoh
     ? false
@@ -130,6 +133,7 @@ function gambarKeranjang() {
   el("ringkas-kembalian").textContent = L.formatRupiah(Math.max(0, uang - total));
   el("tombol-bayar").textContent = "Bayar · " + L.formatRupiah(total);
   el("tombol-bayar").disabled = items.length === 0;
+  void periksaAutoModeOnline();
 }
 
 function gambarAntrean() {
@@ -390,7 +394,17 @@ el("isi-antrean").addEventListener("click", async (e) => {
     keadaan = await api.kirim();
     gambar();
   }
-  if (buang && confirm("Buang transaksi gagal ini? Stok lokal dikembalikan. Keputusan ini untuk owner.")) {
+  if (buang) {
+    if (buang.dataset.yakin !== "1") {
+      buang.dataset.yakin = "1";
+      buang.textContent = "Yakin buang?";
+      beriTahu("Buang transaksi gagal ini? Stok lokal dikembalikan. Keputusan ini untuk owner. Klik Yakin buang untuk lanjut.");
+      setTimeout(() => {
+        buang.dataset.yakin = "";
+        buang.textContent = "Buang";
+      }, 5000);
+      return;
+    }
     keadaan = await api.buangGagal(buang.dataset.buang);
     gambar();
   }
@@ -411,10 +425,40 @@ el("tombol-login").addEventListener("click", async () => {
     );
   }
 });
-el("tombol-keluar").addEventListener("click", async () => {
-  if (!confirm("Keluar beneran? Sesi offline dihapus, antrean belum terkirim tetap tersimpan.")) return;
-  keadaan = await api.keluar();
-  gambar();
+// Konfirmasi dua langkah di halaman sendiri, bukan dialog
+// confirm bawaan yang bisa menggantung/tidak muncul di jendela
+// aplikasi dan membuat tombol terasa tidak bisa diklik.
+let keluarDikonfirmasiPada = 0;
+el("tombol-keluar").addEventListener("click", async (e) => {
+  const tombol = e.currentTarget;
+  if (Date.now() - keluarDikonfirmasiPada > 5000) {
+    keluarDikonfirmasiPada = Date.now();
+    tombol.textContent = "Yakin keluar? Klik lagi";
+    beriTahu(
+      "Sesi mode online + offline dihapus, kembali ke login. Antrean belum terkirim tetap tersimpan.",
+    );
+    setTimeout(() => {
+      tombol.textContent = "Keluar";
+    }, 5000);
+    return;
+  }
+  keluarDikonfirmasiPada = 0;
+  tombol.disabled = true;
+  tombol.textContent = "Keluar…";
+  try {
+    keadaan = await api.keluar();
+    keranjang = [];
+    pelanggan = null;
+    sudahKabariTundaKeranjang = false;
+    gambar();
+    beriTahu("Sudah keluar. Login lagi untuk kasiran; antrean belum terkirim tetap tersimpan.");
+    window.scrollTo(0, 0);
+  } catch (err) {
+    beriTahu("Keluar gagal: " + String(err.message || err).replace(/^Error invoking remote method '[^']+': (Error: )?/, ""));
+  } finally {
+    tombol.disabled = false;
+    tombol.textContent = "Keluar";
+  }
 });
 el("tombol-segarkan").addEventListener("click", (e) =>
   jalankan(e.currentTarget, () => api.segarkan()),
@@ -427,16 +471,55 @@ el("tombol-akui-rusak").addEventListener("click", async () => {
   gambar();
 });
 
-// Internet balik: antrean dikirim, layar tetap di sini.
-// Perpindahan ke web hanya lewat menu tray (keputusan Irwand
-// 9 Des 2026: tombol Kembali ke Web dihapus karena macet).
-let sudahKabariInternetBalik = false;
-function kabariInternetBalik() {
-  if (modeContoh || sudahKabariInternetBalik) return;
-  sudahKabariInternetBalik = true;
-  beriTahu(
-    "Internet sudah balik dan antrean dikirim. Tetap kasiran di sini, atau pindah ke web lewat klik kanan ikon tray.",
-  );
+// Online = aplikasi langsung pindah ke mode online di jendela
+// yang sama (perintah Irwand 9 Des 2026), tanpa tombol. Syarat
+// aman: keranjang kosong; keranjang berisi ditunda dengan
+// pemberitahuan sampai kosong. Antrean offline tetap terkirim
+// sendiri sebelum/sesudah pindah, dipegang proses utama.
+async function periksaAutoModeOnline() {
+  if (modeContoh || !keadaan || !window.AutoWebOffline) return;
+  const keputusan = window.AutoWebOffline.putuskanAutoWeb({
+    online: navigator.onLine && serverTerjangkau === true,
+    sesiAda: Boolean(keadaan.sesi),
+    keranjangIsi: keranjang.length,
+    terkunciDataRusak: keadaan.pemulihan?.sumber === "gagal",
+    sedangPindah: sedangPindahModeOnline,
+    gagalTerakhirPada: autoModeOnlineGagalPada,
+  });
+  if (keputusan.aksi === "tunda-keranjang") {
+    if (!sudahKabariTundaKeranjang) {
+      sudahKabariTundaKeranjang = true;
+      beriTahu(
+        "Internet sudah balik. Aplikasi pindah ke mode online otomatis sesudah keranjang ini kosong/selesai.",
+      );
+    }
+    return;
+  }
+  if (keputusan.aksi !== "pindah") {
+    if (keputusan.cobaLagiMs) {
+      setTimeout(() => void periksaAutoModeOnline(), keputusan.cobaLagiMs + 500);
+    }
+    return;
+  }
+  sudahKabariTundaKeranjang = false;
+  sedangPindahModeOnline = true;
+  beriTahu("Online. Pindah ke mode online… antrean offline tetap terkirim sendiri.");
+  try {
+    const hasil = await api.pindahModeOnlineOtomatis();
+    if (hasil?.ditunda && hasil.cobaLagiMs) {
+      setTimeout(() => void periksaAutoModeOnline(), hasil.cobaLagiMs + 500);
+    } else if (hasil && !hasil.ok) {
+      autoModeOnlineGagalPada = Date.now();
+      beriTahu(
+        "Mode online belum bisa dimuat, tetap kasiran di sini. Aplikasi mencoba lagi otomatis.",
+      );
+      setTimeout(() => void periksaAutoModeOnline(), 60500);
+    }
+  } catch {
+    autoModeOnlineGagalPada = Date.now();
+  } finally {
+    sedangPindahModeOnline = false;
+  }
 }
 
 window.addEventListener("online", async () => {
@@ -444,10 +527,11 @@ window.addEventListener("online", async () => {
   beriTahu("Internet balik. Mengirim antrean…");
   keadaan = await api.kirim();
   gambar();
-  kabariInternetBalik();
+  await cekKoneksiServer();
 });
 window.addEventListener("offline", () => {
-  sudahKabariInternetBalik = false;
+  sudahKabariTundaKeranjang = false;
+  serverTerjangkau = false;
   gambarStatus();
 });
 
@@ -470,6 +554,7 @@ async function cekKoneksiServer() {
     serverTerjangkau = false;
   }
   gambarStatus();
+  void periksaAutoModeOnline();
 }
 void cekKoneksiServer();
 setInterval(() => void cekKoneksiServer(), 30000);
@@ -491,6 +576,7 @@ api.keadaan().catch((e) => {
   keadaan = awal;
   gambar();
   if (pesanAwal) beriTahu(pesanAwal);
+  void cekKoneksiServer();
   if (modeContoh && keadaan.sesi) {
     el("cari-produk").value = "WAROK";
     pelanggan =
