@@ -65,3 +65,45 @@ test("logout dua mode: tanpa confirm bawaan, sesi saling dibersihkan", () => {
   const preload = baca("preload.js");
   assert.match(preload, /keluarSesi/);
 });
+
+// Laporan Irwand 9 Des 2026 23:24 WIB: Ctrl+ tidak bisa zoom,
+// Ctrl- bisa; minta animasi keranjang + daftar semua produk di
+// mode offline seperti mode online.
+test("zoom keyboard kedua mode, animasi keranjang, daftar produk offline", () => {
+  const { levelZoomBerikutnya, batasiZoom } = require("../zoom");
+  const tekan = (key, code) => ({ type: "keyDown", key, code, control: true });
+  assert.equal(levelZoomBerikutnya(0, tekan("=", "Equal")), 0.5);
+  assert.equal(levelZoomBerikutnya(0, tekan("+", "Equal")), 0.5);
+  assert.equal(levelZoomBerikutnya(0.5, tekan("-", "Minus")), 0);
+  assert.equal(levelZoomBerikutnya(1.5, tekan("0", "Digit0")), 0);
+  assert.equal(levelZoomBerikutnya(3, tekan("=", "Equal")), 3);
+  assert.equal(levelZoomBerikutnya(-3, tekan("-", "Minus")), -3);
+  assert.equal(levelZoomBerikutnya(0, { type: "keyDown", key: "=", control: false }), null);
+  assert.equal(levelZoomBerikutnya(0, tekan("a", "KeyA")), null);
+  assert.equal(batasiZoom(99), 3);
+
+  const main = baca("main.js");
+  assert.match(main, /before-input-event/);
+  assert.match(main, /setZoomLevel/);
+  assert.match(main, /levelZoomBerikutnya/);
+
+  const html = baca("layar", "kasir.html");
+  assert.match(html, /id="tombol-daftar"/);
+  assert.match(html, /id="panel-daftar-latar"/);
+  assert.match(html, /Daftar Produk/);
+
+  const js = baca("layar", "kasir.js");
+  assert.match(js, /gambarDaftar/);
+  assert.match(js, /di keranjang/);
+  assert.match(js, /baris-baru/);
+  assert.match(js, /baris-berubah/);
+  assert.match(js, /Tanpa kategori/);
+
+  const css = baca("layar", "kasir.css");
+  assert.match(css, /@keyframes baris-keranjang-masuk/);
+  assert.match(css, /prefers-reduced-motion/);
+
+  const pkg = JSON.parse(baca("package.json"));
+  assert.equal(pkg.version, "0.3.9");
+  assert.ok(pkg.build.files.includes("zoom.js"));
+});

@@ -86,7 +86,10 @@ setTimeout(function () {
     <div class="tata">
       <section class="sheet kiri" aria-label="Keranjang">
         <label class="label-cari" for="cari-produk">Cari Produk</label>
-        <input id="cari-produk" type="search" placeholder="Ketik nama produk…" autocomplete="off" />
+        <div class="baris-cari">
+          <input id="cari-produk" type="search" placeholder="Ketik nama produk…" autocomplete="off" />
+          <button id="tombol-daftar" type="button" class="tombol-daftar" title="Lihat semua produk per kategori">Daftar</button>
+        </div>
         <ul id="hasil-produk" class="hasil"></ul>
         <table class="keranjang">
           <thead>
@@ -145,6 +148,21 @@ setTimeout(function () {
   </div>
 </main>
 </div>
+</div>
+
+<div id="panel-daftar-latar" class="panel-daftar-latar" role="dialog" aria-modal="true" aria-label="Daftar produk per kategori" hidden>
+  <div class="panel-daftar">
+    <div class="panel-daftar-kop">
+      <div class="panel-daftar-judul">
+        <h2>Daftar Produk</h2>
+        <span id="daftar-jumlah" class="sub"></span>
+        <button id="tombol-tutup-daftar" type="button" class="aksi-teks" aria-label="Tutup daftar produk">×</button>
+      </div>
+      <input id="saring-daftar" type="search" placeholder="Saring nama, merk, atau kategori…" aria-label="Saring daftar produk" autocomplete="off" />
+      <p id="daftar-pesan-stok" class="galat" role="alert"></p>
+    </div>
+    <div id="isi-daftar" class="panel-daftar-isi"></div>
+  </div>
 </div>
 
 <script>

@@ -161,3 +161,88 @@ td input.diskon { width: 96px; min-height: 2rem; text-align: right; padding: 4px
 .peringatan-keras { border: 2px solid var(--danger); }
 .peringatan-keras h2 { color: var(--danger); }
 .peringatan-keras p { margin: 0 0 10px; }
+
+/* Baris cari + tombol Daftar, sama seperti mode online */
+.baris-cari { display: flex; gap: 8px; align-items: stretch; }
+.baris-cari input { flex: 1; min-width: 0; }
+button.tombol-daftar { flex: none; font-weight: 700; }
+
+/* Panel Daftar Produk: modal per kategori seperti mode online */
+.panel-daftar-latar {
+  position: fixed; inset: 0; z-index: 40; display: flex;
+  align-items: flex-start; justify-content: center;
+  background: rgb(6 56 47 / .45); padding: 32px 16px;
+}
+.panel-daftar-latar[hidden] { display: none; }
+.panel-daftar {
+  width: min(720px, 100%); max-height: calc(100vh - 64px);
+  display: flex; flex-direction: column; background: var(--panel);
+  border: 1px solid var(--line); border-top: 3px solid var(--pine);
+  border-radius: 7px; box-shadow: 0 12px 32px rgb(6 56 47 / .3);
+  animation: panel-daftar-masuk .18s ease-out;
+}
+@keyframes panel-daftar-masuk {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+.panel-daftar-kop { border-bottom: 2px solid var(--pine); padding: 12px 16px 10px; }
+.panel-daftar-judul { display: flex; align-items: baseline; gap: 8px; }
+.panel-daftar-judul h2 { margin: 0; white-space: nowrap; }
+.panel-daftar-judul .aksi-teks { margin-left: auto; font-size: 18px; line-height: 1; }
+.panel-daftar-kop input { margin-top: 8px; }
+.panel-daftar-kop .galat { margin: 4px 0 0; min-height: 0; }
+.panel-daftar-kop .galat:empty { display: none; }
+.panel-daftar-isi { min-height: 0; overflow-y: auto; padding: 8px 16px; }
+.daftar-grup { padding: 6px 0; }
+.daftar-grup h3 {
+  display: flex; align-items: baseline; gap: 8px; margin: 0;
+  border-bottom: 1px solid var(--line); padding-bottom: 4px;
+  font-size: .78rem; font-weight: 800; letter-spacing: .04em;
+  text-transform: uppercase; color: var(--pine);
+}
+.daftar-grup h3 span { font-weight: 600; text-transform: none; color: var(--ink-soft); }
+.daftar-grup ul { list-style: none; margin: 0; padding: 0; }
+button.daftar-item {
+  display: flex; align-items: center; gap: 12px; width: 100%;
+  min-height: 2.75rem; border: 0; border-bottom: 1px solid #e3e9e4;
+  border-radius: 0; padding: 6px 4px; text-align: left; font-weight: 400;
+}
+button.daftar-item:hover { background: rgb(34 142 113 / .05); }
+.daftar-item-utama { flex: 1; min-width: 0; }
+.daftar-item-nama { display: flex; align-items: center; gap: 8px; font-weight: 600; }
+.daftar-item-nama .nama { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lencana-keranjang {
+  flex: none; border-radius: 4px; background: rgb(34 142 113 / .12);
+  color: var(--pine); padding: 2px 6px; font-size: 12px; font-weight: 700;
+  white-space: nowrap;
+}
+.daftar-item-sub { display: block; font-size: 12px; color: var(--ink-soft); }
+.daftar-item-sub .habis { font-weight: 700; color: var(--danger); }
+.daftar-item-sub .menipis { font-weight: 700; color: #92400e; }
+.daftar-item-harga { flex: none; font-weight: 700; }
+.daftar-kosong { padding: 32px 0; text-align: center; color: var(--ink-soft); }
+
+/* Animasi keranjang: baris baru meluncur masuk + sorot sebentar,
+   baris yang qty-nya berubah berdenyut halus. */
+@keyframes baris-keranjang-masuk {
+  from { opacity: 0; transform: translateX(-10px); background: rgb(34 142 113 / .18); }
+  to { opacity: 1; transform: none; background: transparent; }
+}
+@keyframes baris-keranjang-berubah {
+  0% { background: rgb(34 142 113 / .2); }
+  100% { background: transparent; }
+}
+@keyframes lencana-keranjang-pop {
+  0% { transform: scale(1.25); }
+  100% { transform: scale(1); }
+}
+table.keranjang tbody tr.baris-baru { animation: baris-keranjang-masuk .35s ease-out; }
+table.keranjang tbody tr.baris-berubah { animation: baris-keranjang-berubah .5s ease-out; }
+.lencana-keranjang.pop { animation: lencana-keranjang-pop .3s ease-out; }
+
+@media (prefers-reduced-motion: reduce) {
+  .panel-daftar,
+  table.keranjang tbody tr.baris-baru,
+  table.keranjang tbody tr.baris-berubah,
+  .lencana-keranjang.pop { animation: none; }
+}

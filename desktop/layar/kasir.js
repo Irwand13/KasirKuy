@@ -17,6 +17,9 @@ let keranjang = []; // {productId, qty, discountPerUnit}
 let pelanggan = null;
 let metode = "tunai";
 let uangDiubahManual = false;
+// Baris keranjang yang baru masuk / qty-nya baru berubah, untuk
+// animasi sekali jalan saat digambar ulang.
+let animasiBaris = null; // {productId, jenis: "baru"|"berubah"}
 
 const el = (id) => document.getElementById(id);
 const esc = (teks) =>
@@ -109,7 +112,11 @@ function gambarKeranjang() {
   el("isi-keranjang").innerHTML = items
     .map(
       (i) =>
-        "<tr><td>" + esc(i.name) + "</td>" +
+        "<tr" +
+        (animasiBaris?.productId === i.productId
+          ? ' class="' + (animasiBaris.jenis === "baru" ? "baris-baru" : "baris-berubah") + '"'
+          : "") +
+        "><td>" + esc(i.name) + "</td>" +
         '<td class="kanan">' + L.formatAngka(i.priceMaster) + "</td>" +
         '<td><span class="qty"><button type="button" data-kurang="' + esc(i.productId) + '">−</button>' +
         '<input data-qty="' + esc(i.productId) + '" inputmode="numeric" value="' + i.qty + '" />' +
@@ -133,6 +140,8 @@ function gambarKeranjang() {
   el("ringkas-kembalian").textContent = L.formatRupiah(Math.max(0, uang - total));
   el("tombol-bayar").textContent = "Bayar · " + L.formatRupiah(total);
   el("tombol-bayar").disabled = items.length === 0;
+  animasiBaris = null;
+  if (!el("panel-daftar-latar").hidden) gambarDaftar();
   void periksaAutoModeOnline();
 }
 
@@ -239,6 +248,104 @@ function gambar() {
   if (keadaan.terakhirGalat) beriTahu(keadaan.terakhirGalat);
 }
 
+// Daftar semua produk per kategori dari katalog tersimpan, sama
+// seperti panel Daftar mode online: klik menambah ke keranjang,
+// lencana qty di keranjang, stok habis/penuh ditandai, validasi
+// stok tetap lewat tambahProduk.
+function gambarDaftar() {
+  const produk = keadaan.katalog.products;
+  el("daftar-jumlah").textContent =
+    L.formatAngka(produk.length) + " produk · ketuk untuk masuk keranjang";
+  const q = el("saring-daftar").value.trim().toLowerCase();
+  const cocok = produk.filter(
+    (p) =>
+      !q ||
+      p.name.toLowerCase().includes(q) ||
+      String(p.merk || "").toLowerCase().includes(q) ||
+      String(p.category || "").toLowerCase().includes(q),
+  );
+  if (cocok.length === 0) {
+    el("isi-daftar").innerHTML =
+      '<p class="daftar-kosong">' +
+      (produk.length === 0
+        ? "Belum ada produk aktif di katalog tersimpan. Segarkan katalog saat online."
+        : "Tidak ada produk yang cocok dengan saringan.") +
+      "</p>";
+    return;
+  }
+  const grup = new Map();
+  for (const p of cocok) {
+    const kunci = p.category || "Tanpa kategori";
+    if (!grup.has(kunci)) grup.set(kunci, []);
+    grup.get(kunci).push(p);
+  }
+  const urut = [...grup.entries()]
+    .sort(([a], [b]) => {
+      if (a === "Tanpa kategori") return 1;
+      if (b === "Tanpa kategori") return -1;
+      return a.localeCompare(b, "id", { sensitivity: "base" });
+    })
+    .map(([kategori, isi]) => ({
+      kategori,
+      isi: [...isi].sort((a, b) =>
+        a.name.localeCompare(b.name, "id", { sensitivity: "base" }),
+      ),
+    }));
+  el("isi-daftar").innerHTML = urut
+    .map(
+      (g) =>
+        '<section class="daftar-grup"><h3>' + esc(g.kategori) +
+        "<span>" + L.formatAngka(g.isi.length) + " produk</span></h3><ul>" +
+        g.isi
+          .map((p) => {
+            const diKeranjang =
+              keranjang.find((i) => i.productId === p.id)?.qty || 0;
+            const tersedia = L.stokTersediaProduk(p);
+            const habis = tersedia <= 0;
+            const penuh = !habis && diKeranjang >= tersedia;
+            return (
+              '<li><button type="button" class="daftar-item" data-daftar-produk="' +
+              esc(p.id) + '"><span class="daftar-item-utama">' +
+              '<span class="daftar-item-nama"><span class="nama">' + esc(p.name) + "</span>" +
+              (diKeranjang > 0
+                ? '<span class="lencana-keranjang' +
+                  (animasiDaftarId === p.id ? " pop" : "") + '">' +
+                  L.formatAngka(diKeranjang) + " di keranjang</span>"
+                : "") +
+              '</span><span class="daftar-item-sub">' +
+              (p.merk ? esc(p.merk) + " · " : "") +
+              '<span class="' + (habis ? "habis" : tersedia <= 10 ? "menipis" : "") + '">' +
+              "Tersedia " + L.formatAngka(tersedia) +
+              (p.stock_held > 0
+                ? " (tertahan pending " + L.formatAngka(p.stock_held) + ")"
+                : "") +
+              (habis ? " (habis)" : "") +
+              (penuh ? " (sudah maks di keranjang)" : "") +
+              "</span></span></span>" +
+              '<span class="daftar-item-harga">' + L.formatRupiah(p.price) + "</span>" +
+              "</button></li>"
+            );
+          })
+          .join("") +
+        "</ul></section>",
+    )
+    .join("");
+  animasiDaftarId = null;
+}
+let animasiDaftarId = null;
+
+function bukaDaftar() {
+  el("saring-daftar").value = "";
+  el("daftar-pesan-stok").textContent = "";
+  el("panel-daftar-latar").hidden = false;
+  gambarDaftar();
+  el("saring-daftar").focus();
+}
+function tutupDaftar() {
+  el("panel-daftar-latar").hidden = true;
+  el("cari-produk").focus();
+}
+
 function tambahProduk(id) {
   const p = produkById(id);
   if (!p) return;
@@ -246,9 +353,12 @@ function tambahProduk(id) {
   const sekarang = ada?.qty || 0;
   const cek = L.cekQtyStok(p.name, sekarang + 1, L.stokTersediaProduk(p), sekarang);
   el("peringatan-stok").textContent = cek.pesan || "";
+  el("daftar-pesan-stok").textContent = cek.pesan || "";
   if (cek.qty === sekarang) return;
   if (ada) ada.qty = cek.qty;
   else keranjang.push({ productId: id, qty: cek.qty, discountPerUnit: 0 });
+  animasiBaris = { productId: id, jenis: ada ? "berubah" : "baru" };
+  animasiDaftarId = id;
   gambarKeranjang();
 }
 
@@ -259,7 +369,10 @@ function ubahQty(id, qtyDiminta) {
   const cek = L.cekQtyStok(p.name, qtyDiminta, L.stokTersediaProduk(p), ada.qty);
   el("peringatan-stok").textContent = cek.pesan || "";
   if (cek.qty < 1) keranjang = keranjang.filter((i) => i.productId !== id);
-  else ada.qty = cek.qty;
+  else {
+    ada.qty = cek.qty;
+    animasiBaris = { productId: id, jenis: "berubah" };
+  }
   gambarKeranjang();
 }
 
@@ -280,6 +393,19 @@ el("cari-pelanggan").addEventListener("input", gambarHasilPelanggan);
 el("hasil-produk").addEventListener("click", (e) => {
   const li = e.target.closest("[data-produk]");
   if (li) tambahProduk(li.dataset.produk);
+});
+el("tombol-daftar").addEventListener("click", bukaDaftar);
+el("tombol-tutup-daftar").addEventListener("click", tutupDaftar);
+el("saring-daftar").addEventListener("input", gambarDaftar);
+el("panel-daftar-latar").addEventListener("mousedown", (e) => {
+  if (e.target === e.currentTarget) tutupDaftar();
+});
+el("isi-daftar").addEventListener("click", (e) => {
+  const tombol = e.target.closest("[data-daftar-produk]");
+  if (tombol) tambahProduk(tombol.dataset.daftarProduk);
+});
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && !el("panel-daftar-latar").hidden) tutupDaftar();
 });
 el("hasil-pelanggan").addEventListener("click", (e) => {
   const li = e.target.closest("[data-pelanggan]");
@@ -586,5 +712,6 @@ api.keadaan().catch((e) => {
     const pertama = keadaan.katalog.products[0];
     if (pertama) tambahProduk(pertama.id);
     gambarKeranjang();
+    bukaDaftar();
   }
 });

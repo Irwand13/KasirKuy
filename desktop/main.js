@@ -31,6 +31,7 @@ const { buatPengambilTitipan } = require("./offline/titipan");
 const logika = require("./offline/logika");
 const { buatPemindahLayar } = require("./pindah-layar");
 const { bersihkanSesiSaatKeluar } = require("./keluar-aplikasi");
+const { batasiZoom, levelZoomBerikutnya } = require("./zoom");
 
 // Akselerasi GPU di sebagian laptop Windows membuat jendela
 // Electron tampil putih polos sesudah disembunyikan ke tray /
@@ -182,6 +183,8 @@ function siapkanMesinOffline() {
         { id: "p2", name: "WAROK HIJAU 25KG", merk: "WAROK", category: "LUSIA PONOROGO", price: 363000, stock_good: 40, stock_held: 0, stock_tersedia: 40 },
         { id: "p3", name: "Gula KBA 50kg", merk: "KBA", category: "GULA", price: 880000, stock_good: 15, stock_held: 0, stock_tersedia: 15 },
         { id: "p4", name: "Minyak SunCo 2L", merk: "SunCo", category: "MINYAK", price: 262000, stock_good: 60, stock_held: 0, stock_tersedia: 60 },
+        { id: "p5", name: "Beras Medium 5KG", merk: null, category: "BERAS", price: 74500, stock_good: 8, stock_held: 2, stock_tersedia: 6 },
+        { id: "p6", name: "Bihun Jagung 300G", merk: null, category: null, price: 6500, stock_good: 0, stock_held: 0, stock_tersedia: 0 },
       ],
       customers: [
         { id: "c1", name: "TOKO IFA", type: "reseller", phone: null, address: null },
@@ -428,6 +431,25 @@ function buatJendela() {
     },
   });
   jendela.setMenuBarVisibility(false);
+
+  // Zoom Ctrl+=/Ctrl++/Ctrl+-/Ctrl+0 di kedua mode. Ditangkap di
+  // proses utama sebelum halaman: menu bawaan tidak menangkap
+  // Ctrl+ (tombol + terbaca "=" tanpa Shift). Level disimpan dan
+  // diterapkan lagi tiap halaman selesai dimuat, karena zoom
+  // Electron per asal (file:// dan https terpisah).
+  let levelZoom = batasiZoom(bacaPengaturan().levelZoom);
+  const terapkanZoom = () => {
+    if (!jendela.isDestroyed()) jendela.webContents.setZoomLevel(levelZoom);
+  };
+  jendela.webContents.on("before-input-event", (e, input) => {
+    const berikut = levelZoomBerikutnya(levelZoom, input);
+    if (berikut === null) return;
+    e.preventDefault();
+    levelZoom = berikut;
+    terapkanZoom();
+    simpanPengaturan({ levelZoom });
+  });
+  jendela.webContents.on("did-finish-load", terapkanZoom);
 
   // Tutup jendela = sembunyi ke tray, antrean cetak tetap jalan.
   // Keluar beneran lewat menu tray.
