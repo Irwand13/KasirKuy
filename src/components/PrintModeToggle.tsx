@@ -35,7 +35,9 @@ export function usePrintMode() {
     "cek" | "hidup" | "mati" | null
   >(null);
   const [bridgePrinter, setBridgePrinter] = useState<string | null>(null);
+  const [menyalakanJembatan, setMenyalakanJembatan] = useState(false);
   const deviceRef = useRef<UsbPrinterDevice | null>(null);
+  const nyalakanRef = useRef(false);
 
   useEffect(() => {
     setModeState(bacaModeTersimpan());
@@ -107,6 +109,35 @@ export function usePrintMode() {
     };
   }, [mode]);
 
+  // Nyalakan agen dari web lewat protokol kasirkuy-print:// yang
+  // didaftarkan installer jembatan di laptop toko. Browser tidak bisa
+  // menjalankan program lokal sendiri, jadi klik ini meminta Windows
+  // membuka agen; Chrome bertanya izin pada klik pertama. Sesudahnya
+  // status diperiksa ulang tiap 2 detik sampai agen menjawab.
+  const nyalakanJembatan = useCallback(() => {
+    if (nyalakanRef.current) return;
+    nyalakanRef.current = true;
+    setMenyalakanJembatan(true);
+    window.location.href = "kasirkuy-print://start";
+    void (async () => {
+      try {
+        for (let i = 0; i < 5; i++) {
+          await new Promise((resolve) => setTimeout(resolve, 2000));
+          const status = await pingPrintBridge();
+          if (status.ok) {
+            setBridgeStatus("hidup");
+            setBridgePrinter(status.printer ?? null);
+            return;
+          }
+        }
+        setBridgeStatus("mati");
+      } finally {
+        nyalakanRef.current = false;
+        setMenyalakanJembatan(false);
+      }
+    })();
+  }, []);
+
   const printBridge = useCallback(
     async (
       settings: StoreSettings,
@@ -155,6 +186,8 @@ export function usePrintMode() {
     printUsb,
     bridgeStatus,
     bridgePrinter,
+    menyalakanJembatan,
+    nyalakanJembatan,
     printBridge,
     cetakStruk,
   };
@@ -168,6 +201,8 @@ export default function PrintModeToggle({
   onPair,
   bridgeStatus,
   bridgePrinter,
+  menyalakanJembatan,
+  onNyalakanJembatan,
 }: {
   mode: PrintMode;
   onChange: (mode: PrintMode) => void;
@@ -176,6 +211,8 @@ export default function PrintModeToggle({
   onPair: () => void;
   bridgeStatus?: "cek" | "hidup" | "mati" | null;
   bridgePrinter?: string | null;
+  menyalakanJembatan?: boolean;
+  onNyalakanJembatan?: () => void;
 }) {
   // WebUSB hanya ada di browser; mulai false supaya render server dan
   // client sama (tidak hydration mismatch), lalu cek sesudah mount.
@@ -223,9 +260,26 @@ export default function PrintModeToggle({
             Agen hidup{bridgePrinter ? `: ${bridgePrinter}` : ""}
           </span>
         ) : bridgeStatus === "mati" ? (
-          <span className="text-xs font-medium text-danger">
-            Agen tidak menjawab. Jalankan KasirKuy Print Bridge di laptop ini.
-          </span>
+          <>
+            <span className="text-xs font-medium text-danger">
+              Agen tidak menjawab.
+            </span>
+            {onNyalakanJembatan && (
+              <button
+                type="button"
+                className="btn btn-primary btn-kecil"
+                onClick={onNyalakanJembatan}
+                disabled={menyalakanJembatan}
+              >
+                {menyalakanJembatan ? "Menyalakan..." : "Nyalakan Jembatan"}
+              </button>
+            )}
+            <span className="w-full text-xs text-ink-soft">
+              Tombol ini bekerja sesudah file Pasang-Jembatan-Cetak pernah
+              dijalankan sekali di laptop ini. Bila Chrome bertanya izin,
+              izinkan dan centang selalu izinkan.
+            </span>
+          </>
         ) : (
           <span className="text-xs text-ink-soft">Mengecek agen...</span>
         ))}

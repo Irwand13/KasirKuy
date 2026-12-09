@@ -1333,6 +1333,8 @@ export default function KasirClient({
               }}
               bridgeStatus={printer.bridgeStatus}
               bridgePrinter={printer.bridgePrinter}
+              menyalakanJembatan={printer.menyalakanJembatan}
+              onNyalakanJembatan={printer.nyalakanJembatan}
             />
           </div>
         </details>

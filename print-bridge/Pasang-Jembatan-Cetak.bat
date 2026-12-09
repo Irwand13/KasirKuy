@@ -14,10 +14,11 @@ if errorlevel 1 (
 )
 
 rem Shortcut jalan otomatis saat login Windows + shortcut desktop.
+rem Agen jalan tersembunyi total: tanpa jendela, tanpa ikon taskbar.
 powershell -NoProfile -ExecutionPolicy Bypass -Command ^
   "$shell = New-Object -ComObject WScript.Shell;" ^
   "$target = 'powershell.exe';" ^
-  "$args = '-NoProfile -ExecutionPolicy Bypass -WindowStyle Minimized -File \"%TUJUAN%\KasirKuyPrintBridge.ps1\"';" ^
+  "$args = '-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File \"%TUJUAN%\KasirKuyPrintBridge.ps1\"';" ^
   "foreach ($dir in @([Environment]::GetFolderPath('Startup'), [Environment]::GetFolderPath('Desktop'))) {" ^
   "  $lnk = $shell.CreateShortcut((Join-Path $dir 'KasirKuy Print Bridge.lnk'));" ^
   "  $lnk.TargetPath = $target; $lnk.Arguments = $args;" ^
@@ -25,15 +26,36 @@ powershell -NoProfile -ExecutionPolicy Bypass -Command ^
   "  $lnk.Description = 'Agen cetak lokal KasirKuy'; $lnk.Save();" ^
   "}"
 
+rem Daftarkan protokol kasirkuy-print:// supaya tombol "Nyalakan
+rem Jembatan" di web KasirKuy bisa menghidupkan agen. HKCU saja,
+rem tanpa akses admin.
+reg add "HKCU\Software\Classes\kasirkuy-print" /ve /d "URL:KasirKuy Print Bridge" /f >nul
+reg add "HKCU\Software\Classes\kasirkuy-print" /v "URL Protocol" /d "" /f >nul
+reg add "HKCU\Software\Classes\kasirkuy-print\shell\open\command" /ve /d "\"powershell.exe\" -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File \"%TUJUAN%\KasirKuyPrintBridge.ps1\"" /f >nul
+if errorlevel 1 (
+  echo PERINGATAN: protokol tombol web gagal didaftarkan.
+  echo Agen tetap jalan otomatis tiap login Windows.
+  echo.
+)
+
+rem Matikan agen lama yang mungkin masih jalan (mis. jendela versi
+rem sebelumnya), supaya agen baru yang tersembunyi yang memegang port.
+powershell -NoProfile -ExecutionPolicy Bypass -Command "Get-CimInstance Win32_Process -Filter \"Name='powershell.exe'\" | Where-Object { $_.CommandLine -like '*KasirKuyPrintBridge.ps1*' -and $_.ProcessId -ne $PID } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }"
+
 echo Agen terpasang di %TUJUAN%
-echo Jalan otomatis setiap login Windows.
+echo Jalan otomatis dan tersembunyi setiap login Windows,
+echo tanpa jendela terminal dan tanpa ikon taskbar.
 echo.
 echo Menjalankan agen sekarang...
-start "KasirKuy Print Bridge" /min powershell -NoProfile -ExecutionPolicy Bypass -File "%TUJUAN%\KasirKuyPrintBridge.ps1"
+start "KasirKuy Print Bridge" /min powershell -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "%TUJUAN%\KasirKuyPrintBridge.ps1"
 
 timeout /t 3 /nobreak >nul
 echo.
 echo Selesai. Buka KasirKuy, pilih mode Cetak: Jembatan lokal.
 echo Status agen harus terbaca "Agen hidup" beserta nama printer.
+echo.
+echo Kalau suatu saat agen mati, klik tombol "Nyalakan Jembatan"
+echo di KasirKuy. Chrome mungkin bertanya izin pada klik pertama:
+echo izinkan dan centang selalu izinkan.
 echo.
 pause
