@@ -44,12 +44,63 @@ function normalisasiData(mentah) {
   };
 }
 
+class GalatSimpan extends Error {
+  constructor(pesan, sebab) {
+    super(pesan);
+    this.jenis = "simpan";
+    this.code = sebab?.code || null;
+  }
+}
+
+// fsync lewat fd baca-saja ("r") DITOLAK Windows (EPERM): itulah
+// yang membuat .tmp tertinggal dan rename tidak pernah jalan di
+// laptop toko, login pun terbaca gagal. Buka r+ dan fsync bersifat
+// usaha terbaik: gagal fsync tidak boleh menggagalkan simpan.
 function fsyncBerkas(berkas) {
-  const fd = fs.openSync(berkas, "r");
+  let fd;
   try {
+    fd = fs.openSync(berkas, "r+");
     fs.fsyncSync(fd);
+  } catch {
+    // abaikan, isi berkas sudah tertulis
+  } finally {
+    if (fd !== undefined) fs.closeSync(fd);
+  }
+}
+
+function tulisDanFsync(berkas, isi) {
+  const fd = fs.openSync(berkas, "w");
+  try {
+    fs.writeSync(fd, isi, null, "utf8");
+    try { fs.fsyncSync(fd); } catch { /* Windows: abaikan */ }
   } finally {
     fs.closeSync(fd);
+  }
+}
+
+// Ganti berkas utama dengan .tmp. rename di Windows bisa gagal
+// EPERM/EBUSY bila berkas tujuan sedang dibuka/antivirus; coba
+// ulang sebentar, lalu fallback salin+hapus yang tetap aman
+// karena .bak generasi sebelumnya sudah tersimpan.
+function gantiBerkas(sementara, berkas) {
+  let galatTerakhir;
+  for (let coba = 0; coba < 5; coba++) {
+    try {
+      fs.renameSync(sementara, berkas);
+      return;
+    } catch (e) {
+      galatTerakhir = e;
+      if (!["EPERM", "EACCES", "EBUSY", "EXDEV"].includes(e.code)) break;
+      const tunggu = Date.now() + 50 * (coba + 1);
+      while (Date.now() < tunggu) { /* jeda singkat sinkron */ }
+    }
+  }
+  try {
+    fs.copyFileSync(sementara, berkas);
+    fsyncBerkas(berkas);
+    fs.unlinkSync(sementara);
+  } catch {
+    throw galatTerakhir;
   }
 }
 
@@ -103,8 +154,14 @@ class Penyimpanan {
       mentahUtama = fs.readFileSync(this.berkasData, "utf8");
     } catch (e) {
       if (e.code === "ENOENT") {
-        // Belum pernah ada data: coba cadangan (mis. utama terhapus),
-        // kalau tidak ada juga memang instalasi baru.
+        // .tmp tertinggal dari simpan yang gagal rename (bug
+        // Windows lama): isinya utuh, adopsi jadi berkas utama.
+        try {
+          const isiTmp = fs.readFileSync(this.berkasData + ".tmp", "utf8");
+          const data = normalisasiData(JSON.parse(isiTmp));
+          gantiBerkas(this.berkasData + ".tmp", this.berkasData);
+          return data;
+        } catch { /* lanjut ke cadangan */ }
         return this.pulihkanDariCadangan(null) || keadaanBawaan();
       }
       throw e;
@@ -144,9 +201,8 @@ class Penyimpanan {
     // supaya generasi baiknya tetap ada dua salinan.
     const sementara = this.berkasData + ".tmp";
     fs.mkdirSync(this.folder, { recursive: true });
-    fs.writeFileSync(sementara, isiBak, "utf8");
-    fsyncBerkas(sementara);
-    fs.renameSync(sementara, this.berkasData);
+    tulisDanFsync(sementara, isiBak);
+    gantiBerkas(sementara, this.berkasData);
     fsyncFolder(this.folder);
     let pada = null;
     try {
@@ -164,18 +220,26 @@ class Penyimpanan {
   }
 
   tulisAtomik(berkas, isi) {
-    fs.mkdirSync(this.folder, { recursive: true });
-    const sementara = berkas + ".tmp";
-    fs.writeFileSync(sementara, isi, "utf8");
-    fsyncBerkas(sementara);
-    // Generasi sebelumnya jadi cadangan sebelum diganti.
-    if (fs.existsSync(berkas)) {
-      fs.copyFileSync(berkas, berkas + ".bak");
-      fsyncBerkas(berkas + ".bak");
+    try {
+      fs.mkdirSync(this.folder, { recursive: true });
+      const sementara = berkas + ".tmp";
+      tulisDanFsync(sementara, isi);
+      // Generasi sebelumnya jadi cadangan sebelum diganti.
+      if (fs.existsSync(berkas)) {
+        fs.copyFileSync(berkas, berkas + ".bak");
+        fsyncBerkas(berkas + ".bak");
+      }
+      gantiBerkas(sementara, berkas);
+      fsyncBerkas(berkas);
+      fsyncFolder(this.folder);
+    } catch (e) {
+      throw new GalatSimpan(
+        "Gagal menyimpan data di perangkat ini (" +
+          (e.code || e.message) +
+          "). Periksa ruang disk dan izin folder aplikasi, lalu coba lagi.",
+        e,
+      );
     }
-    fs.renameSync(sementara, berkas);
-    fsyncBerkas(berkas);
-    fsyncFolder(this.folder);
   }
 
   simpanData() {
@@ -192,15 +256,18 @@ class Penyimpanan {
   }
 
   bacaSesi() {
-    try {
-      return this.bacaSesiDari(this.berkasSesi);
-    } catch {
+    for (const berkas of [this.berkasSesi, this.berkasSesi + ".tmp", this.berkasSesi + ".bak"]) {
       try {
-        return this.bacaSesiDari(this.berkasSesi + ".bak");
-      } catch {
-        return null;
-      }
+        const sesi = this.bacaSesiDari(berkas);
+        if (sesi) {
+          if (berkas.endsWith(".tmp")) {
+            try { gantiBerkas(berkas, this.berkasSesi); } catch { /* tetap dipakai */ }
+          }
+          return sesi;
+        }
+      } catch { /* coba berkas berikutnya */ }
     }
+    return null;
   }
 
   simpanSesi(sesi) {
@@ -229,4 +296,4 @@ class Penyimpanan {
   }
 }
 
-module.exports = { Penyimpanan, keadaanBawaan };
+module.exports = { Penyimpanan, keadaanBawaan, GalatSimpan };

@@ -545,11 +545,12 @@ async function cekKoneksiServer() {
     return;
   }
   try {
-    await fetch("https://kasirelsea.vercel.app/login", {
-      mode: "no-cors",
-      cache: "no-store",
-    });
-    serverTerjangkau = true;
+    serverTerjangkau = api.cekKoneksi
+      ? Boolean(await api.cekKoneksi())
+      : await fetch("https://kasirelsea.vercel.app/login", {
+          mode: "no-cors",
+          cache: "no-store",
+        }).then(() => true);
   } catch {
     serverTerjangkau = false;
   }

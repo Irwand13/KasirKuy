@@ -19,6 +19,7 @@ if (window.location.protocol === "https:" && window.location.hostname === "kasir
 if (window.location.protocol === "file:") {
   contextBridge.exposeInMainWorld("kasirOffline", {
     keadaan: () => ipcRenderer.invoke("offline:keadaan"),
+    cekKoneksi: () => ipcRenderer.invoke("offline:cek-koneksi"),
     login: (email, sandi) => ipcRenderer.invoke("offline:login", email, sandi),
     keluar: () => ipcRenderer.invoke("offline:keluar"),
     segarkan: () => ipcRenderer.invoke("offline:segarkan"),

@@ -367,3 +367,45 @@ test("login: kredensial salah beda pesan dengan tidak tersambung", async () => {
   });
   await assert.rejects(putus.login("a@b.c", "x"), /Tidak tersambung ke server.*ENOTFOUND/);
 });
+
+test("rename gagal EPERM Windows: fallback salin, .tmp tidak tertinggal", () => {
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), "kasirkuy-uji-"));
+  const penyimpanan = new Penyimpanan(folder, null);
+  const renameAsli = fs.renameSync;
+  fs.renameSync = () => {
+    const e = new Error("operation not permitted");
+    e.code = "EPERM";
+    throw e;
+  };
+  try {
+    penyimpanan.simpanSesi({
+      accessToken: "t", refreshToken: "r", expiresAt: Date.now() + 3600000,
+      userId: "u1", email: "kasir@elsea.local",
+      profil: { name: "ADMIN", role: "owner" },
+    });
+    penyimpanan.simpanData();
+  } finally {
+    fs.renameSync = renameAsli;
+  }
+  assert.equal(fs.existsSync(path.join(folder, "sesi-offline.json")), true);
+  assert.equal(fs.existsSync(path.join(folder, "data-offline.json")), true);
+  assert.equal(fs.existsSync(path.join(folder, "sesi-offline.json.tmp")), false);
+  assert.equal(fs.existsSync(path.join(folder, "data-offline.json.tmp")), false);
+  const lagi = new Penyimpanan(folder, null);
+  assert.equal(lagi.sesi.email, "kasir@elsea.local");
+});
+
+test(".tmp tertinggal bug lama diadopsi jadi berkas utama", () => {
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), "kasirkuy-uji-"));
+  fs.writeFileSync(
+    path.join(folder, "sesi-offline.json.tmp"),
+    JSON.stringify({ terenkripsi: false, isi: {
+      accessToken: "t", refreshToken: "r", expiresAt: Date.now() + 3600000,
+      userId: "u1", email: "kasir@elsea.local",
+      profil: { name: "ADMIN", role: "owner" },
+    } }),
+  );
+  const penyimpanan = new Penyimpanan(folder, null);
+  assert.equal(penyimpanan.sesi.email, "kasir@elsea.local");
+  assert.equal(fs.existsSync(path.join(folder, "sesi-offline.json")), true);
+});

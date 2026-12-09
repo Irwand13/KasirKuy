@@ -64,7 +64,17 @@ class MesinSinkron {
         "Akun ini belum punya profil KasirKuy. Minta owner membuatkannya dulu.",
       );
     sesi.profil = profil;
-    this.penyimpanan.simpanSesi(sesi);
+    try {
+      this.penyimpanan.simpanSesi(sesi);
+    } catch (e) {
+      // Login ke server berhasil; yang gagal menyimpan sesi di
+      // perangkat. Jangan terbaca sebagai tidak tersambung.
+      const galat = new Error(
+        "Login berhasil, tapi sesi gagal disimpan di perangkat ini. " + e.message,
+      );
+      galat.jenis = "simpan";
+      throw galat;
+    }
     this.terakhirGalat = null;
     this.perluLoginUlang = false;
     this.cobaLagiPada = null;

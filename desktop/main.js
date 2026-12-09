@@ -216,6 +216,20 @@ function siapkanMesinOffline() {
   }
 
   ipcMain.handle("offline:keadaan", () => mesin.keadaan());
+  // Indikator koneksi dicek proses utama lewat jaringan Chromium
+  // yang sama dengan mode online; fetch renderer dari file://
+  // pernah terbaca Offline padahal internet ada.
+  ipcMain.handle("offline:cek-koneksi", async () => {
+    try {
+      const res = await net.fetch(URL_WEB + "/login", {
+        signal: AbortSignal.timeout(8000),
+        cache: "no-store",
+      });
+      return res.status < 500;
+    } catch {
+      return false;
+    }
+  });
   ipcMain.handle("offline:login", async (_e, email, sandi) => {
     const keadaan = await mesin.login(email, sandi);
     mesin.kirimAntrean({ paksa: true }).then(siarkanKeadaan).catch(() => {});
