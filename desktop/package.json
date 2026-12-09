@@ -34,7 +34,8 @@
       {
         "provider": "github",
         "owner": "Irwand13",
-        "repo": "KasirKuy"
+        "repo": "KasirKuy",
+        "releaseType": "release"
       }
     ]
   },
