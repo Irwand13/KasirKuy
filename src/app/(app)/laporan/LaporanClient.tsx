@@ -3,14 +3,15 @@
 import { useMemo, useRef, useState } from "react";
 import { ErrorBanner, PageHeader } from "@/components/AdminUi";
 import Spinner from "@/components/Spinner";
+import { buatWorkbook, unduhExcel } from "@/lib/excel";
 import {
-  buatWorkbook,
-  tebalkanHeader,
-  teksAmanExcel,
-  unduhExcel,
-} from "@/lib/excel";
+  isiWorkbookLaporan,
+  LABEL_METODE,
+  METODE,
+  type AgregatLaporan,
+} from "@/lib/laporan-export";
 import { pesanError } from "@/lib/errors";
-import { labaItem, ringkasanLaba } from "@/lib/laba";
+import { ringkasanLaba } from "@/lib/laba";
 import {
   hariIniWib,
   formatAngka,
@@ -25,15 +26,7 @@ import {
   type PresetRentang,
   type RentangTanggal,
 } from "@/lib/tanggal";
-import type { PaymentMethod, Transaction } from "@/lib/types";
-
-const LABEL_METODE: Record<PaymentMethod, string> = {
-  tunai: "Tunai",
-  transfer: "Transfer",
-  edc: "EDC",
-};
-
-const METODE: PaymentMethod[] = ["tunai", "transfer", "edc"];
+import type { PaymentMethod, StoreSettings, Transaction } from "@/lib/types";
 
 const PRESET: { nilai: PresetRentang; label: string }[] = [
   { nilai: "hari", label: "Hari ini" },
@@ -48,19 +41,16 @@ function labelRentang(r: RentangTanggal): string {
   return `${dari} – ${formatTanggal(`${r.sampai}T00:00:00+07:00`)}`;
 }
 
-interface Agregat {
-  jumlah: number;
-  nilai: number;
-}
-
 export default function LaporanClient({
   initialTanggal,
   initialTransactions,
   initialError,
+  settings,
 }: {
   initialTanggal: string;
   initialTransactions: Transaction[];
   initialError: string | null;
+  settings: StoreSettings;
 }) {
   const [preset, setPreset] = useState<PresetRentang>("hari");
   const [rentang, setRentang] = useState<RentangTanggal>({
@@ -89,10 +79,10 @@ export default function LaporanClient({
         s + (tx.transaction_items ?? []).reduce((a, i) => a + i.qty, 0),
       0,
     );
-    const perMetode = new Map<PaymentMethod, Agregat>(
+    const perMetode = new Map<PaymentMethod, AgregatLaporan>(
       METODE.map((m) => [m, { jumlah: 0, nilai: 0 }]),
     );
-    const perKasir = new Map<string, Agregat>();
+    const perKasir = new Map<string, AgregatLaporan>();
     const perProduk = new Map<string, { qty: number; nilai: number }>();
     for (const tx of selesai) {
       if (tx.payment_method) {
@@ -192,121 +182,18 @@ export default function LaporanClient({
     setError(null);
     try {
       const wb = await buatWorkbook();
-
-      const wsRingkasan = wb.addWorksheet("Ringkasan");
-      wsRingkasan.columns = [
-        { header: "keterangan", key: "keterangan", width: 36 },
-        { header: "jumlah_transaksi", key: "jumlah", width: 18 },
-        { header: "nilai", key: "nilai", width: 18 },
-      ];
-      tebalkanHeader(wsRingkasan, 3);
-      const barisRingkasan: (string | number)[][] = [
-        ["Rentang", "", labelRentang(rentang)],
-        ["Omzet", selesai.length, ringkasan.omzet],
-        ["Modal terjual", "", ringkasan.laba.modal],
-        ["Laba item", "", ringkasan.laba.labaItem],
-        ["Diskon total transaksi", "", ringkasan.laba.diskonTotal],
-        ["Laba bersih", "", ringkasan.laba.laba],
-        ["Total qty terjual", "", ringkasan.totQty],
-        ...METODE.map((m) => {
-          const agg = ringkasan.perMetode.get(m) ?? { jumlah: 0, nilai: 0 };
-          return [`Metode ${LABEL_METODE[m]}`, agg.jumlah, agg.nilai];
-        }),
-        ...ringkasan.perKasir.map(([kasir, agg]) => [
-          `Kasir ${kasir}`,
-          agg.jumlah,
-          agg.nilai,
-        ]),
-        ["Transaksi void (tidak masuk omzet)", voids.length, ringkasan.nilaiVoid],
-      ];
-      for (const baris of barisRingkasan) {
-        const row = wsRingkasan.addRow(baris);
-        row.getCell(3).numFmt = "#,##0";
-      }
-
-      const wsTx = wb.addWorksheet("Transaksi");
-      wsTx.columns = [
-        { header: "invoice", key: "invoice", width: 20 },
-        { header: "waktu", key: "waktu", width: 22 },
-        { header: "pelanggan", key: "pelanggan", width: 24 },
-        { header: "kasir", key: "kasir", width: 18 },
-        { header: "metode", key: "metode", width: 12 },
-        { header: "subtotal", key: "subtotal", width: 14 },
-        { header: "diskon", key: "diskon", width: 14 },
-        { header: "total", key: "total", width: 14 },
-        { header: "bayar", key: "bayar", width: 14 },
-        { header: "kembali", key: "kembali", width: 14 },
-        { header: "laba", key: "laba", width: 14 },
-      ];
-      tebalkanHeader(wsTx, 11);
-      for (const tx of selesai) {
-        const row = wsTx.addRow([
-          tx.invoice_no ?? "",
-          tx.completed_at ? formatTanggalJam(tx.completed_at) : "",
-          teksAmanExcel(tx.customers?.name ?? "Umum"),
-          teksAmanExcel(tx.profiles?.name ?? ""),
-          tx.payment_method ? LABEL_METODE[tx.payment_method] : "",
-          tx.subtotal,
-          tx.discount_total,
-          tx.total,
-          tx.paid,
-          tx.change_amount,
-          (tx.transaction_items ?? []).reduce(
-            (sum, item) => sum + labaItem(item),
-            0,
-          ) - tx.discount_total,
-        ]);
-        for (let c = 6; c <= 11; c++) row.getCell(c).numFmt = "#,##0";
-      }
-
-      const wsTerlaris = wb.addWorksheet("Produk Terlaris");
-      wsTerlaris.columns = [
-        { header: "produk", key: "produk", width: 36 },
-        { header: "qty", key: "qty", width: 12 },
-        { header: "nilai", key: "nilai", width: 18 },
-      ];
-      tebalkanHeader(wsTerlaris, 3);
-      for (const p of ringkasan.terlaris) {
-        const row = wsTerlaris.addRow([p.nama, p.qty, p.nilai]);
-        row.getCell(3).numFmt = "#,##0";
-      }
-
-      const wsLaba = wb.addWorksheet("Laba per Produk");
-      wsLaba.columns = [
-        { header: "produk", key: "produk", width: 36 },
-        { header: "qty", key: "qty", width: 12 },
-        { header: "omzet", key: "omzet", width: 18 },
-        { header: "modal", key: "modal", width: 18 },
-        { header: "laba", key: "laba", width: 18 },
-      ];
-      tebalkanHeader(wsLaba, 5);
-      for (const p of ringkasan.laba.perProduk) {
-        const row = wsLaba.addRow([
-          teksAmanExcel(p.nama),
-          p.qty,
-          p.omzet,
-          p.modal,
-          p.laba,
-        ]);
-        for (let c = 3; c <= 5; c++) row.getCell(c).numFmt = "#,##0";
-      }
-      const rowDiskon = wsLaba.addRow([
-        "Diskon total transaksi",
-        "",
-        "",
-        "",
-        -ringkasan.laba.diskonTotal,
-      ]);
-      rowDiskon.getCell(5).numFmt = "#,##0";
-      const rowLaba = wsLaba.addRow([
-        "Laba bersih",
-        "",
-        ringkasan.omzet,
-        ringkasan.laba.modal,
-        ringkasan.laba.laba,
-      ]);
-      for (let c = 3; c <= 5; c++) rowLaba.getCell(c).numFmt = "#,##0";
-
+      isiWorkbookLaporan(wb, {
+        labelRentang: labelRentang(rentang),
+        selesai,
+        voids,
+        omzet: ringkasan.omzet,
+        totQty: ringkasan.totQty,
+        perMetode: ringkasan.perMetode,
+        perKasir: ringkasan.perKasir,
+        terlaris: ringkasan.terlaris,
+        laba: ringkasan.laba,
+        nilaiVoid: ringkasan.nilaiVoid,
+      });
       unduhExcel(
         await wb.xlsx.writeBuffer(),
         `laporan-${rentang.dari}_${rentang.sampai}.xlsx`,
@@ -316,6 +203,17 @@ export default function LaporanClient({
     } finally {
       setExportBusy(false); setBusy(false);
     }
+  }
+
+  function cetakLaporan() {
+    // Kelas di body memilih tampilan cetak laporan A4, bukan struk 76mm.
+    document.body.classList.add("cetak-laporan");
+    const bersihkan = () => {
+      document.body.classList.remove("cetak-laporan");
+      window.removeEventListener("afterprint", bersihkan);
+    };
+    window.addEventListener("afterprint", bersihkan);
+    window.print();
   }
 
   return (
@@ -369,6 +267,14 @@ export default function LaporanClient({
           disabled={busy || exportBusy}
         >
           {exportBusy ? <><Spinner /> Mengekspor…</> : "Export Excel"}
+        </button>
+        <button
+          type="button"
+          className="btn"
+          onClick={cetakLaporan}
+          disabled={busy}
+        >
+          Cetak Laporan
         </button>
       </PageHeader>
 
@@ -628,6 +534,67 @@ export default function LaporanClient({
           </tbody>
         </table>
       </div>
+
+      {/* Tampilan cetak A4, hanya muncul saat Cetak Laporan ditekan. */}
+      <section className="laporan-print" aria-hidden="true">
+        <header>
+          <h1>TOKO ELSEA</h1>
+          <p>{settings.store_address}</p>
+          <p>Telp {settings.store_phone}</p>
+          <h2>Laporan Keuangan</h2>
+          <p>Periode: {labelRentang(rentang)} (WIB)</p>
+        </header>
+        <table>
+          <tbody>
+            <tr><td>Omzet</td><td className="num">{formatRupiah(ringkasan.omzet)}</td></tr>
+            <tr><td>Modal terjual</td><td className="num">{formatRupiah(ringkasan.laba.modal)}</td></tr>
+            <tr><td>Diskon total transaksi</td><td className="num">{formatRupiah(ringkasan.laba.diskonTotal)}</td></tr>
+            <tr className="total"><td>Laba bersih</td><td className="num">{formatRupiah(ringkasan.laba.laba)}</td></tr>
+            <tr><td>Jumlah transaksi</td><td className="num">{formatAngka(selesai.length)}</td></tr>
+            <tr><td>Total qty terjual</td><td className="num">{formatAngka(ringkasan.totQty)}</td></tr>
+            <tr><td>Transaksi void</td><td className="num">{formatAngka(voids.length)} ({formatRupiah(ringkasan.nilaiVoid)})</td></tr>
+          </tbody>
+        </table>
+        <h3>Per Metode Bayar</h3>
+        <table>
+          <thead><tr><th>Metode</th><th className="num">Transaksi</th><th className="num">Nilai</th></tr></thead>
+          <tbody>
+            {METODE.map((m) => {
+              const agg = ringkasan.perMetode.get(m) ?? { jumlah: 0, nilai: 0 };
+              return (
+                <tr key={m}><td>{LABEL_METODE[m]}</td><td className="num">{formatAngka(agg.jumlah)}</td><td className="num">{formatRupiah(agg.nilai)}</td></tr>
+              );
+            })}
+          </tbody>
+        </table>
+        <h3>Laba per Produk</h3>
+        <table>
+          <thead><tr><th>Produk</th><th className="num">Qty</th><th className="num">Omzet</th><th className="num">Modal</th><th className="num">Laba</th></tr></thead>
+          <tbody>
+            {ringkasan.laba.perProduk.map((p) => (
+              <tr key={p.productId}><td>{p.nama}</td><td className="num">{formatAngka(p.qty)}</td><td className="num">{formatRupiah(p.omzet)}</td><td className="num">{formatRupiah(p.modal)}</td><td className="num">{formatRupiah(p.laba)}</td></tr>
+            ))}
+            <tr className="total"><td>Laba bersih</td><td className="num">{formatAngka(ringkasan.totQty)}</td><td className="num">{formatRupiah(ringkasan.omzet)}</td><td className="num">{formatRupiah(ringkasan.laba.modal)}</td><td className="num">{formatRupiah(ringkasan.laba.laba)}</td></tr>
+          </tbody>
+        </table>
+        <h3>Transaksi</h3>
+        <table>
+          <thead><tr><th>Invoice</th><th>Waktu</th><th>Pelanggan</th><th>Kasir</th><th>Metode</th><th className="num">Total</th></tr></thead>
+          <tbody>
+            {selesai.map((tx) => (
+              <tr key={tx.id}>
+                <td>{tx.invoice_no ?? "—"}</td>
+                <td>{tx.completed_at ? formatTanggalJam(tx.completed_at) : "—"}</td>
+                <td>{tx.customers?.name ?? "Umum"}</td>
+                <td>{tx.profiles?.name ?? "—"}</td>
+                <td>{tx.payment_method ? LABEL_METODE[tx.payment_method] : "—"}</td>
+                <td className="num">{formatRupiah(tx.total)}</td>
+              </tr>
+            ))}
+            <tr className="total"><td colSpan={5}>Total omzet</td><td className="num">{formatRupiah(ringkasan.omzet)}</td></tr>
+          </tbody>
+        </table>
+      </section>
     </div>
   );
 }

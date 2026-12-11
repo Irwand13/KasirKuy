@@ -1091,3 +1091,49 @@ html.dark .aksi-teks {
 .login-nota .text-ink-soft {
   color: #5a6b61;
 }
+
+/* Laporan keuangan: tampilan cetak A4, hanya saat body.cetak-laporan
+   (tombol Cetak Laporan). Tanpa kelas itu, cetak tetap struk 76mm. */
+.laporan-print {
+  display: none;
+}
+@media print {
+  body.cetak-laporan .receipt-print {
+    display: none;
+  }
+  body.cetak-laporan .laporan-print,
+  body.cetak-laporan .laporan-print * {
+    visibility: visible;
+  }
+  body.cetak-laporan .laporan-print {
+    display: block;
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    page: laporan;
+    color: #000;
+    font-size: 11pt;
+  }
+  .laporan-print header {
+    text-align: center;
+    border-bottom: 2px solid #000;
+    padding-bottom: 8pt;
+    margin-bottom: 12pt;
+  }
+  .laporan-print h1 { font-size: 18pt; font-weight: 800; }
+  .laporan-print h2 { font-size: 14pt; font-weight: 700; margin-top: 8pt; }
+  .laporan-print h3 { font-size: 12pt; font-weight: 700; margin: 14pt 0 4pt; }
+  .laporan-print table { width: 100%; border-collapse: collapse; }
+  .laporan-print th, .laporan-print td {
+    border-bottom: 0.5pt solid #999;
+    padding: 3pt 4pt;
+    text-align: left;
+  }
+  .laporan-print .num { text-align: right; }
+  .laporan-print tr.total td { font-weight: 700; border-top: 1.5pt solid #000; }
+  @page laporan {
+    size: A4;
+    margin: 12mm;
+  }
+}

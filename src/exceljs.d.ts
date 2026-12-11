@@ -39,6 +39,7 @@ declare module "exceljs" {
     rowCount: number;
     addRow(values: (string | number | null)[]): Row;
     getRow(rowNumber: number): Row;
+    getCell(address: string): Cell;
   }
 
   export class Workbook {

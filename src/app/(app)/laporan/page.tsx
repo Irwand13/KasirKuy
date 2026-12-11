@@ -1,5 +1,6 @@
 import { requireOwner } from "@/lib/auth";
 import { hariIniWib } from "@/lib/format";
+import { getSettings } from "@/lib/settings";
 import { createClient } from "@/lib/supabase/server";
 import { rentangHariWib } from "@/lib/tanggal";
 import type { Transaction } from "@/lib/types";
@@ -25,6 +26,7 @@ export default async function LaporanPage() {
       initialTanggal={tanggal}
       initialTransactions={(data ?? []) as unknown as Transaction[]}
       initialError={error?.message ?? null}
+      settings={await getSettings()}
     />
   );
 }
