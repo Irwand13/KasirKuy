@@ -168,6 +168,15 @@ function buatKlien({ url, anonKey, fetchFn }) {
     },
 
     async checkout(token, tx) {
+      // Tanpa clientUuid server tidak bisa mengenali kirim ulang
+      // dan nota yang sama bisa tercatat dua kali. Tolak di sini;
+      // penanda dibuat sekali saat nota dibuat (sinkron.js).
+      if (!tx.clientUuid)
+        throw new GalatSupabase(
+          "Nota offline tidak punya penanda unik, pengiriman ditahan supaya tidak tercatat dobel.",
+          400,
+          false,
+        );
       return panggil("/rest/v1/rpc/checkout", {
         method: "POST",
         token,

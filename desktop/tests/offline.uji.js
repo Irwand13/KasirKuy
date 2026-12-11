@@ -258,7 +258,7 @@ test("429/5xx saat sinkron: tetap menunggu dengan jadwal coba lagi", async () =>
   });
   const keadaan = await mesin.kirimAntrean();
   assert.equal(mesin.data.antrean[0].status, "menunggu");
-  assert.ok(keadaan.cobaLagiPada > Date.now() - 86400000);
+  assert.ok(keadaan.cobaLagiPada > new Date("2026-12-09T03:00:00Z").getTime());
   assert.match(keadaan.terakhirGalat, /dicoba lagi otomatis/);
 });
 
@@ -444,4 +444,159 @@ test("refresh token ditolak: identitas bertahan, kasiran offline tetap jalan", a
   assert.equal(tx.status, "menunggu");
   // Dibuka lagi pun identitas masih ada tanpa login.
   assert.equal(new Penyimpanan(folder, null).sesi.profil.name, "ADMIN");
+});
+
+test("simpan gagal saat buat nota: batal total, Bayar lagi tidak dobel", async () => {
+  const { mesin, penyimpanan } = mesinContoh(klienMati);
+  const simpanAsli = penyimpanan.simpanData.bind(penyimpanan);
+  let gagalSekali = true;
+  penyimpanan.simpanData = () => {
+    if (gagalSekali) {
+      gagalSekali = false;
+      throw new Error("Gagal menyimpan data di perangkat ini (ENOSPC).");
+    }
+    return simpanAsli();
+  };
+  const isian = {
+    customerId: "c2",
+    items: [{ productId: "p1", qty: 2, discountPerUnit: 0 }],
+    discountTotal: 0, paid: 156000, paymentMethod: "tunai",
+  };
+  assert.throws(() => mesin.buatTransaksi(isian), /ENOSPC/);
+  // Nota pertama tidak hidup di memori, stok dan urutan utuh.
+  assert.equal(mesin.data.antrean.length, 0);
+  assert.equal(mesin.data.katalog.products[0].stock_good, 10);
+  assert.equal(mesin.data.katalog.products[0].stock_tersedia, 8);
+  // Kasir menekan Bayar lagi: tepat satu nota, nomor OFL pertama.
+  const tx = mesin.buatTransaksi(isian);
+  assert.equal(mesin.data.antrean.length, 1);
+  assert.equal(tx.nomorSementara, "OFL-261209-0001");
+});
+
+test("nota lama tanpa clientUuid: diberi penanda sekali, kirim ulang satu transaksi", async () => {
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), "kasirkuy-uji-"));
+  const penyimpanan = new Penyimpanan(folder, null);
+  penyimpanan.simpanSesi({
+    accessToken: "token", refreshToken: "refresh",
+    expiresAt: Date.now() + 3600000, userId: "u1",
+    email: "kasir@elsea.local", profil: { name: "ADMIN", role: "owner" },
+  });
+  // Antrean warisan versi lama: belum ada clientUuid.
+  penyimpanan.data.antrean = [{
+    nomorSementara: "OFL-261208-0003",
+    dibuatPada: "2026-12-08T03:00:00Z",
+    customerId: null, customerName: "Umum", customerType: "umum",
+    cashierName: "ADMIN",
+    items: [{ productId: "p1", name: "WAROK BIRU 5KG", priceMaster: 78000, qty: 1, discountPerUnit: 0 }],
+    discountTotal: 0, subtotal: 78000, total: 78000, paid: 78000, change: 0,
+    paymentMethod: "tunai", status: "menunggu", invoiceFinal: null,
+    transactionId: null, alasanGagal: null, percobaan: 0, terakhirCoba: null,
+  }];
+  penyimpanan.simpanData();
+
+  // Server tiruan yang idempoten per clientUuid seperti migrasi 0011:
+  // kiriman pertama tercatat lalu jawabannya hilang di jaringan.
+  const tercatat = new Map();
+  let panggilan = 0;
+  const klien = {
+    checkout: async (_token, tx) => {
+      panggilan++;
+      if (!tercatat.has(tx.clientUuid))
+        tercatat.set(tx.clientUuid, {
+          invoice_no: "PJF1-261208-00007", transaction_id: "tx-server-1",
+        });
+      if (panggilan === 1)
+        throw new GalatSupabase("Tidak tersambung ke server.", 0, true);
+      return { ...tercatat.get(tx.clientUuid), sudah_ada: panggilan > 1 };
+    },
+    katalog: async () => ({ products: [], customers: [], pengaturanMentah: {} }),
+  };
+  const mesin = new MesinSinkron({
+    penyimpanan, klien,
+    sekarang: () => new Date("2026-12-09T03:00:00Z"),
+    buatUuid: () => "11111111-1111-4111-8111-111111111111",
+  });
+  const penanda = mesin.data.antrean[0].clientUuid;
+  assert.equal(penanda, "11111111-1111-4111-8111-111111111111");
+  // Penanda tersimpan di disk, bukan cuma di memori.
+  assert.equal(new Penyimpanan(folder, null).data.antrean[0].clientUuid, penanda);
+
+  await mesin.kirimAntrean({ paksa: true });
+  assert.equal(mesin.data.antrean[0].status, "menunggu");
+  await mesin.kirimAntrean({ paksa: true });
+  assert.equal(panggilan, 2);
+  assert.equal(tercatat.size, 1);
+  assert.equal(mesin.data.antrean[0].status, "terkirim");
+  assert.equal(mesin.data.antrean[0].invoiceFinal, "PJF1-261208-00007");
+  assert.equal(mesin.data.antrean[0].clientUuid, penanda);
+});
+
+test("entri antrean ganda clientUuid sama: checkout hanya sekali", async () => {
+  let panggilan = 0;
+  const klien = {
+    checkout: async () => {
+      panggilan++;
+      return { invoice_no: "PJF1-261209-00042", transaction_id: "tx-server" };
+    },
+    katalog: async () => ({ products: [], customers: [], pengaturanMentah: {} }),
+  };
+  const { mesin } = mesinContoh(klien);
+  const tx = mesin.buatTransaksi({
+    customerId: "c2",
+    items: [{ productId: "p1", qty: 1, discountPerUnit: 0 }],
+    discountTotal: 0, paid: 78000, paymentMethod: "tunai",
+  });
+  mesin.data.antrean.push({ ...tx, items: [...tx.items] });
+  await mesin.kirimAntrean();
+  assert.equal(panggilan, 1);
+  assert.ok(mesin.data.antrean.every((t) => t.status === "terkirim"));
+  assert.ok(mesin.data.antrean.every((t) => t.invoiceFinal === "PJF1-261209-00042"));
+});
+
+test("simpan gagal sesudah checkout sukses: tidak melempar, tidak kirim ulang", async () => {
+  let panggilan = 0;
+  const klien = {
+    checkout: async () => {
+      panggilan++;
+      return { invoice_no: "PJF1-261209-00042", transaction_id: "tx-server" };
+    },
+    katalog: async () => ({ products: [], customers: [], pengaturanMentah: {} }),
+  };
+  const { mesin, penyimpanan } = mesinContoh(klien);
+  mesin.buatTransaksi({
+    customerId: "c2",
+    items: [{ productId: "p1", qty: 1, discountPerUnit: 0 }],
+    discountTotal: 0, paid: 78000, paymentMethod: "tunai",
+  });
+  const simpanAsli = penyimpanan.simpanData.bind(penyimpanan);
+  let hitungSimpan = 0;
+  penyimpanan.simpanData = () => {
+    hitungSimpan++;
+    // Simpan percobaan lolos, simpan status terkirim gagal.
+    if (hitungSimpan === 2)
+      throw new Error("Gagal menyimpan data di perangkat ini (EPERM).");
+    return simpanAsli();
+  };
+  const keadaan = await mesin.kirimAntrean();
+  assert.equal(panggilan, 1);
+  assert.equal(mesin.data.antrean[0].status, "terkirim");
+  assert.match(keadaan.terakhirGalat, /EPERM/);
+  penyimpanan.simpanData = simpanAsli;
+  await mesin.kirimAntrean({ paksa: true });
+  assert.equal(panggilan, 1);
+});
+
+test("checkout tanpa clientUuid ditolak klien sebelum ke server", async () => {
+  const { buatKlien } = require("../offline/supabase");
+  let dipanggil = 0;
+  const klien = buatKlien({
+    url: "https://contoh.invalid",
+    anonKey: "anon",
+    fetchFn: async () => { dipanggil++; throw new Error("tidak boleh sampai sini"); },
+  });
+  await assert.rejects(
+    klien.checkout("token", { items: [], customerId: null }),
+    /penanda unik/,
+  );
+  assert.equal(dipanggil, 0);
 });

@@ -23,6 +23,47 @@ class MesinSinkron {
     // alasannya, supaya antrean tidak macet tanpa kabar.
     this.cobaLagiPada = null;
     this.alasanTunda = null;
+    this.perbaikiAntreanLama();
+  }
+
+  // Nota antrean lama (sebelum penanda idempotency ada, atau
+  // penandanya rusak) diberi clientUuid sekali di sini lalu
+  // disimpan, supaya setiap kirim ulang memakai penanda yang sama
+  // dan server mengenali nota yang sama (migrasi 0011). Nota yang
+  // sudah terkirim tidak diubah: penandanya sudah tercatat server.
+  perbaikiAntreanLama() {
+    const polaUuid =
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+    let berubah = false;
+    for (const tx of this.data.antrean) {
+      if (tx.status === "terkirim") continue;
+      if (!tx.clientUuid || !polaUuid.test(tx.clientUuid)) {
+        tx.clientUuid = this.buatUuid();
+        berubah = true;
+      }
+    }
+    if (berubah) {
+      try {
+        this.penyimpanan.simpanData();
+      } catch (e) {
+        // Penanda tetap dipakai sesi ini; simpan berikutnya
+        // (buat transaksi/kirim antrean) mencoba lagi.
+        this.terakhirGalat = e.message;
+      }
+    }
+  }
+
+  // Simpan yang tidak melempar: kegagalan simpan sesudah server
+  // mencatat transaksi tidak boleh terbaca sebagai transaksi
+  // gagal, dan kirim ulang aman karena clientUuid sama.
+  simpanAman() {
+    try {
+      this.penyimpanan.simpanData();
+      return true;
+    } catch (e) {
+      this.terakhirGalat = e.message;
+      return false;
+    }
   }
 
   get data() {
@@ -241,6 +282,14 @@ class MesinSinkron {
       paymentMethod: isian.paymentMethod,
     });
 
+    const stokSebelum = items.map((item) => {
+      const produk = produkById.get(item.productId);
+      return {
+        produk,
+        stock_good: produk.stock_good,
+        stock_tersedia: produk.stock_tersedia,
+      };
+    });
     for (const item of items) {
       const produk = produkById.get(item.productId);
       produk.stock_good = Math.max(0, produk.stock_good - item.qty);
@@ -250,7 +299,23 @@ class MesinSinkron {
       );
     }
     this.data.antrean.push(tx);
-    this.penyimpanan.simpanData();
+    try {
+      this.penyimpanan.simpanData();
+    } catch (e) {
+      // Simpan gagal: nota belum tercatat di perangkat. Batalkan
+      // seluruhnya (antrean, stok, urutan OFL) supaya kasir yang
+      // menekan Bayar lagi tidak membuat nota kedua untuk
+      // penjualan yang sama sementara nota pertama masih hidup
+      // di memori dan ikut terkirim nanti.
+      this.data.antrean.pop();
+      for (const s of stokSebelum) {
+        s.produk.stock_good = s.stock_good;
+        s.produk.stock_tersedia = s.stock_tersedia;
+      }
+      if (urutan <= 1) delete this.data.urutanOfl[kunci];
+      else this.data.urutanOfl[kunci] = urutan - 1;
+      throw e;
+    }
     return tx;
   }
 
@@ -273,11 +338,34 @@ class MesinSinkron {
       return this.keadaan();
     this.sedangKirim = true;
     let adaTerkirim = false;
+    let simpanGagal = false;
+    // Entri antrean ganda ber-clientUuid sama (mis. berkas data
+    // tersalin) adalah nota yang sama: yang kedua tidak dikirim
+    // lagi, cukup disamakan statusnya dengan yang pertama.
+    const sudahTerkirim = new Map(
+      this.data.antrean
+        .filter((t) => t.status === "terkirim" && t.clientUuid)
+        .map((t) => [t.clientUuid, t]),
+    );
     try {
       for (const tx of this.data.antrean) {
         if (tx.status !== "menunggu") continue;
+        const kembar = tx.clientUuid && sudahTerkirim.get(tx.clientUuid);
+        if (kembar) {
+          tx.status = "terkirim";
+          tx.invoiceFinal = kembar.invoiceFinal;
+          tx.transactionId = kembar.transactionId;
+          tx.alasanGagal = null;
+          adaTerkirim = true;
+          this.simpanAman();
+          continue;
+        }
         tx.percobaan += 1;
         tx.terakhirCoba = this.sekarang().toISOString();
+        // Catat percobaan ke disk sebelum mengirim. Gagal simpan
+        // berarti keadaan lokal tidak bisa dipercaya: berhenti,
+        // nota tetap menunggu, jangan kirim dalam keadaan buta.
+        if (!this.simpanAman()) break;
         try {
           const token = await this.tokenSegar();
           const hasil = await this.klien.checkout(token, tx);
@@ -286,6 +374,7 @@ class MesinSinkron {
           tx.transactionId = hasil.transaction_id;
           tx.alasanGagal = null;
           adaTerkirim = true;
+          if (tx.clientUuid) sudahTerkirim.set(tx.clientUuid, tx);
         } catch (e) {
           if (e.jenis === "sesi") {
             // Bukan salah transaksinya: tetap menunggu, berhenti
@@ -293,7 +382,7 @@ class MesinSinkron {
             this.perluLoginUlang = true;
             this.terakhirGalat =
               "Sesi login sudah berakhir. Kasiran offline tetap jalan; login lagi saat internet ada, antrean tetap menunggu dan terkirim sesudah login.";
-            this.penyimpanan.simpanData();
+            this.simpanAman();
             break;
           }
           if (e.jenis === "sementara" || e.jaringan) {
@@ -312,20 +401,29 @@ class MesinSinkron {
                 timeZone: "Asia/Jakarta",
               }) +
               " WIB.";
-            this.penyimpanan.simpanData();
+            this.simpanAman();
             break;
           }
           tx.status = "gagal";
           tx.alasanGagal = e.message;
         }
-        this.penyimpanan.simpanData();
+        // Gagal simpan sesudah server menjawab tidak melempar:
+        // status di memori tetap benar, dan bila aplikasi dibuka
+        // lagi nota terkirim ulang dengan clientUuid yang sama
+        // sehingga server mengembalikan invoice yang sama.
+        if (!this.simpanAman()) simpanGagal = true;
       }
       if (adaTerkirim) {
-        this.terakhirGalat = null;
-        this.cobaLagiPada = null;
-        this.alasanTunda = null;
+        if (!simpanGagal) {
+          this.terakhirGalat = null;
+          this.cobaLagiPada = null;
+          this.alasanTunda = null;
+        }
         // Samakan stok lokal dengan server sesudah terkirim.
+        // Pesan gagal simpan jangan tertimpa hasil segarkan.
+        const galatSimpan = simpanGagal ? this.terakhirGalat : null;
         await this.segarkanKatalog().catch(() => {});
+        if (galatSimpan) this.terakhirGalat = galatSimpan;
       }
       return this.keadaan();
     } finally {
@@ -334,6 +432,7 @@ class MesinSinkron {
   }
 
   cobaLagi(clientUuid) {
+    if (!clientUuid) return this.keadaan();
     const tx = this.data.antrean.find((t) => t.clientUuid === clientUuid);
     if (tx && tx.status === "gagal") {
       tx.status = "menunggu";
@@ -346,6 +445,7 @@ class MesinSinkron {
   // Buang transaksi gagal atas keputusan owner: stok lokal yang
   // sempat berkurang dikembalikan ke katalog.
   buangGagal(clientUuid) {
+    if (!clientUuid) return this.keadaan();
     const idx = this.data.antrean.findIndex((t) => t.clientUuid === clientUuid);
     if (idx < 0) return this.keadaan();
     const tx = this.data.antrean[idx];
