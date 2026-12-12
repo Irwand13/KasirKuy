@@ -419,8 +419,6 @@
       opsi && opsi.potong
         ? [
             { text: "", size: "normal" },
-            { text: "", size: "normal" },
-            { text: "", size: "normal" },
             ...buatBarisKop(pengaturan),
           ]
         : [];

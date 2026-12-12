@@ -122,8 +122,6 @@ export function buildEscPosBytes(
   const kopBerikutnya = opsi?.potong
     ? [
         { text: "", size: "normal" as const },
-        { text: "", size: "normal" as const },
-        { text: "", size: "normal" as const },
         ...buildKopLines(settings),
       ]
     : [];
@@ -151,7 +149,7 @@ export function buildEscPosBytes(
   }
   push(0x1b, 0x21, 0x01); // kembali Font B normal
   // Autocutter mati atas permintaan Irwand 2026-12-12: sobek manual
-  // di jarak 3 baris antara footer dan kop berikutnya. Nota titipan
+  // di jarak 1 baris antara footer dan kop berikutnya. Nota titipan
   // tanpa umpan tambahan supaya detail berikutnya mepet kopnya.
   if (!opsi?.potong) push(0x1b, 0x64, 5);
   return new Uint8Array(bytes);
