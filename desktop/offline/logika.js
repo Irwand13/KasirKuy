@@ -319,7 +319,7 @@
       tengah(String(pengaturan.store_address).toUpperCase(), "normal");
     if (pengaturan.store_phone) tengah(pengaturan.store_phone, "normal");
     tengah(
-      ukuranHeader === "sangat_besar" ? "I N V O I C E" : "INVOICE",
+      "INVOICE",
       ukuranHeader,
       true,
     );
@@ -412,7 +412,11 @@
   // Kasir langsung sobek manual; autocutter (GS V) hanya nota
   // titipan antrean, opsi potong, sama seperti web.
   function buatByteEscPos(pengaturan, data, opsi) {
-    const baris = buatBarisNota(pengaturan, data);
+    const barisNota = buatBarisNota(pengaturan, data, {
+      lewatiKop: Boolean(opsi && opsi.potong && opsi.kopSudahTercetak),
+    });
+    const kopBerikutnya = opsi && opsi.potong ? buatBarisKop(pengaturan) : [];
+    const baris = [...barisNota, ...kopBerikutnya];
     const byte = [];
     const dorongTeks = (teks) => {
       for (const ch of keAscii(teks)) byte.push(ch.charCodeAt(0));

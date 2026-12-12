@@ -56,11 +56,23 @@ describe("byte ESC/POS TM-U220B", () => {
     expect(Buffer.from(bytes).toString("latin1")).toContain("\x1b!\x19"); // ESC ! sangat besar + bold
   });
 
-  it("nota antrean tidak dipotong, sobek manual seperti kasir", () => {
+  it("nota antrean: kop berikutnya langsung sesudah footer, tanpa cut", () => {
     const antrean = buildEscPosBytes(DEFAULT_SETTINGS, data, { potong: true });
     expect([...antrean.slice(-3)]).toEqual([0x1b, 0x64, 5]);
     const teks = textLines(antrean).join("\n");
-    expect(teks.match(/ELSEA GROSIR/g)).toHaveLength(1);
+    expect(teks.match(/ELSEA GROSIR/g)).toHaveLength(2);
+    expect(teks.lastIndexOf("ELSEA GROSIR")).toBeGreaterThan(
+      teks.indexOf("Terimakasih"),
+    );
+    const berikut = buildEscPosBytes(DEFAULT_SETTINGS, data, {
+      potong: true,
+      kopSudahTercetak: true,
+    });
+    const teksBerikut = textLines(berikut).join("\n");
+    expect(teksBerikut.match(/ELSEA GROSIR/g)).toHaveLength(1);
+    expect(teksBerikut.indexOf("ELSEA GROSIR")).toBeGreaterThan(
+      teksBerikut.indexOf("Terimakasih"),
+    );
   });
 
   it("semua baris teks maks 40 kolom, pemisah tepat 40", () => {
@@ -77,7 +89,7 @@ describe("byte ESC/POS TM-U220B", () => {
     expect(raw).not.toContain("\x1ba");
     expect(raw).not.toContain("\x1d!");
     expect(raw).toContain(`${" ".repeat(14)}ELSEA GROSIR\n`);
-    expect(raw).toContain("I N V O I C E");
+    expect(raw).toContain("INVOICE");
     const kop = textLines(bytes)[0];
     expect(kop.trim()).toBe("ELSEA GROSIR");
     const padKiri = kop.length - kop.trimStart().length;

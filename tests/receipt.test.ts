@@ -95,7 +95,7 @@ describe("format struk 40 kolom", () => {
   });
 
   it("kop dan INVOICE sangat besar tebal center meniru nota lama", () => {
-    const invoice = lines.find((l) => l.text.trim() === "I N V O I C E");
+    const invoice = lines.find((l) => l.text.trim() === "INVOICE");
     expect(lines[0].bold).toBe(true);
     expect(lines[0].size).toBe("sangat_besar");
     expect(invoice?.bold).toBe(true);

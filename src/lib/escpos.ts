@@ -1,4 +1,5 @@
 import {
+  buildKopLines,
   buildReceiptLines,
   type ReceiptData,
 } from "./receipt";
@@ -112,7 +113,14 @@ export function buildEscPosBytes(
   data: ReceiptData,
   opsi?: { potong?: boolean; kopSudahTercetak?: boolean },
 ): Uint8Array {
-  const semuaBaris = buildReceiptLines(settings, data);
+  const barisNota = buildReceiptLines(settings, data, {
+    lewatiKop: Boolean(opsi?.potong && opsi?.kopSudahTercetak),
+  });
+  // Nota titipan: sesudah footer langsung cetak kop nota berikutnya
+  // (tanpa autocutter, sobek manual di antara footer dan kop itu).
+  // Nota titipan berikutnya tinggal detailnya, kop dilewati.
+  const kopBerikutnya = opsi?.potong ? buildKopLines(settings) : [];
+  const semuaBaris = [...barisNota, ...kopBerikutnya];
   const bytes: number[] = [];
   const push = (...values: number[]) => bytes.push(...values);
   const pushText = (text: string) => {
@@ -135,8 +143,7 @@ export function buildEscPosBytes(
     push(0x0a); // LF
   }
   push(0x1b, 0x21, 0x01); // kembali Font B normal
-  // Fitur autocutter dimatikan atas permintaan Irwand
-  // 2026-12-12: semua nota sobek manual.
+  // Autocutter mati atas permintaan Irwand 2026-12-12: sobek manual.
   push(0x1b, 0x64, 5); // ESC d 5: feed 5 baris
   return new Uint8Array(bytes);
 }

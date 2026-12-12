@@ -242,7 +242,7 @@ export function buildKopLines(settings: StoreSettings): ReceiptLine[] {
     tengah(settings.store_address.toUpperCase(), "normal");
   if (settings.store_phone) tengah(settings.store_phone, "normal");
   tengah(
-    settings.receipt_font_header === "sangat_besar" ? "I N V O I C E" : "INVOICE",
+    "INVOICE",
     settings.receipt_font_header,
     true,
   );
