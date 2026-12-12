@@ -31,8 +31,11 @@ function textLines(bytes: Uint8Array): string[] {
   for (let i = 0; i < bytes.length; i++) {
     const b = bytes[i];
     if (b === 0x1b) {
-      // ESC @ = 2 byte; ESC E/d + parameter = 3 byte.
+      // ESC @ = 2 byte; ESC E/M/d + parameter = 3 byte.
       i += bytes[i + 1] === 0x40 ? 1 : 2;
+    } else if (b === 0x1d) {
+      // GS ! + parameter = 3 byte; GS V 66 0 = 4 byte.
+      i += bytes[i + 1] === 0x56 ? 3 : 2;
     } else if (b === 0x0a) {
       lines.push(current);
       current = "";
@@ -50,13 +53,12 @@ describe("byte ESC/POS TM-U220B", () => {
   it("nota kasir diawali ESC @, diakhiri feed sobek manual tanpa potong", () => {
     expect([...bytes.slice(0, 2)]).toEqual([0x1b, 0x40]);
     expect([...bytes.slice(-3)]).toEqual([0x1b, 0x64, 5]);
-    expect(bytes.includes(0x1d)).toBe(false);
+    expect(bytes.includes(0x1d)).toBe(true); // GS ! ukuran kop/TOTAL
   });
 
   it("nota antrean diakhiri feed lalu perintah potong", () => {
     const antrean = buildEscPosBytes(DEFAULT_SETTINGS, data, { potong: true });
-    expect([...antrean.slice(-7)]).toEqual([0x1b, 0x64, 3, 0x1d, 0x56, 66, 0]);
-    expect([...antrean].filter((b) => b === 0x1d)).toHaveLength(1);
+    expect([...antrean.slice(-7)]).toEqual([0x1b, 0x64, 8, 0x1d, 0x56, 66, 0]);
   });
 
   it("semua baris teks maks 40 kolom, pemisah tepat 40", () => {
@@ -67,22 +69,20 @@ describe("byte ESC/POS TM-U220B", () => {
     for (const sep of separators) expect(sep).toHaveLength(40);
   });
 
-  it("kop center pad spasi, tanpa ESC !", () => {
+  it("kop besar center pad spasi meniru nota lama, tanpa ESC a/ESC !", () => {
     const raw = Buffer.from(bytes).toString("latin1");
-    // Dilarang: GS !, ESC a, dan ESC ! — terbukti menggeser baris
-    // TM-U220B di cetak fisik. Byte hanya ESC @, ESC E, ESC d.
-    expect(raw).not.toContain("\x1d!");
+    expect(raw).toContain("\x1d!\x11");
     expect(raw).not.toContain("\x1ba");
     expect(raw).not.toContain("\x1b!");
     expect(raw).toContain("\x1bE\x01");
-    expect(raw).toContain(`${" ".repeat(14)}ELSEA GROSIR\n`);
-    expect(raw).toContain(`${" ".repeat(16)}INVOICE\n`);
+    expect(raw).toContain(`${" ".repeat(4)}ELSEA GROSIR\n`);
+    expect(raw).toContain("I N V O I C E");
     const kop = textLines(bytes)[0];
     expect(kop.trim()).toBe("ELSEA GROSIR");
     const padKiri = kop.length - kop.trimStart().length;
-    expect(padKiri).toBe(14);
+    expect(padKiri).toBe(4);
     const totalLine = textLines(bytes).find((l) => l.startsWith("TOTAL"));
-    expect(totalLine).toHaveLength(40);
+    expect(totalLine).toHaveLength(20);
     expect(totalLine?.endsWith("15.198.000")).toBe(true);
     const bayar = textLines(bytes).find((l) => l.startsWith("BAYAR"));
     expect(bayar).toHaveLength(40);
@@ -103,7 +103,7 @@ describe("byte ESC/POS TM-U220B", () => {
 
   it("teks murni ASCII, karakter khusus ditransliterasi", () => {
     for (const b of bytes) {
-      expect(b === 0x0a || b === 0x1b || (b >= 0x20 && b <= 0x7e) || b === 0x00 || b === 0x01 || b === 0x05).toBe(true);
+      expect(b === 0x0a || b === 0x1b || b === 0x1d || (b >= 0x20 && b <= 0x7e) || b === 0x00 || b === 0x01 || b === 0x05 || b === 0x11).toBe(true);
     }
     expect(toAscii("25KG — EDISI × PANEN é")).toBe("25KG - EDISI x PANEN e");
     const gabungan = textLines(bytes).join(" ");
@@ -113,7 +113,12 @@ describe("byte ESC/POS TM-U220B", () => {
 
 describe("ukuran huruf ESC/POS", () => {
   it("semua normal: tanpa perintah ukuran, byte lama persis", () => {
-    const raw = Buffer.from(buildEscPosBytes(DEFAULT_SETTINGS, data)).toString("latin1");
+    const normal = {
+      ...DEFAULT_SETTINGS,
+      receipt_font_header: "normal" as const,
+      receipt_font_total: "normal" as const,
+    };
+    const raw = Buffer.from(buildEscPosBytes(normal, data)).toString("latin1");
     expect(raw).not.toContain("\x1bM");
     expect(raw).not.toContain("\x1d!");
   });

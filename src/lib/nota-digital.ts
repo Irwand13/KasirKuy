@@ -38,12 +38,12 @@ export function barisNotaDigital(
     { jenis: "kop", teks: settings.store_name, skala: skalaHeader },
   ];
   for (const header of [settings.receipt_header_1, settings.receipt_header_2]) {
-    if (header) baris.push({ jenis: "tengah", teks: header, skala: skalaHeader });
+    if (header) baris.push({ jenis: "tengah", teks: header });
   }
   if (settings.store_address)
-    baris.push({ jenis: "tengah", teks: settings.store_address, skala: skalaHeader });
+    baris.push({ jenis: "tengah", teks: settings.store_address.toUpperCase() });
   if (settings.store_phone)
-    baris.push({ jenis: "tengah", teks: settings.store_phone, skala: skalaHeader });
+    baris.push({ jenis: "tengah", teks: settings.store_phone });
   baris.push({ jenis: "jarak", tinggi: 10 });
   baris.push({ jenis: "tengah", teks: "INVOICE", tebal: true, skala: skalaHeader });
   baris.push({ jenis: "garis" });
@@ -78,14 +78,13 @@ export function barisNotaDigital(
   baris.push({ jenis: "garis" });
 
   const totQty = data.items.reduce((sum, i) => sum + i.qty, 0);
-  baris.push({ jenis: "pasangan", kiri: "Sub Total :", kanan: formatAngka(data.subtotal), skala: skalaTotal });
-  baris.push({ jenis: "pasangan", kiri: "Tot Qty :", kanan: formatAngka(totQty), skala: skalaTotal });
+  baris.push({ jenis: "pasangan", kiri: "Sub Total :", kanan: formatAngka(data.subtotal) });
+  baris.push({ jenis: "pasangan", kiri: "Tot Qty :", kanan: formatAngka(totQty) });
   if (data.discountTotal > 0)
     baris.push({
       jenis: "pasangan",
       kiri: "Diskon :",
       kanan: formatAngka(data.discountTotal),
-      skala: skalaTotal,
     });
   baris.push({
     jenis: "pasangan",
@@ -95,8 +94,8 @@ export function barisNotaDigital(
     besar: true,
     skala: skalaTotal,
   });
-  baris.push({ jenis: "pasangan", kiri: "BAYAR :", kanan: formatAngka(data.paid), skala: skalaTotal });
-  baris.push({ jenis: "pasangan", kiri: "KEMBALI :", kanan: formatAngka(data.change), skala: skalaTotal });
+  baris.push({ jenis: "pasangan", kiri: "BAYAR :", kanan: formatAngka(data.paid) });
+  baris.push({ jenis: "pasangan", kiri: "KEMBALI :", kanan: formatAngka(data.change) });
   baris.push({ jenis: "garis" });
 
   for (const footer of [settings.receipt_footer_1, settings.receipt_footer_2]) {

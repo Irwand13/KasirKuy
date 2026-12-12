@@ -17,9 +17,9 @@
     store_phone: "085854634726",
     receipt_header_1: "",
     receipt_header_2: "",
-    receipt_font_header: "normal",
+    receipt_font_header: "sangat_besar",
     receipt_font_items: "normal",
-    receipt_font_total: "normal",
+    receipt_font_total: "sangat_besar",
     receipt_footer_1: "Terimakasih Atas Kunjungan Anda",
     receipt_footer_2: "Brg Yg Sdh Dibeli Tdk Dpt Dikembalikan",
     paper_width_mm: 76,
@@ -296,7 +296,7 @@
     if (ukuran === "besar")
       return Math.max(20, Math.round((kolomNormal * 33) / 40));
     if (ukuran === "sangat_besar")
-      return Math.max(12, Math.floor(kolomUntukUkuran("besar", kolomNormal) / 2));
+      return Math.max(12, Math.floor(kolomNormal / 2));
     return kolomNormal;
   }
 
@@ -325,11 +325,16 @@
       pengaturan.receipt_header_1,
       pengaturan.receipt_header_2,
     ]) {
-      if (header) tengah(header, ukuranHeader);
+      if (header) tengah(header, "normal");
     }
-    if (pengaturan.store_address) tengah(pengaturan.store_address, ukuranHeader);
-    if (pengaturan.store_phone) tengah(pengaturan.store_phone, ukuranHeader);
-    tengah("INVOICE", ukuranHeader, true);
+    if (pengaturan.store_address)
+      tengah(String(pengaturan.store_address).toUpperCase(), "normal");
+    if (pengaturan.store_phone) tengah(pengaturan.store_phone, "normal");
+    tengah(
+      ukuranHeader === "sangat_besar" ? "I N V O I C E" : "INVOICE",
+      ukuranHeader,
+      true,
+    );
     pasangan(data.invoiceNo, data.customerName, "normal");
     pasangan(data.cashierName, formatTanggalJam(data.dateIso), "normal");
     pemisah();
@@ -351,13 +356,13 @@
     pemisah();
 
     const totQty = data.items.reduce((j, i) => j + i.qty, 0);
-    pasangan("Sub Total :", formatAngka(data.subtotal), ukuranTotal);
-    pasangan("Tot Qty :", formatAngka(totQty), ukuranTotal);
+    pasangan("Sub Total :", formatAngka(data.subtotal), "normal");
+    pasangan("Tot Qty :", formatAngka(totQty), "normal");
     if (data.discountTotal > 0)
-      pasangan("Diskon :", formatAngka(data.discountTotal), ukuranTotal);
+      pasangan("Diskon :", formatAngka(data.discountTotal), "normal");
     pasangan("TOTAL :", formatAngka(data.total), ukuranTotal, true);
-    pasangan("BAYAR :", formatAngka(data.paid), ukuranTotal);
-    pasangan("KEMBALI :", formatAngka(data.change), ukuranTotal);
+    pasangan("BAYAR :", formatAngka(data.paid), "normal");
+    pasangan("KEMBALI :", formatAngka(data.change), "normal");
     pemisah();
 
     for (const kaki of [pengaturan.receipt_footer_1, pengaturan.receipt_footer_2]) {
@@ -394,7 +399,7 @@
     for (const b of baris) {
       const mauUkuran = b.size || "normal";
       if (mauUkuran !== ukuran) {
-        byte.push(0x1b, 0x4d, mauUkuran === "normal" ? 1 : 0);
+        byte.push(0x1b, 0x4d, mauUkuran === "besar" ? 0 : 1);
         byte.push(0x1d, 0x21, mauUkuran === "sangat_besar" ? 0x11 : 0x00);
         ukuran = mauUkuran;
       }
@@ -412,7 +417,7 @@
       byte.push(0x1d, 0x21, 0x00);
     }
     if (opsi?.potong) {
-      byte.push(0x1b, 0x64, 3);
+      byte.push(0x1b, 0x64, 8);
       byte.push(0x1d, 0x56, 66, 0);
     } else {
       byte.push(0x1b, 0x64, 5);

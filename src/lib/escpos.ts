@@ -124,9 +124,9 @@ export function buildEscPosBytes(
   for (const line of lines) {
     const mauUkuran = line.size ?? "normal";
     if (mauUkuran !== ukuran) {
-      // besar = Font A (ESC M 0); sangat besar = Font A + dobel
+      // besar = Font A (ESC M 0); sangat besar = Font B + dobel
       // lebar dan tinggi (GS ! 0x11); normal = Font B (ESC M 1).
-      push(0x1b, 0x4d, mauUkuran === "normal" ? 1 : 0);
+      push(0x1b, 0x4d, mauUkuran === "besar" ? 0 : 1);
       push(0x1d, 0x21, mauUkuran === "sangat_besar" ? 0x11 : 0x00);
       ukuran = mauUkuran;
     }
@@ -144,9 +144,10 @@ export function buildEscPosBytes(
     push(0x1d, 0x21, 0x00);
   }
   if (opsi?.potong) {
-    // Nota antrean: umpan lalu autocutter memotong (GS V 66 0),
-    // nota berikutnya mulai di kertas baru.
-    push(0x1b, 0x64, 3); // ESC d 3: feed 3 baris
+    // Nota antrean: umpan jauh dulu supaya footer melewati pisau,
+    // baru autocutter memotong (GS V 66 0). Feed 3 baris terbukti
+    // memotong footer di cetak fisik 2026-12-12.
+    push(0x1b, 0x64, 8); // ESC d 8: feed 8 baris
     push(0x1d, 0x56, 66, 0); // GS V: potong kertas
   } else {
     // Transaksi kasir: sobek manual seperti biasa.

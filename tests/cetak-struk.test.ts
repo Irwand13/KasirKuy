@@ -80,15 +80,15 @@ describe("kesamaan jalur cetak checkout dan cetak ulang", () => {
       receiptDataDariTransaksi(tx),
     );
     expect([...byteCetakUlang]).toEqual([...byteCheckout]);
-    // Inisialisasi state printer di awal aliran, tanpa justification,
-    // GS !, dan ESC !; kop center, BAYAR rata kanan.
+    // Inisialisasi state printer di awal aliran, tanpa justification
+    // dan ESC !; GS ! hanya untuk ukuran kop/TOTAL.
     expect([...byteCetakUlang.slice(0, 2)]).toEqual([0x1b, 0x40]);
     const raw = Buffer.from(byteCetakUlang).toString("latin1");
     expect(raw).not.toContain("\x1ba");
-    expect(raw).not.toContain("\x1d!");
+    expect(raw).toContain("\x1d!\x11");
     expect(raw).not.toContain("\x1b!");
     const barisBayar = raw.split("\n").find((l) => l.includes("BAYAR :"));
-    expect(barisBayar?.replace(/\x1bE[\x00\x01]/g, "")).toHaveLength(40);
+    expect(barisBayar?.replace(/\x1b[EM][\x00\x01]/g, "").replace(/\x1d![\x00\x11]/g, "")).toHaveLength(40);
     expect(barisBayar?.endsWith("129.700")).toBe(true);
   });
 

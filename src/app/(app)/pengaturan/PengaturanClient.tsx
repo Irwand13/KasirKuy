@@ -181,7 +181,7 @@ export default function PengaturanClient({
               onChange={(e) => ubah("receipt_header_2", e.target.value)}
             />
           </Field>
-          <Field label="Ukuran huruf kop/header">
+          <Field label="Ukuran huruf nama toko & INVOICE">
             <select
               className="input"
               value={form.receipt_font_header}
@@ -211,7 +211,7 @@ export default function PengaturanClient({
               ))}
             </select>
           </Field>
-          <Field label="Ukuran huruf total">
+          <Field label="Ukuran huruf TOTAL">
             <select
               className="input"
               value={form.receipt_font_total}
@@ -268,7 +268,7 @@ export default function PengaturanClient({
         <p className="mt-2 text-xs text-ink-soft">
           Printer toko Epson TM-U220B dot matrix. Ukuran normal adalah
           huruf terkecil printer ini (40 kolom); besar memakai 33 kolom
-          dan sangat besar 16 kolom, jadi barisnya lebih pendek dan nota
+          dan sangat besar 20 kolom, jadi barisnya lebih pendek dan nota
           lebih panjang. Ubah lebar kertas/kolom hanya bila ganti printer
           atau kertas.
         </p>

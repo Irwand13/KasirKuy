@@ -86,7 +86,7 @@ describe("format struk 40 kolom", () => {
   it("kop nama toko tebal center pad simetris, footer tetap ada", () => {
     expect(lines[0].text.trim()).toBe("ELSEA GROSIR");
     expect(lines[0].bold).toBe(true);
-    expect(lines[0].text).toHaveLength(40);
+    expect(lines[0].text).toHaveLength(20);
     const padKiri = lines[0].text.length - lines[0].text.trimStart().length;
     const padKanan = lines[0].text.length - lines[0].text.trimEnd().length;
     expect(Math.abs(padKiri - padKanan)).toBeLessThanOrEqual(1);
@@ -94,11 +94,12 @@ describe("format struk 40 kolom", () => {
     expect(gabungan).toContain("Terimakasih Atas Kunjungan Anda");
   });
 
-  it("kop dan INVOICE ukuran normal tebal center", () => {
-    const invoice = lines.find((l) => l.text.trim() === "INVOICE");
+  it("kop dan INVOICE sangat besar tebal center meniru nota lama", () => {
+    const invoice = lines.find((l) => l.text.trim() === "I N V O I C E");
     expect(lines[0].bold).toBe(true);
+    expect(lines[0].size).toBe("sangat_besar");
     expect(invoice?.bold).toBe(true);
-    expect(invoice?.text).toHaveLength(40);
+    expect(invoice?.text).toHaveLength(20);
   });
 
   it("semua baris muat dalam kolomnya", () => {
@@ -125,10 +126,11 @@ describe("format struk 40 kolom", () => {
     expect(diskon?.text.endsWith("(2.000)")).toBe(true);
   });
 
-  it("TOTAL, BAYAR, KEMBALI rata kanan kolom 40", () => {
+  it("TOTAL sangat besar rata kanan kolom 20, BAYAR/KEMBALI normal 40", () => {
     const total = lines.find((l) => l.text.startsWith("TOTAL"));
     expect(total?.bold).toBe(true);
-    expect(total?.text).toHaveLength(40);
+    expect(total?.size).toBe("sangat_besar");
+    expect(total?.text).toHaveLength(20);
     expect(total?.text.endsWith("53.658.000")).toBe(true);
     const bayar = lines.find((l) => l.text.startsWith("BAYAR"));
     expect(bayar?.text).toHaveLength(40);
@@ -206,7 +208,7 @@ describe("header dan ukuran huruf nota", () => {
     const lines = buildReceiptLines(settings, data);
     const kop = lines[0];
     expect(kop.size).toBe("sangat_besar");
-    expect(kop.text.length).toBeLessThanOrEqual(16);
+    expect(kop.text.length).toBeLessThanOrEqual(20);
     const item = lines.find((l) => l.text.includes("WAROK BIRU 5KG"));
     expect(item?.size).toBe("besar");
     expect(item?.text.length).toBeLessThanOrEqual(33);

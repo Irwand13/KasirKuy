@@ -71,8 +71,8 @@ export interface ReceiptLine {
 }
 
 // Kolom efektif per ukuran huruf di TM-U220B kertas 76mm:
-// normal = Font B 40 kolom (bawaan lama), besar = Font A 33 kolom,
-// sangat besar = Font A dobel lebar+tinggi 16 kolom. Baris selalu
+// normal = Font B 40 kolom, besar = Font A 33 kolom,
+// sangat besar = Font B dobel lebar+tinggi 20 kolom. Baris selalu
 // diformat ulang selebar kolom efektifnya supaya tidak meluber.
 export function kolomUntukUkuran(
   ukuran: UkuranHurufNota,
@@ -80,7 +80,7 @@ export function kolomUntukUkuran(
 ): number {
   if (ukuran === "besar") return Math.max(20, Math.round((kolomNormal * 33) / 40));
   if (ukuran === "sangat_besar")
-    return Math.max(12, Math.floor(kolomUntukUkuran("besar", kolomNormal) / 2));
+    return Math.max(12, Math.floor(kolomNormal / 2));
   return kolomNormal;
 }
 
@@ -177,14 +177,20 @@ export function buildReceiptLines(
     }
   };
 
-  // Kop: nama toko, header bebas, alamat, telepon, INVOICE.
+  // Kop meniru nota program lama: nama toko dan INVOICE besar,
+  // header bebas, alamat (huruf kapital), dan telepon ukuran normal.
   tengah(settings.store_name, settings.receipt_font_header, true);
   for (const header of [settings.receipt_header_1, settings.receipt_header_2]) {
-    if (header) tengah(header, settings.receipt_font_header);
+    if (header) tengah(header, "normal");
   }
-  if (settings.store_address) tengah(settings.store_address, settings.receipt_font_header);
-  if (settings.store_phone) tengah(settings.store_phone, settings.receipt_font_header);
-  tengah("INVOICE", settings.receipt_font_header, true);
+  if (settings.store_address)
+    tengah(settings.store_address.toUpperCase(), "normal");
+  if (settings.store_phone) tengah(settings.store_phone, "normal");
+  tengah(
+    settings.receipt_font_header === "sangat_besar" ? "I N V O I C E" : "INVOICE",
+    settings.receipt_font_header,
+    true,
+  );
   pasangan(data.invoiceNo, data.customerName, "normal");
   pasangan(data.cashierName, formatTanggalJam(data.dateIso), "normal");
   separator();
@@ -208,14 +214,15 @@ export function buildReceiptLines(
 
   const ukuranTotal = settings.receipt_font_total;
   const totQty = data.items.reduce((sum, i) => sum + i.qty, 0);
-  pasangan("Sub Total :", formatAngka(data.subtotal), ukuranTotal);
-  pasangan("Tot Qty :", formatAngka(totQty), ukuranTotal);
+  // Meniru nota lama: hanya baris TOTAL yang besar, rincian lain normal.
+  pasangan("Sub Total :", formatAngka(data.subtotal), "normal");
+  pasangan("Tot Qty :", formatAngka(totQty), "normal");
   if (data.discountTotal > 0) {
-    pasangan("Diskon :", formatAngka(data.discountTotal), ukuranTotal);
+    pasangan("Diskon :", formatAngka(data.discountTotal), "normal");
   }
   pasangan("TOTAL :", formatAngka(data.total), ukuranTotal, true);
-  pasangan("BAYAR :", formatAngka(data.paid), ukuranTotal);
-  pasangan("KEMBALI :", formatAngka(data.change), ukuranTotal);
+  pasangan("BAYAR :", formatAngka(data.paid), "normal");
+  pasangan("KEMBALI :", formatAngka(data.change), "normal");
   separator();
 
   for (const footer of [settings.receipt_footer_1, settings.receipt_footer_2]) {
