@@ -58,7 +58,7 @@ describe("byte ESC/POS TM-U220B", () => {
 
   it("nota antrean: kop berikutnya langsung sesudah footer, tanpa cut", () => {
     const antrean = buildEscPosBytes(DEFAULT_SETTINGS, data, { potong: true });
-    expect([...antrean.slice(-3)]).toEqual([0x1b, 0x64, 5]);
+    expect([...antrean.slice(-3)]).not.toEqual([0x1b, 0x64, 5]);
     const teks = textLines(antrean).join("\n");
     expect(teks.match(/ELSEA GROSIR/g)).toHaveLength(2);
     expect(teks.lastIndexOf("ELSEA GROSIR")).toBeGreaterThan(

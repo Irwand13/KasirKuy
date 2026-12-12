@@ -415,7 +415,15 @@
     const barisNota = buatBarisNota(pengaturan, data, {
       lewatiKop: Boolean(opsi && opsi.potong && opsi.kopSudahTercetak),
     });
-    const kopBerikutnya = opsi && opsi.potong ? buatBarisKop(pengaturan) : [];
+    const kopBerikutnya =
+      opsi && opsi.potong
+        ? [
+            { text: "", size: "normal" },
+            { text: "", size: "normal" },
+            { text: "", size: "normal" },
+            ...buatBarisKop(pengaturan),
+          ]
+        : [];
     const baris = [...barisNota, ...kopBerikutnya];
     const byte = [];
     const dorongTeks = (teks) => {
@@ -436,7 +444,7 @@
       byte.push(0x0a);
     }
     byte.push(0x1b, 0x21, 0x01);
-    byte.push(0x1b, 0x64, 5);
+    if (!(opsi && opsi.potong)) byte.push(0x1b, 0x64, 5);
     return new Uint8Array(byte);
   }
 

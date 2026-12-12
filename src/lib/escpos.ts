@@ -119,7 +119,14 @@ export function buildEscPosBytes(
   // Nota titipan: sesudah footer langsung cetak kop nota berikutnya
   // (tanpa autocutter, sobek manual di antara footer dan kop itu).
   // Nota titipan berikutnya tinggal detailnya, kop dilewati.
-  const kopBerikutnya = opsi?.potong ? buildKopLines(settings) : [];
+  const kopBerikutnya = opsi?.potong
+    ? [
+        { text: "", size: "normal" as const },
+        { text: "", size: "normal" as const },
+        { text: "", size: "normal" as const },
+        ...buildKopLines(settings),
+      ]
+    : [];
   const semuaBaris = [...barisNota, ...kopBerikutnya];
   const bytes: number[] = [];
   const push = (...values: number[]) => bytes.push(...values);
@@ -143,8 +150,10 @@ export function buildEscPosBytes(
     push(0x0a); // LF
   }
   push(0x1b, 0x21, 0x01); // kembali Font B normal
-  // Autocutter mati atas permintaan Irwand 2026-12-12: sobek manual.
-  push(0x1b, 0x64, 5); // ESC d 5: feed 5 baris
+  // Autocutter mati atas permintaan Irwand 2026-12-12: sobek manual
+  // di jarak 3 baris antara footer dan kop berikutnya. Nota titipan
+  // tanpa umpan tambahan supaya detail berikutnya mepet kopnya.
+  if (!opsi?.potong) push(0x1b, 0x64, 5);
   return new Uint8Array(bytes);
 }
 
