@@ -133,6 +133,23 @@ export default function AntreanCetakListener() {
 
     void periksa();
     const hentikanTimer = mulaiTimerLatar(5000, () => void periksa());
+    // Muat ulang sendiri bila ada deployment baru, supaya laptop
+    // toko tidak mencetak dengan kode lama berhari-hari.
+    let versiAwal: string | null = null;
+    const periksaVersi = async () => {
+      try {
+        const res = await fetch("/api/versi", { cache: "no-store" });
+        const { versi } = (await res.json()) as { versi?: string };
+        if (!versi) return;
+        if (versiAwal === null) versiAwal = versi;
+        else if (versi !== versiAwal && !sibukRef.current)
+          window.location.reload();
+      } catch {
+        // Jaringan putus sesaat: coba lagi putaran berikutnya.
+      }
+    };
+    void periksaVersi();
+    const hentikanTimerVersi = mulaiTimerLatar(60_000, () => void periksaVersi());
     // Tab baru disembunyikan/ditampilkan lagi: periksa langsung,
     // tidak menunggu detak berikutnya.
     const saatVisibilitasBerubah = () => void periksa();
@@ -140,6 +157,7 @@ export default function AntreanCetakListener() {
     return () => {
       berhenti = true;
       hentikanTimer();
+      hentikanTimerVersi();
       document.removeEventListener(
         "visibilitychange",
         saatVisibilitasBerubah,
