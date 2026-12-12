@@ -23,14 +23,21 @@ function buatPengambilTitipan({ mesin, klien, cetakRaw, printerSiap, bolehAmbil 
       const token = await mesin.tokenSegar();
       const job = await klien.claimPrintJob(token);
       if (!job || !job.id) return { diambil: false, alasan: "kosong" };
+      const kopSudahTercetak =
+        mesin.data.kopSudahTercetak === logika.sidikKop(job.settings);
       try {
         const byte = logika.buatByteEscPos(job.settings, job.receipt_data, {
           potong: true,
+          kopSudahTercetak,
         });
         await cetakRaw(Buffer.from(byte));
+        mesin.data.kopSudahTercetak = logika.sidikKop(job.settings);
+        mesin.penyimpanan.simpanData();
         await klien.finishPrintJob(token, job.id, true, null);
         return { diambil: true, invoice: job.invoice_no || null, ok: true };
       } catch (e) {
+        mesin.data.kopSudahTercetak = null;
+        mesin.penyimpanan.simpanData();
         await klien
           .finishPrintJob(token, job.id, false, e.message)
           .catch(() => {});

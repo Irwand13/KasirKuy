@@ -1,4 +1,8 @@
-import { buildReceiptLines, type ReceiptData } from "./receipt";
+import {
+  buildKopLines,
+  buildReceiptLines,
+  type ReceiptData,
+} from "./receipt";
 import type { StoreSettings } from "./types";
 
 // Cetak raw ESC/POS ke Epson TM-U220B lewat WebUSB (opsi "cetak cepat").
@@ -109,9 +113,16 @@ export function toAscii(text: string): string {
 export function buildEscPosBytes(
   settings: StoreSettings,
   data: ReceiptData,
-  opsi?: { potong?: boolean },
+  opsi?: { potong?: boolean; kopSudahTercetak?: boolean },
 ): Uint8Array {
-  const lines = buildReceiptLines(settings, data);
+  const lines = buildReceiptLines(settings, data, {
+    lewatiKop: Boolean(opsi?.potong && opsi?.kopSudahTercetak),
+  });
+  // Nota titipan: sesudah footer langsung cetak kop nota berikutnya
+  // memakai ruang umpan pisau, lalu potong di antara footer dan kop
+  // itu. Nota titipan berikutnya melewati kopnya (kopSudahTercetak).
+  const kopBerikutnya = opsi?.potong ? buildKopLines(settings) : [];
+  const semuaBaris = [...lines, ...kopBerikutnya];
   const bytes: number[] = [];
   const push = (...values: number[]) => bytes.push(...values);
   const pushText = (text: string) => {
@@ -121,7 +132,7 @@ export function buildEscPosBytes(
   push(0x1b, 0x40); // ESC @ inisialisasi
   let bold = false;
   let ukuran = "normal";
-  for (const line of lines) {
+  for (const line of semuaBaris) {
     const mauUkuran = line.size ?? "normal";
     if (mauUkuran !== ukuran) {
       // besar = Font A (ESC M 0); sangat besar = Font B + dobel
@@ -144,11 +155,17 @@ export function buildEscPosBytes(
     push(0x1d, 0x21, 0x00);
   }
   if (opsi?.potong) {
-    // Nota antrean: umpan jauh dulu supaya footer melewati pisau,
-    // baru autocutter memotong (GS V 66 0). Feed 3 baris terbukti
-    // memotong footer di cetak fisik 2026-12-12.
-    push(0x1b, 0x64, 8); // ESC d 8: feed 8 baris
-    push(0x1d, 0x56, 66, 0); // GS V: potong kertas
+    // Kop berikutnya sudah memakai sebagian ruang umpan; tambahkan
+    // umpan sampai total 8 satuan baris sesudah footer (terbukti
+    // footer utuh di cetak fisik), lalu potong seketika (GS V 0)
+    // tepat di antara footer dan kop berikutnya.
+    const satuanKop = kopBerikutnya.reduce(
+      (jumlah, line) => jumlah + (line.size === "sangat_besar" ? 2 : 1),
+      0,
+    );
+    const umpan = Math.max(0, 8 - satuanKop);
+    if (umpan > 0) push(0x1b, 0x64, umpan);
+    push(0x1d, 0x56, 0); // GS V 0: potong seketika
   } else {
     // Transaksi kasir: sobek manual seperti biasa.
     push(0x1b, 0x64, 5); // ESC d 5: feed 5 baris

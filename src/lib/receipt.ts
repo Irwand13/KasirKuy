@@ -150,6 +150,7 @@ export function rowLines(
 export function buildReceiptLines(
   settings: StoreSettings,
   data: ReceiptData,
+  opsi?: { lewatiKop?: boolean },
 ): ReceiptLine[] {
   const columns = settings.receipt_columns;
   const lines: ReceiptLine[] = [];
@@ -179,18 +180,9 @@ export function buildReceiptLines(
 
   // Kop meniru nota program lama: nama toko dan INVOICE besar,
   // header bebas, alamat (huruf kapital), dan telepon ukuran normal.
-  tengah(settings.store_name, settings.receipt_font_header, true);
-  for (const header of [settings.receipt_header_1, settings.receipt_header_2]) {
-    if (header) tengah(header, "normal");
-  }
-  if (settings.store_address)
-    tengah(settings.store_address.toUpperCase(), "normal");
-  if (settings.store_phone) tengah(settings.store_phone, "normal");
-  tengah(
-    settings.receipt_font_header === "sangat_besar" ? "I N V O I C E" : "INVOICE",
-    settings.receipt_font_header,
-    true,
-  );
+  // lewatiKop dipakai nota titipan yang kopnya sudah tercetak di
+  // ujung nota sebelumnya (hemat kertas, lihat escpos.ts).
+  if (!opsi?.lewatiKop) lines.push(...buildKopLines(settings));
   pasangan(data.invoiceNo, data.customerName, "normal");
   pasangan(data.cashierName, formatTanggalJam(data.dateIso), "normal");
   separator();
@@ -229,4 +221,44 @@ export function buildReceiptLines(
     if (footer) tengah(footer, "normal");
   }
   return lines;
+}
+
+// Kop statis nota: nama toko, header bebas, alamat, telepon, INVOICE.
+// Dipakai awal nota dan dicetak duluan di ujung nota titipan
+// sebelumnya supaya ruang umpan pisau tidak kosong.
+export function buildKopLines(settings: StoreSettings): ReceiptLine[] {
+  const columns = settings.receipt_columns;
+  const lines: ReceiptLine[] = [];
+  const tengah = (teks: string, ukuran: UkuranHurufNota, bold = false) => {
+    const kolom = kolomUntukUkuran(ukuran, columns);
+    for (const line of wrapText(teks, kolom)) {
+      lines.push({ text: centerLine(line, kolom), bold, size: ukuran });
+    }
+  };
+  tengah(settings.store_name, settings.receipt_font_header, true);
+  for (const header of [settings.receipt_header_1, settings.receipt_header_2]) {
+    if (header) tengah(header, "normal");
+  }
+  if (settings.store_address)
+    tengah(settings.store_address.toUpperCase(), "normal");
+  if (settings.store_phone) tengah(settings.store_phone, "normal");
+  tengah(
+    settings.receipt_font_header === "sangat_besar" ? "I N V O I C E" : "INVOICE",
+    settings.receipt_font_header,
+    true,
+  );
+  return lines;
+}
+
+// Sidik jari kop untuk penanda "kop sudah tercetak" di perangkat toko.
+export function sidikKop(settings: StoreSettings): string {
+  return JSON.stringify([
+    settings.store_name,
+    settings.receipt_header_1,
+    settings.receipt_header_2,
+    settings.store_address,
+    settings.store_phone,
+    settings.receipt_font_header,
+    settings.receipt_columns,
+  ]);
 }

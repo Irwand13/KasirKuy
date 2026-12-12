@@ -7,7 +7,7 @@ import {
   bolehAmbilAntreanCetak,
 } from "@/lib/cetak-struk";
 import { pingPrintBridge, printReceiptBridge } from "@/lib/print-bridge";
-import type { ReceiptData } from "@/lib/receipt";
+import { sidikKop, type ReceiptData } from "@/lib/receipt";
 import { createClient } from "@/lib/supabase/client";
 import { mulaiTimerLatar } from "@/lib/timer-latar";
 import type { StoreSettings } from "@/lib/types";
@@ -91,14 +91,28 @@ export default function AntreanCetakListener() {
         const job = data as PrintJob;
         if (!job.id) return;
         setPesan(`Mencetak struk titipan ${job.invoice_no ?? ""}…`);
+        // Kop nota ini mungkin sudah tercetak di ujung nota titipan
+        // sebelumnya; penandanya sidik kop di perangkat ini.
+        const kunciKop = "kasirkuy:kop-sudah-tercetak";
+        const kopSudahTercetak =
+          window.localStorage.getItem(kunciKop) === sidikKop(job.settings);
         try {
-          await printReceiptBridge(job.settings, job.receipt_data, { potong: true });
+          await printReceiptBridge(job.settings, job.receipt_data, {
+            potong: true,
+            kopSudahTercetak,
+          });
+          // Kop nota berikutnya kini tercetak di ujung nota ini.
+          window.localStorage.setItem(kunciKop, sidikKop(job.settings));
           await supabase.rpc("finish_print_job", {
             p_job_id: job.id,
             p_ok: true,
           });
           setPesan(`Struk titipan ${job.invoice_no ?? ""} tercetak.`);
         } catch (err) {
+          // Hasil cetak tidak pasti: hapus penanda supaya nota
+          // berikutnya mencetak kopnya sendiri (dobel lebih aman
+          // daripada kop hilang).
+          window.localStorage.removeItem(kunciKop);
           const teks =
             err instanceof Error ? err.message : "Cetak titipan gagal.";
           await supabase.rpc("finish_print_job", {

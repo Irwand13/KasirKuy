@@ -56,9 +56,29 @@ describe("byte ESC/POS TM-U220B", () => {
     expect(bytes.includes(0x1d)).toBe(true); // GS ! ukuran kop/TOTAL
   });
 
-  it("nota antrean diakhiri feed lalu perintah potong", () => {
+  it("nota antrean: kop berikutnya tercetak sesudah footer, lalu potong", () => {
     const antrean = buildEscPosBytes(DEFAULT_SETTINGS, data, { potong: true });
-    expect([...antrean.slice(-7)]).toEqual([0x1b, 0x64, 8, 0x1d, 0x56, 66, 0]);
+    // Kop berikutnya 7 satuan baris + umpan 1 = 8 sesudah footer,
+    // lalu GS V 0 potong seketika di antara footer dan kop itu.
+    expect([...antrean.slice(-6)]).toEqual([0x1b, 0x64, 1, 0x1d, 0x56, 0]);
+    const teks = textLines(antrean).join("\n");
+    expect(teks.match(/ELSEA GROSIR/g)).toHaveLength(2);
+    expect(teks.lastIndexOf("ELSEA GROSIR")).toBeGreaterThan(
+      teks.indexOf("Terimakasih"),
+    );
+  });
+
+  it("nota antrean berikutnya melewati kop yang sudah tercetak", () => {
+    const antrean = buildEscPosBytes(DEFAULT_SETTINGS, data, {
+      potong: true,
+      kopSudahTercetak: true,
+    });
+    const teks = textLines(antrean).join("\n");
+    // Kop hanya sekali: yang dicetak duluan untuk nota sesudahnya.
+    expect(teks.match(/ELSEA GROSIR/g)).toHaveLength(1);
+    expect(teks.indexOf("ELSEA GROSIR")).toBeGreaterThan(
+      teks.indexOf("Terimakasih"),
+    );
   });
 
   it("semua baris teks maks 40 kolom, pemisah tepat 40", () => {

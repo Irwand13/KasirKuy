@@ -300,7 +300,46 @@
     return kolomNormal;
   }
 
-  function buatBarisNota(pengaturan, data) {
+  function buatBarisKop(pengaturan) {
+    const kolom = pengaturan.receipt_columns || 40;
+    const baris = [];
+    const ukuranHeader = pengaturan.receipt_font_header || "normal";
+    const tengah = (teks, ukuran, tebal) => {
+      const k = kolomUntukUkuran(ukuran, kolom);
+      for (const b of bungkusTeks(teks, k))
+        baris.push({ text: barisTengah(b, k), bold: !!tebal, size: ukuran });
+    };
+    tengah(pengaturan.store_name, ukuranHeader, true);
+    for (const header of [
+      pengaturan.receipt_header_1,
+      pengaturan.receipt_header_2,
+    ]) {
+      if (header) tengah(header, "normal");
+    }
+    if (pengaturan.store_address)
+      tengah(String(pengaturan.store_address).toUpperCase(), "normal");
+    if (pengaturan.store_phone) tengah(pengaturan.store_phone, "normal");
+    tengah(
+      ukuranHeader === "sangat_besar" ? "I N V O I C E" : "INVOICE",
+      ukuranHeader,
+      true,
+    );
+    return baris;
+  }
+
+  function sidikKop(pengaturan) {
+    return JSON.stringify([
+      pengaturan.store_name,
+      pengaturan.receipt_header_1,
+      pengaturan.receipt_header_2,
+      pengaturan.store_address,
+      pengaturan.store_phone,
+      pengaturan.receipt_font_header,
+      pengaturan.receipt_columns,
+    ]);
+  }
+
+  function buatBarisNota(pengaturan, data, opsi) {
     const kolom = pengaturan.receipt_columns || 40;
     const baris = [];
     const dorong = (teks, tebal, ukuran) =>
@@ -320,21 +359,7 @@
     const ukuranItem = pengaturan.receipt_font_items || "normal";
     const ukuranTotal = pengaturan.receipt_font_total || "normal";
 
-    tengah(pengaturan.store_name, ukuranHeader, true);
-    for (const header of [
-      pengaturan.receipt_header_1,
-      pengaturan.receipt_header_2,
-    ]) {
-      if (header) tengah(header, "normal");
-    }
-    if (pengaturan.store_address)
-      tengah(String(pengaturan.store_address).toUpperCase(), "normal");
-    if (pengaturan.store_phone) tengah(pengaturan.store_phone, "normal");
-    tengah(
-      ukuranHeader === "sangat_besar" ? "I N V O I C E" : "INVOICE",
-      ukuranHeader,
-      true,
-    );
+    if (!(opsi && opsi.lewatiKop)) baris.push(...buatBarisKop(pengaturan));
     pasangan(data.invoiceNo, data.customerName, "normal");
     pasangan(data.cashierName, formatTanggalJam(data.dateIso), "normal");
     pemisah();
@@ -388,7 +413,11 @@
   // Kasir langsung sobek manual; autocutter (GS V) hanya nota
   // titipan antrean, opsi potong, sama seperti web.
   function buatByteEscPos(pengaturan, data, opsi) {
-    const baris = buatBarisNota(pengaturan, data);
+    const barisNota = buatBarisNota(pengaturan, data, {
+      lewatiKop: Boolean(opsi && opsi.potong && opsi.kopSudahTercetak),
+    });
+    const kopBerikutnya = opsi && opsi.potong ? buatBarisKop(pengaturan) : [];
+    const baris = [...barisNota, ...kopBerikutnya];
     const byte = [];
     const dorongTeks = (teks) => {
       for (const ch of keAscii(teks)) byte.push(ch.charCodeAt(0));
@@ -417,8 +446,13 @@
       byte.push(0x1d, 0x21, 0x00);
     }
     if (opsi?.potong) {
-      byte.push(0x1b, 0x64, 8);
-      byte.push(0x1d, 0x56, 66, 0);
+      const satuanKop = kopBerikutnya.reduce(
+        (jumlah, b) => jumlah + (b.size === "sangat_besar" ? 2 : 1),
+        0,
+      );
+      const umpan = Math.max(0, 8 - satuanKop);
+      if (umpan > 0) byte.push(0x1b, 0x64, umpan);
+      byte.push(0x1d, 0x56, 0);
     } else {
       byte.push(0x1b, 0x64, 5);
     }
@@ -444,6 +478,8 @@
     buatTransaksiAntrean,
     dataNotaDariAntrean,
     kolomUntukUkuran,
+    buatBarisKop,
+    sidikKop,
     buatBarisNota,
     buatByteEscPos,
   };

@@ -61,7 +61,7 @@ export async function pingPrintBridge(): Promise<BridgeStatus> {
 export async function printReceiptBridge(
   settings: StoreSettings,
   data: ReceiptData,
-  opsi?: { potong?: boolean },
+  opsi?: { potong?: boolean; kopSudahTercetak?: boolean },
 ): Promise<void> {
   const bytes = buildEscPosBytes(settings, data, opsi);
   let res: Response;
