@@ -80,7 +80,7 @@ export function kolomUntukUkuran(
 ): number {
   if (ukuran === "besar") return Math.max(20, Math.round((kolomNormal * 33) / 40));
   if (ukuran === "sangat_besar")
-    return Math.max(12, Math.floor(kolomNormal / 2));
+    return Math.max(20, Math.round((kolomNormal * 33) / 40));
   return kolomNormal;
 }
 

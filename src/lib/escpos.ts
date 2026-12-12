@@ -134,12 +134,12 @@ export function buildEscPosBytes(
     const mauUkuran = line.size ?? "normal";
     // TM-U220 memakai ESC !, bukan GS !: bit0 Font B, bit3
     // emphasized, bit4 dobel tinggi, bit5 dobel lebar. Besar =
-    // Font A; sangat besar = Font B dobel lebar saja.
+    // Font A; sangat besar = Font A dobel tinggi saja.
     push(
       0x1b,
       0x21,
-      (mauUkuran === "besar" ? 0x00 : 0x01) |
-        (mauUkuran === "sangat_besar" ? 0x20 : 0x00) |
+      (mauUkuran === "normal" ? 0x01 : 0x00) |
+        (mauUkuran === "sangat_besar" ? 0x10 : 0x00) |
         (line.bold ? 0x08 : 0x00),
     );
     pushText(line.text.replace(/\s+$/, ""));
@@ -152,7 +152,7 @@ export function buildEscPosBytes(
     // footer utuh di cetak fisik), lalu potong seketika (GS V 0)
     // tepat di antara footer dan kop berikutnya.
     const satuanKop = kopBerikutnya.reduce(
-      (jumlah) => jumlah + 1,
+      (jumlah, line) => jumlah + (line.size === "sangat_besar" ? 2 : 1),
       0,
     );
     const umpan = Math.max(0, 7 - satuanKop);

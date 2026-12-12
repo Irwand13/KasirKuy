@@ -267,8 +267,9 @@ export default function PengaturanClient({
         </div>
         <p className="mt-2 text-xs text-ink-soft">
           Printer toko Epson TM-U220B dot matrix. Ukuran normal adalah
-          huruf terkecil printer ini (40 kolom); besar memakai 33 kolom
-          dan sangat besar 20 kolom, jadi barisnya lebih pendek dan nota
+          huruf terkecil printer ini (40 kolom); besar dan sangat besar
+          memakai 33 kolom, sangat besar ditambah dobel tinggi, jadi
+          barisnya lebih pendek dan nota
           lebih panjang. Ubah lebar kertas/kolom hanya bila ganti printer
           atau kertas.
         </p>
@@ -285,7 +286,7 @@ export default function PengaturanClient({
                 fontWeight: line.bold ? 700 : 400,
                 fontSize:
                   line.size === "sangat_besar"
-                    ? 22
+                    ? 16
                     : line.size === "besar"
                       ? 13.5
                       : 11,

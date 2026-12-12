@@ -296,7 +296,7 @@
     if (ukuran === "besar")
       return Math.max(20, Math.round((kolomNormal * 33) / 40));
     if (ukuran === "sangat_besar")
-      return Math.max(12, Math.floor(kolomNormal / 2));
+      return Math.max(20, Math.round((kolomNormal * 33) / 40));
     return kolomNormal;
   }
 
@@ -428,8 +428,8 @@
       byte.push(
         0x1b,
         0x21,
-        (mauUkuran === "besar" ? 0x00 : 0x01) |
-          (mauUkuran === "sangat_besar" ? 0x20 : 0x00) |
+        (mauUkuran === "normal" ? 0x01 : 0x00) |
+          (mauUkuran === "sangat_besar" ? 0x10 : 0x00) |
           (b.bold ? 0x08 : 0x00),
       );
       dorongTeks(b.text.replace(/\s+$/, ""));
@@ -438,7 +438,7 @@
     byte.push(0x1b, 0x21, 0x01);
     if (opsi?.potong) {
       const satuanKop = kopBerikutnya.reduce(
-        (jumlah) => jumlah + 1,
+        (jumlah, line) => jumlah + (line.size === "sangat_besar" ? 2 : 1),
         0,
       );
       const umpan = Math.max(0, 7 - satuanKop);
