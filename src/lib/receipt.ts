@@ -79,8 +79,7 @@ export function kolomUntukUkuran(
   kolomNormal: number,
 ): number {
   if (ukuran === "besar") return Math.max(20, Math.round((kolomNormal * 33) / 40));
-  if (ukuran === "sangat_besar")
-    return Math.max(20, Math.round((kolomNormal * 33) / 40));
+  if (ukuran === "sangat_besar") return kolomNormal;
   return kolomNormal;
 }
 

@@ -331,9 +331,8 @@ test("titipan HP tetap diambil proses utama selagi layar offline", async () => {
   const hasil = await pengambil.periksaSekali();
   assert.equal(hasil.ok, true);
   assert.deepEqual(selesai, { id: "job-1", ok: true, error: null });
-  // Nota titipan: kop berikutnya tercetak sesudah footer, lalu
-  // potong seketika GS V 0; penanda kop tersimpan.
-  assert.deepEqual([...byteDicetak.slice(-5)], [0x1b, 0x69, 0x1d, 0x56, 0]);
+  // Nota titipan tidak dipotong: feed sobek manual.
+  assert.deepEqual([...byteDicetak.slice(-3)], [0x1b, 0x64, 5]);
   assert.ok(mesin.data.kopSudahTercetak);
 
   // Saklar mati: tidak mengklaim sama sekali.

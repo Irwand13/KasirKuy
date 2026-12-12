@@ -295,8 +295,7 @@
   function kolomUntukUkuran(ukuran, kolomNormal) {
     if (ukuran === "besar")
       return Math.max(20, Math.round((kolomNormal * 33) / 40));
-    if (ukuran === "sangat_besar")
-      return Math.max(20, Math.round((kolomNormal * 33) / 40));
+    if (ukuran === "sangat_besar") return kolomNormal;
     return kolomNormal;
   }
 
@@ -413,11 +412,7 @@
   // Kasir langsung sobek manual; autocutter (GS V) hanya nota
   // titipan antrean, opsi potong, sama seperti web.
   function buatByteEscPos(pengaturan, data, opsi) {
-    const barisNota = buatBarisNota(pengaturan, data, {
-      lewatiKop: Boolean(opsi && opsi.potong && opsi.kopSudahTercetak),
-    });
-    const kopBerikutnya = opsi && opsi.potong ? buatBarisKop(pengaturan) : [];
-    const baris = [...barisNota, ...kopBerikutnya];
+    const baris = buatBarisNota(pengaturan, data);
     const byte = [];
     const dorongTeks = (teks) => {
       for (const ch of keAscii(teks)) byte.push(ch.charCodeAt(0));
@@ -428,26 +423,16 @@
       byte.push(
         0x1b,
         0x21,
-        (mauUkuran === "normal" ? 0x01 : 0x00) |
-          (mauUkuran === "sangat_besar" ? 0x10 : 0x00) |
+        (mauUkuran === "besar" ? 0x00 : 0x01) |
+        (mauUkuran === "sangat_besar" ? 0x10 : 0x00) |
+          0x00 |
           (b.bold ? 0x08 : 0x00),
       );
       dorongTeks(b.text.replace(/\s+$/, ""));
       byte.push(0x0a);
     }
     byte.push(0x1b, 0x21, 0x01);
-    if (opsi?.potong) {
-      const satuanKop = kopBerikutnya.reduce(
-        (jumlah, line) => jumlah + (line.size === "sangat_besar" ? 2 : 1),
-        0,
-      );
-      const umpan = Math.max(0, 7 - satuanKop);
-      if (umpan > 0) byte.push(0x1b, 0x64, umpan);
-      byte.push(0x1b, 0x69);
-      byte.push(0x1d, 0x56, 0);
-    } else {
-      byte.push(0x1b, 0x64, 5);
-    }
+    byte.push(0x1b, 0x64, 5);
     return new Uint8Array(byte);
   }
 

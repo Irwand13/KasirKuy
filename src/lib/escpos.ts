@@ -1,5 +1,4 @@
 import {
-  buildKopLines,
   buildReceiptLines,
   type ReceiptData,
 } from "./receipt";
@@ -106,23 +105,14 @@ export function toAscii(text: string): string {
 // huruf per bagian, baris sudah diformat ulang selebar kolom
 // efektifnya di receipt.ts), dan ESC d (feed). Justification
 // (ESC a) tidak dipakai; tata letak cukup pad spasi formatter.
-// Semua ukuran normal = byte lama persis, tanpa perintah ukuran.
-// Autocutter hanya
-// memotong nota antrean cetak (opsi potong); transaksi kasir tetap
-// disobek manual.
+// Autocutter dimatikan atas permintaan Irwand 2026-12-12; semua
+// nota disobek manual.
 export function buildEscPosBytes(
   settings: StoreSettings,
   data: ReceiptData,
   opsi?: { potong?: boolean; kopSudahTercetak?: boolean },
 ): Uint8Array {
-  const lines = buildReceiptLines(settings, data, {
-    lewatiKop: Boolean(opsi?.potong && opsi?.kopSudahTercetak),
-  });
-  // Nota titipan: sesudah footer langsung cetak kop nota berikutnya
-  // memakai ruang umpan pisau, lalu potong di antara footer dan kop
-  // itu. Nota titipan berikutnya melewati kopnya (kopSudahTercetak).
-  const kopBerikutnya = opsi?.potong ? buildKopLines(settings) : [];
-  const semuaBaris = [...lines, ...kopBerikutnya];
+  const semuaBaris = buildReceiptLines(settings, data);
   const bytes: number[] = [];
   const push = (...values: number[]) => bytes.push(...values);
   const pushText = (text: string) => {
@@ -133,12 +123,11 @@ export function buildEscPosBytes(
   for (const line of semuaBaris) {
     const mauUkuran = line.size ?? "normal";
     // TM-U220 memakai ESC !, bukan GS !: bit0 Font B, bit3
-    // emphasized, bit4 dobel tinggi, bit5 dobel lebar. Besar =
-    // Font A; sangat besar = Font A dobel tinggi saja.
+    // emphasized. Besar = Font A; sangat besar = Font B dobel tinggi saja.
     push(
       0x1b,
       0x21,
-      (mauUkuran === "normal" ? 0x01 : 0x00) |
+      (mauUkuran === "besar" ? 0x00 : 0x01) |
         (mauUkuran === "sangat_besar" ? 0x10 : 0x00) |
         (line.bold ? 0x08 : 0x00),
     );
@@ -146,23 +135,9 @@ export function buildEscPosBytes(
     push(0x0a); // LF
   }
   push(0x1b, 0x21, 0x01); // kembali Font B normal
-  if (opsi?.potong) {
-    // Kop berikutnya sudah memakai sebagian ruang umpan; tambahkan
-    // umpan sampai total 7 satuan baris sesudah footer (terbukti
-    // footer utuh di cetak fisik), lalu potong seketika (GS V 0)
-    // tepat di antara footer dan kop berikutnya.
-    const satuanKop = kopBerikutnya.reduce(
-      (jumlah, line) => jumlah + (line.size === "sangat_besar" ? 2 : 1),
-      0,
-    );
-    const umpan = Math.max(0, 7 - satuanKop);
-    if (umpan > 0) push(0x1b, 0x64, umpan);
-    push(0x1b, 0x69); // ESC i: potong TM-U220
-    push(0x1d, 0x56, 0); // GS V 0: cadangan potong
-  } else {
-    // Transaksi kasir: sobek manual seperti biasa.
-    push(0x1b, 0x64, 5); // ESC d 5: feed 5 baris
-  }
+  // Fitur autocutter dimatikan atas permintaan Irwand
+  // 2026-12-12: semua nota sobek manual.
+  push(0x1b, 0x64, 5); // ESC d 5: feed 5 baris
   return new Uint8Array(bytes);
 }
 
