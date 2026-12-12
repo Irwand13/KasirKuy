@@ -429,7 +429,7 @@
         0x1b,
         0x21,
         (mauUkuran === "besar" ? 0x00 : 0x01) |
-          (mauUkuran === "sangat_besar" ? 0x30 : 0x00) |
+          (mauUkuran === "sangat_besar" ? 0x20 : 0x00) |
           (b.bold ? 0x08 : 0x00),
       );
       dorongTeks(b.text.replace(/\s+$/, ""));
@@ -438,7 +438,7 @@
     byte.push(0x1b, 0x21, 0x01);
     if (opsi?.potong) {
       const satuanKop = kopBerikutnya.reduce(
-        (jumlah, b) => jumlah + (b.size === "sangat_besar" ? 2 : 1),
+        (jumlah) => jumlah + 1,
         0,
       );
       const umpan = Math.max(0, 7 - satuanKop);
