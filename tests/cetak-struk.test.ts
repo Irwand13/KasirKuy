@@ -85,10 +85,10 @@ describe("kesamaan jalur cetak checkout dan cetak ulang", () => {
     expect([...byteCetakUlang.slice(0, 2)]).toEqual([0x1b, 0x40]);
     const raw = Buffer.from(byteCetakUlang).toString("latin1");
     expect(raw).not.toContain("\x1ba");
-    expect(raw).toContain("\x1d!\x11");
-    expect(raw).not.toContain("\x1b!");
+    expect(raw).toContain("\x1b!\x39");
+    expect(raw).not.toContain("\x1d!");
     const barisBayar = raw.split("\n").find((l) => l.includes("BAYAR :"));
-    expect(barisBayar?.replace(/\x1b[EM][\x00\x01]/g, "").replace(/\x1d![\x00\x11]/g, "")).toHaveLength(40);
+    expect(barisBayar?.replace(/\x1b![\x00-\x3f]/g, "")).toHaveLength(40);
     expect(barisBayar?.endsWith("129.700")).toBe(true);
   });
 

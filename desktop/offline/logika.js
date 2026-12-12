@@ -407,7 +407,7 @@
       .replace(/[^\x20-\x7e]/g, "?");
   }
 
-  // Byte ESC/POS sama web: ESC @, ESC E, ESC M + GS ! untuk ukuran
+  // Byte ESC/POS sama web: ESC @, ESC ! untuk font/bold/dobel
   // huruf per bagian (baris diformat ulang selebar kolom efektif),
   // ESC d. Tanpa ESC a. Semua normal = byte lama persis.
   // Kasir langsung sobek manual; autocutter (GS V) hanya nota
@@ -423,35 +423,27 @@
       for (const ch of keAscii(teks)) byte.push(ch.charCodeAt(0));
     };
     byte.push(0x1b, 0x40);
-    let tebal = false;
-    let ukuran = "normal";
     for (const b of baris) {
       const mauUkuran = b.size || "normal";
-      if (mauUkuran !== ukuran) {
-        byte.push(0x1b, 0x4d, mauUkuran === "besar" ? 0 : 1);
-        byte.push(0x1d, 0x21, mauUkuran === "sangat_besar" ? 0x11 : 0x00);
-        ukuran = mauUkuran;
-      }
-      const mauTebal = Boolean(b.bold);
-      if (mauTebal !== tebal) {
-        byte.push(0x1b, 0x45, mauTebal ? 1 : 0);
-        tebal = mauTebal;
-      }
+      byte.push(
+        0x1b,
+        0x21,
+        (mauUkuran === "besar" ? 0x00 : 0x01) |
+          (mauUkuran === "sangat_besar" ? 0x30 : 0x00) |
+          (b.bold ? 0x08 : 0x00),
+      );
       dorongTeks(b.text.replace(/\s+$/, ""));
       byte.push(0x0a);
     }
-    if (tebal) byte.push(0x1b, 0x45, 0);
-    if (ukuran !== "normal") {
-      byte.push(0x1b, 0x4d, 1);
-      byte.push(0x1d, 0x21, 0x00);
-    }
+    byte.push(0x1b, 0x21, 0x01);
     if (opsi?.potong) {
       const satuanKop = kopBerikutnya.reduce(
         (jumlah, b) => jumlah + (b.size === "sangat_besar" ? 2 : 1),
         0,
       );
-      const umpan = Math.max(0, 8 - satuanKop);
+      const umpan = Math.max(0, 7 - satuanKop);
       if (umpan > 0) byte.push(0x1b, 0x64, umpan);
+      byte.push(0x1b, 0x69);
       byte.push(0x1d, 0x56, 0);
     } else {
       byte.push(0x1b, 0x64, 5);

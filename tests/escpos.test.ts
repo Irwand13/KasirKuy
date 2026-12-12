@@ -31,8 +31,8 @@ function textLines(bytes: Uint8Array): string[] {
   for (let i = 0; i < bytes.length; i++) {
     const b = bytes[i];
     if (b === 0x1b) {
-      // ESC @ = 2 byte; ESC E/M/d + parameter = 3 byte.
-      i += bytes[i + 1] === 0x40 ? 1 : 2;
+      // ESC @/ESC i = 2 byte; ESC !/d + parameter = 3 byte.
+      i += bytes[i + 1] === 0x40 || bytes[i + 1] === 0x69 ? 1 : 2;
     } else if (b === 0x1d) {
       // GS ! + parameter = 3 byte; GS V 66 0 = 4 byte.
       i += bytes[i + 1] === 0x56 ? 3 : 2;
@@ -53,14 +53,15 @@ describe("byte ESC/POS TM-U220B", () => {
   it("nota kasir diawali ESC @, diakhiri feed sobek manual tanpa potong", () => {
     expect([...bytes.slice(0, 2)]).toEqual([0x1b, 0x40]);
     expect([...bytes.slice(-3)]).toEqual([0x1b, 0x64, 5]);
-    expect(bytes.includes(0x1d)).toBe(true); // GS ! ukuran kop/TOTAL
+    expect(Buffer.from(bytes).toString("latin1")).toContain("\x1b!\x39"); // ESC ! sangat besar + bold
   });
 
   it("nota antrean: kop berikutnya tercetak sesudah footer, lalu potong", () => {
     const antrean = buildEscPosBytes(DEFAULT_SETTINGS, data, { potong: true });
-    // Kop berikutnya 7 satuan baris + umpan 1 = 8 sesudah footer,
-    // lalu GS V 0 potong seketika di antara footer dan kop itu.
-    expect([...antrean.slice(-6)]).toEqual([0x1b, 0x64, 1, 0x1d, 0x56, 0]);
+    // Kop berikutnya mepet sesudah footer (7 satuan, tanpa umpan
+    // tambahan), lalu ESC i + GS V 0 memotong di antara footer
+    // dan kop itu.
+    expect([...antrean.slice(-5)]).toEqual([0x1b, 0x69, 0x1d, 0x56, 0]);
     const teks = textLines(antrean).join("\n");
     expect(teks.match(/ELSEA GROSIR/g)).toHaveLength(2);
     expect(teks.lastIndexOf("ELSEA GROSIR")).toBeGreaterThan(
@@ -89,12 +90,11 @@ describe("byte ESC/POS TM-U220B", () => {
     for (const sep of separators) expect(sep).toHaveLength(40);
   });
 
-  it("kop besar center pad spasi meniru nota lama, tanpa ESC a/ESC !", () => {
+  it("kop besar center pad spasi meniru nota lama, ESC ! TM-U220", () => {
     const raw = Buffer.from(bytes).toString("latin1");
-    expect(raw).toContain("\x1d!\x11");
+    expect(raw).toContain("\x1b!\x39"); // Font B dobel + emphasized
     expect(raw).not.toContain("\x1ba");
-    expect(raw).not.toContain("\x1b!");
-    expect(raw).toContain("\x1bE\x01");
+    expect(raw).not.toContain("\x1d!");
     expect(raw).toContain(`${" ".repeat(4)}ELSEA GROSIR\n`);
     expect(raw).toContain("I N V O I C E");
     const kop = textLines(bytes)[0];
@@ -123,7 +123,7 @@ describe("byte ESC/POS TM-U220B", () => {
 
   it("teks murni ASCII, karakter khusus ditransliterasi", () => {
     for (const b of bytes) {
-      expect(b === 0x0a || b === 0x1b || b === 0x1d || (b >= 0x20 && b <= 0x7e) || b === 0x00 || b === 0x01 || b === 0x05 || b === 0x11).toBe(true);
+      expect(b === 0x0a || b === 0x1b || b === 0x1d || (b >= 0x20 && b <= 0x7e) || b === 0x00 || b === 0x01 || b === 0x05 || b === 0x08 || b === 0x09 || b === 0x39 || b === 0x21 || b === 0x69).toBe(true);
     }
     expect(toAscii("25KG — EDISI × PANEN é")).toBe("25KG - EDISI x PANEN e");
     const gabungan = textLines(bytes).join(" ");
@@ -139,11 +139,11 @@ describe("ukuran huruf ESC/POS", () => {
       receipt_font_total: "normal" as const,
     };
     const raw = Buffer.from(buildEscPosBytes(normal, data)).toString("latin1");
-    expect(raw).not.toContain("\x1bM");
+    expect(raw).toContain("\x1b!\x09"); // Font B + emphasized kop
     expect(raw).not.toContain("\x1d!");
   });
 
-  it("besar/sangat besar: ESC M + GS ! terbit dan dikembalikan normal", () => {
+  it("besar/sangat besar: ESC ! terbit dan dikembalikan normal", () => {
     const settings = {
       ...DEFAULT_SETTINGS,
       receipt_header_1: "Bersama Membangun Kehidupan",
@@ -151,9 +151,9 @@ describe("ukuran huruf ESC/POS", () => {
       receipt_font_total: "besar" as const,
     };
     const raw = Buffer.from(buildEscPosBytes(settings, data)).toString("latin1");
-    expect(raw).toContain("\x1bM\x00");
-    expect(raw).toContain("\x1d!\x11");
-    expect(raw).toContain("\x1bM\x01");
+    expect(raw).toContain("\x1b!\x08"); // besar: Font A + emphasized
+    expect(raw).toContain("\x1b!\x39"); // sangat besar kop
+    expect(raw).toContain("\x1b!\x01"); // kembali Font B normal
     expect(raw).toContain("Bersama");
   });
 });

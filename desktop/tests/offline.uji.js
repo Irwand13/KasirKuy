@@ -72,7 +72,7 @@ test("nomor sementara OFL per hari WIB", () => {
   );
 });
 
-test("nota offline maks 40 kolom, byte ESC @/E/M/d + GS !", () => {
+test("nota offline maks 40 kolom, byte ESC @/!/d TM-U220", () => {
   const tx = logika.buatTransaksiAntrean({
     clientUuid: "u",
     nomorSementara: "OFL-261209-0001",
@@ -95,8 +95,8 @@ test("nota offline maks 40 kolom, byte ESC @/E/M/d + GS !", () => {
   assert.deepEqual([...byte.slice(0, 2)], [0x1b, 0x40]);
   assert.deepEqual([...byte.slice(-3)], [0x1b, 0x64, 5]);
   for (let i = 0; i < byte.length - 1; i++) {
-    if (byte[i] === 0x1b) assert.ok([0x40, 0x45, 0x4d, 0x64].includes(byte[i + 1]));
-    if (byte[i] === 0x1d) assert.equal(byte[i + 1], 0x21);
+    if (byte[i] === 0x1b) assert.ok([0x40, 0x21, 0x64].includes(byte[i + 1]));
+    assert.notEqual(byte[i], 0x1d);
   }
 });
 
@@ -333,7 +333,7 @@ test("titipan HP tetap diambil proses utama selagi layar offline", async () => {
   assert.deepEqual(selesai, { id: "job-1", ok: true, error: null });
   // Nota titipan: kop berikutnya tercetak sesudah footer, lalu
   // potong seketika GS V 0; penanda kop tersimpan.
-  assert.deepEqual([...byteDicetak.slice(-3)], [0x1d, 0x56, 0]);
+  assert.deepEqual([...byteDicetak.slice(-5)], [0x1b, 0x69, 0x1d, 0x56, 0]);
   assert.ok(mesin.data.kopSudahTercetak);
 
   // Saklar mati: tidak mengklaim sama sekali.

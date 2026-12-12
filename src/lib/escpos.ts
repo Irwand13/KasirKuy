@@ -102,7 +102,7 @@ export function toAscii(text: string): string {
 }
 
 // Bangun byte ESC/POS dari format struk yang sama dengan browser
-// print. Perintahnya ESC @, ESC E (bold), ESC M + GS ! (ukuran
+// print. Perintahnya ESC @, ESC ! (font, bold, dobel lebar/tinggi TM-U220)
 // huruf per bagian, baris sudah diformat ulang selebar kolom
 // efektifnya di receipt.ts), dan ESC d (feed). Justification
 // (ESC a) tidak dipakai; tata letak cukup pad spasi formatter.
@@ -130,42 +130,35 @@ export function buildEscPosBytes(
   };
 
   push(0x1b, 0x40); // ESC @ inisialisasi
-  let bold = false;
-  let ukuran = "normal";
   for (const line of semuaBaris) {
     const mauUkuran = line.size ?? "normal";
-    if (mauUkuran !== ukuran) {
-      // besar = Font A (ESC M 0); sangat besar = Font B + dobel
-      // lebar dan tinggi (GS ! 0x11); normal = Font B (ESC M 1).
-      push(0x1b, 0x4d, mauUkuran === "besar" ? 0 : 1);
-      push(0x1d, 0x21, mauUkuran === "sangat_besar" ? 0x11 : 0x00);
-      ukuran = mauUkuran;
-    }
-    const wantBold = Boolean(line.bold);
-    if (wantBold !== bold) {
-      push(0x1b, 0x45, wantBold ? 1 : 0); // ESC E bold on/off
-      bold = wantBold;
-    }
+    // TM-U220 memakai ESC !, bukan GS !: bit0 Font B, bit3
+    // emphasized, bit4 dobel tinggi, bit5 dobel lebar. Besar =
+    // Font A; sangat besar = Font B dobel lebar+tinggi.
+    push(
+      0x1b,
+      0x21,
+      (mauUkuran === "besar" ? 0x00 : 0x01) |
+        (mauUkuran === "sangat_besar" ? 0x30 : 0x00) |
+        (line.bold ? 0x08 : 0x00),
+    );
     pushText(line.text.replace(/\s+$/, ""));
     push(0x0a); // LF
   }
-  if (bold) push(0x1b, 0x45, 0);
-  if (ukuran !== "normal") {
-    push(0x1b, 0x4d, 1);
-    push(0x1d, 0x21, 0x00);
-  }
+  push(0x1b, 0x21, 0x01); // kembali Font B normal
   if (opsi?.potong) {
     // Kop berikutnya sudah memakai sebagian ruang umpan; tambahkan
-    // umpan sampai total 8 satuan baris sesudah footer (terbukti
+    // umpan sampai total 7 satuan baris sesudah footer (terbukti
     // footer utuh di cetak fisik), lalu potong seketika (GS V 0)
     // tepat di antara footer dan kop berikutnya.
     const satuanKop = kopBerikutnya.reduce(
       (jumlah, line) => jumlah + (line.size === "sangat_besar" ? 2 : 1),
       0,
     );
-    const umpan = Math.max(0, 8 - satuanKop);
+    const umpan = Math.max(0, 7 - satuanKop);
     if (umpan > 0) push(0x1b, 0x64, umpan);
-    push(0x1d, 0x56, 0); // GS V 0: potong seketika
+    push(0x1b, 0x69); // ESC i: potong TM-U220
+    push(0x1d, 0x56, 0); // GS V 0: cadangan potong
   } else {
     // Transaksi kasir: sobek manual seperti biasa.
     push(0x1b, 0x64, 5); // ESC d 5: feed 5 baris
