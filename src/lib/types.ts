@@ -115,10 +115,17 @@ export interface StockMovement {
   profiles?: { name: string } | null;
 }
 
+export type UkuranHurufNota = "normal" | "besar" | "sangat_besar";
+
 export interface StoreSettings {
   store_name: string;
   store_address: string;
   store_phone: string;
+  receipt_header_1: string;
+  receipt_header_2: string;
+  receipt_font_header: UkuranHurufNota;
+  receipt_font_items: UkuranHurufNota;
+  receipt_font_total: UkuranHurufNota;
   receipt_footer_1: string;
   receipt_footer_2: string;
   paper_width_mm: number;
@@ -129,6 +136,11 @@ export const DEFAULT_SETTINGS: StoreSettings = {
   store_name: "ELSEA GROSIR",
   store_address: "Jl Balai Desa Kepuharjo Ds. Ngijo Karangploso Malang",
   store_phone: "085854634726",
+  receipt_header_1: "",
+  receipt_header_2: "",
+  receipt_font_header: "normal",
+  receipt_font_items: "normal",
+  receipt_font_total: "normal",
   receipt_footer_1: "Terimakasih Atas Kunjungan Anda",
   receipt_footer_2: "Brg Yg Sdh Dibeli Tdk Dpt Dikembalikan",
   // Printer toko: Epson TM-U220B dot matrix, kertas roll 76mm,

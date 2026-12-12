@@ -15,6 +15,11 @@
     store_name: "ELSEA GROSIR",
     store_address: "Jl Balai Desa Kepuharjo Ds. Ngijo Karangploso Malang",
     store_phone: "085854634726",
+    receipt_header_1: "",
+    receipt_header_2: "",
+    receipt_font_header: "normal",
+    receipt_font_items: "normal",
+    receipt_font_total: "normal",
     receipt_footer_1: "Terimakasih Atas Kunjungan Anda",
     receipt_footer_2: "Brg Yg Sdh Dibeli Tdk Dpt Dikembalikan",
     paper_width_mm: 76,
@@ -287,73 +292,76 @@
     return terbungkus;
   }
 
+  function kolomUntukUkuran(ukuran, kolomNormal) {
+    if (ukuran === "besar")
+      return Math.max(20, Math.round((kolomNormal * 33) / 40));
+    if (ukuran === "sangat_besar")
+      return Math.max(12, Math.floor(kolomUntukUkuran("besar", kolomNormal) / 2));
+    return kolomNormal;
+  }
+
   function buatBarisNota(pengaturan, data) {
     const kolom = pengaturan.receipt_columns || 40;
     const baris = [];
-    const dorong = (teks, tebal) => baris.push({ text: teks, bold: !!tebal });
+    const dorong = (teks, tebal, ukuran) =>
+      baris.push({ text: teks, bold: !!tebal, size: ukuran || "normal" });
     const pemisah = () => dorong("-".repeat(kolom));
+    const kolomUkuran = (ukuran) => kolomUntukUkuran(ukuran, kolom);
+    const tengah = (teks, ukuran, tebal) => {
+      for (const b of bungkusTeks(teks, kolomUkuran(ukuran)))
+        dorong(barisTengah(b, kolomUkuran(ukuran)), tebal, ukuran);
+    };
+    const pasangan = (label, nilai, ukuran, tebal) => {
+      for (const b of barisLabelNilai(label, nilai, kolomUkuran(ukuran)))
+        dorong(b, tebal, ukuran);
+    };
 
-    for (const b of bungkusTeks(pengaturan.store_name, kolom))
-      dorong(barisTengah(b, kolom), true);
-    for (const b of bungkusTeks(pengaturan.store_address, kolom))
-      dorong(barisTengah(b, kolom));
-    if (pengaturan.store_phone)
-      dorong(barisTengah(pengaturan.store_phone, kolom));
-    dorong(barisTengah("INVOICE", kolom), true);
-    for (const b of barisLabelNilai(data.invoiceNo, data.customerName, kolom))
-      dorong(b);
-    for (const b of barisLabelNilai(
-      data.cashierName,
-      formatTanggalJam(data.dateIso),
-      kolom,
-    ))
-      dorong(b);
+    const ukuranHeader = pengaturan.receipt_font_header || "normal";
+    const ukuranItem = pengaturan.receipt_font_items || "normal";
+    const ukuranTotal = pengaturan.receipt_font_total || "normal";
+
+    tengah(pengaturan.store_name, ukuranHeader, true);
+    for (const header of [
+      pengaturan.receipt_header_1,
+      pengaturan.receipt_header_2,
+    ]) {
+      if (header) tengah(header, ukuranHeader);
+    }
+    if (pengaturan.store_address) tengah(pengaturan.store_address, ukuranHeader);
+    if (pengaturan.store_phone) tengah(pengaturan.store_phone, ukuranHeader);
+    tengah("INVOICE", ukuranHeader, true);
+    pasangan(data.invoiceNo, data.customerName, "normal");
+    pasangan(data.cashierName, formatTanggalJam(data.dateIso), "normal");
     pemisah();
 
     for (const item of data.items) {
-      for (const b of bungkusTeks(item.name, kolom)) dorong(b);
+      for (const b of bungkusTeks(item.name, kolomUkuran(ukuranItem)))
+        dorong(b, false, ukuranItem);
       const detail =
         "  " + formatAngka(item.priceSold) + " x " + formatAngka(item.qty);
-      for (const b of barisLabelNilai(
-        detail,
-        formatAngka(item.priceSold * item.qty),
-        kolom,
-      ))
-        dorong(b);
+      pasangan(detail, formatAngka(item.priceSold * item.qty), ukuranItem);
       if (item.discount > 0) {
         const label =
           item.discountPerUnit && item.qty > 1
             ? "  Diskon " + formatAngka(item.discountPerUnit) + "/pcs:"
             : "  Diskon:";
-        for (const b of barisLabelNilai(
-          label,
-          "(" + formatAngka(item.discount) + ")",
-          kolom,
-        ))
-          dorong(b);
+        pasangan(label, "(" + formatAngka(item.discount) + ")", ukuranItem);
       }
     }
     pemisah();
 
     const totQty = data.items.reduce((j, i) => j + i.qty, 0);
-    for (const b of barisLabelNilai("Sub Total :", formatAngka(data.subtotal), kolom))
-      dorong(b);
-    for (const b of barisLabelNilai("Tot Qty :", formatAngka(totQty), kolom))
-      dorong(b);
+    pasangan("Sub Total :", formatAngka(data.subtotal), ukuranTotal);
+    pasangan("Tot Qty :", formatAngka(totQty), ukuranTotal);
     if (data.discountTotal > 0)
-      for (const b of barisLabelNilai("Diskon :", formatAngka(data.discountTotal), kolom))
-        dorong(b);
-    for (const b of barisLabelNilai("TOTAL :", formatAngka(data.total), kolom))
-      dorong(b, true);
-    for (const b of barisLabelNilai("BAYAR :", formatAngka(data.paid), kolom))
-      dorong(b);
-    for (const b of barisLabelNilai("KEMBALI :", formatAngka(data.change), kolom))
-      dorong(b);
+      pasangan("Diskon :", formatAngka(data.discountTotal), ukuranTotal);
+    pasangan("TOTAL :", formatAngka(data.total), ukuranTotal, true);
+    pasangan("BAYAR :", formatAngka(data.paid), ukuranTotal);
+    pasangan("KEMBALI :", formatAngka(data.change), ukuranTotal);
     pemisah();
 
     for (const kaki of [pengaturan.receipt_footer_1, pengaturan.receipt_footer_2]) {
-      if (!kaki) continue;
-      for (const b of bungkusTeks(kaki, kolom)) dorong(barisTengah(b, kolom));
+      if (kaki) tengah(kaki, "normal");
     }
     return baris;
   }
@@ -369,8 +377,9 @@
       .replace(/[^\x20-\x7e]/g, "?");
   }
 
-  // Byte ESC/POS sama web: hanya ESC @, ESC E, ESC d. Tanpa
-  // ESC a / GS ! / ESC ! yang terbukti menggeser baris di TM-U220B.
+  // Byte ESC/POS sama web: ESC @, ESC E, ESC M + GS ! untuk ukuran
+  // huruf per bagian (baris diformat ulang selebar kolom efektif),
+  // ESC d. Tanpa ESC a. Semua normal = byte lama persis.
   // Kasir langsung sobek manual; autocutter (GS V) hanya nota
   // titipan antrean, opsi potong, sama seperti web.
   function buatByteEscPos(pengaturan, data, opsi) {
@@ -381,7 +390,14 @@
     };
     byte.push(0x1b, 0x40);
     let tebal = false;
+    let ukuran = "normal";
     for (const b of baris) {
+      const mauUkuran = b.size || "normal";
+      if (mauUkuran !== ukuran) {
+        byte.push(0x1b, 0x4d, mauUkuran === "normal" ? 1 : 0);
+        byte.push(0x1d, 0x21, mauUkuran === "sangat_besar" ? 0x11 : 0x00);
+        ukuran = mauUkuran;
+      }
       const mauTebal = Boolean(b.bold);
       if (mauTebal !== tebal) {
         byte.push(0x1b, 0x45, mauTebal ? 1 : 0);
@@ -391,6 +407,10 @@
       byte.push(0x0a);
     }
     if (tebal) byte.push(0x1b, 0x45, 0);
+    if (ukuran !== "normal") {
+      byte.push(0x1b, 0x4d, 1);
+      byte.push(0x1d, 0x21, 0x00);
+    }
     if (opsi?.potong) {
       byte.push(0x1b, 0x64, 3);
       byte.push(0x1d, 0x56, 66, 0);
@@ -418,6 +438,7 @@
     nomorSementara,
     buatTransaksiAntrean,
     dataNotaDariAntrean,
+    kolomUntukUkuran,
     buatBarisNota,
     buatByteEscPos,
   };

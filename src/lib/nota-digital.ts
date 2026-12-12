@@ -1,6 +1,12 @@
 import { formatAngka, formatTanggalJam } from "./format";
 import type { ReceiptData } from "./receipt";
-import type { StoreSettings } from "./types";
+import type { StoreSettings, UkuranHurufNota } from "./types";
+
+const SKALA: Record<UkuranHurufNota, number> = {
+  normal: 1,
+  besar: 1.2,
+  sangat_besar: 1.6,
+};
 
 // Nota digital PNG untuk dikirim ke pelanggan (WhatsApp). Datanya
 // ReceiptData yang sama dengan struk cetak; gambarnya digambar ulang
@@ -12,10 +18,10 @@ export function namaFileNota(invoiceNo: string): string {
 }
 
 type BarisNota =
-  | { jenis: "kop"; teks: string }
-  | { jenis: "tengah"; teks: string; tebal?: boolean }
-  | { jenis: "pasangan"; kiri: string; kanan: string; tebal?: boolean; besar?: boolean }
-  | { jenis: "item"; teks: string }
+  | { jenis: "kop"; teks: string; skala?: number }
+  | { jenis: "tengah"; teks: string; tebal?: boolean; skala?: number }
+  | { jenis: "pasangan"; kiri: string; kanan: string; tebal?: boolean; besar?: boolean; skala?: number }
+  | { jenis: "item"; teks: string; skala?: number }
   | { jenis: "garis" }
   | { jenis: "jarak"; tinggi: number };
 
@@ -25,13 +31,21 @@ export function barisNotaDigital(
   settings: StoreSettings,
   data: ReceiptData,
 ): BarisNota[] {
-  const baris: BarisNota[] = [{ jenis: "kop", teks: settings.store_name }];
+  const skalaHeader = SKALA[settings.receipt_font_header];
+  const skalaItem = SKALA[settings.receipt_font_items];
+  const skalaTotal = SKALA[settings.receipt_font_total];
+  const baris: BarisNota[] = [
+    { jenis: "kop", teks: settings.store_name, skala: skalaHeader },
+  ];
+  for (const header of [settings.receipt_header_1, settings.receipt_header_2]) {
+    if (header) baris.push({ jenis: "tengah", teks: header, skala: skalaHeader });
+  }
   if (settings.store_address)
-    baris.push({ jenis: "tengah", teks: settings.store_address });
+    baris.push({ jenis: "tengah", teks: settings.store_address, skala: skalaHeader });
   if (settings.store_phone)
-    baris.push({ jenis: "tengah", teks: settings.store_phone });
+    baris.push({ jenis: "tengah", teks: settings.store_phone, skala: skalaHeader });
   baris.push({ jenis: "jarak", tinggi: 10 });
-  baris.push({ jenis: "tengah", teks: "INVOICE", tebal: true });
+  baris.push({ jenis: "tengah", teks: "INVOICE", tebal: true, skala: skalaHeader });
   baris.push({ jenis: "garis" });
   baris.push({ jenis: "pasangan", kiri: data.invoiceNo, kanan: data.customerName });
   baris.push({
@@ -42,11 +56,12 @@ export function barisNotaDigital(
   baris.push({ jenis: "garis" });
 
   for (const item of data.items) {
-    baris.push({ jenis: "item", teks: item.name });
+    baris.push({ jenis: "item", teks: item.name, skala: skalaItem });
     baris.push({
       jenis: "pasangan",
       kiri: `  ${formatAngka(item.priceSold)} x ${formatAngka(item.qty)}`,
       kanan: formatAngka(item.priceSold * item.qty),
+      skala: skalaItem,
     });
     if (item.discount > 0) {
       baris.push({
@@ -56,19 +71,21 @@ export function barisNotaDigital(
             ? `  Diskon ${formatAngka(item.discountPerUnit)}/pcs:`
             : "  Diskon:",
         kanan: `(${formatAngka(item.discount)})`,
+        skala: skalaItem,
       });
     }
   }
   baris.push({ jenis: "garis" });
 
   const totQty = data.items.reduce((sum, i) => sum + i.qty, 0);
-  baris.push({ jenis: "pasangan", kiri: "Sub Total :", kanan: formatAngka(data.subtotal) });
-  baris.push({ jenis: "pasangan", kiri: "Tot Qty :", kanan: formatAngka(totQty) });
+  baris.push({ jenis: "pasangan", kiri: "Sub Total :", kanan: formatAngka(data.subtotal), skala: skalaTotal });
+  baris.push({ jenis: "pasangan", kiri: "Tot Qty :", kanan: formatAngka(totQty), skala: skalaTotal });
   if (data.discountTotal > 0)
     baris.push({
       jenis: "pasangan",
       kiri: "Diskon :",
       kanan: formatAngka(data.discountTotal),
+      skala: skalaTotal,
     });
   baris.push({
     jenis: "pasangan",
@@ -76,9 +93,10 @@ export function barisNotaDigital(
     kanan: formatAngka(data.total),
     tebal: true,
     besar: true,
+    skala: skalaTotal,
   });
-  baris.push({ jenis: "pasangan", kiri: "BAYAR :", kanan: formatAngka(data.paid) });
-  baris.push({ jenis: "pasangan", kiri: "KEMBALI :", kanan: formatAngka(data.change) });
+  baris.push({ jenis: "pasangan", kiri: "BAYAR :", kanan: formatAngka(data.paid), skala: skalaTotal });
+  baris.push({ jenis: "pasangan", kiri: "KEMBALI :", kanan: formatAngka(data.change), skala: skalaTotal });
   baris.push({ jenis: "garis" });
 
   for (const footer of [settings.receipt_footer_1, settings.receipt_footer_2]) {
@@ -143,20 +161,21 @@ export function gambarNotaDigital(
         },
       });
     } else if (baris.jenis === "kop") {
-      ukur.font = `800 44px ${FONT}`;
+      const ukuranKop = Math.round(44 * (baris.skala ?? 1));
+      ukur.font = `800 ${ukuranKop}px ${FONT}`;
       for (const teks of bungkus(ukur, baris.teks, lebarIsi)) {
         barisGambar.push({
-          tinggi: 54,
+          tinggi: ukuranKop + 10,
           gambar: (ctx, y) => {
-            ctx.font = `800 44px ${FONT}`;
+            ctx.font = `800 ${ukuranKop}px ${FONT}`;
             ctx.fillStyle = "#17352a";
             ctx.textAlign = "center";
-            ctx.fillText(teks, LEBAR / 2, y + 42);
+            ctx.fillText(teks, LEBAR / 2, y + ukuranKop - 2);
           },
         });
       }
     } else if (baris.jenis === "tengah") {
-      const ukuran = baris.tebal ? 30 : 25;
+      const ukuran = Math.round((baris.tebal ? 30 : 25) * (baris.skala ?? 1));
       ukur.font = `${baris.tebal ? 800 : 500} ${ukuran}px ${FONT}`;
       for (const teks of bungkus(ukur, baris.teks, lebarIsi)) {
         barisGambar.push({
@@ -170,20 +189,21 @@ export function gambarNotaDigital(
         });
       }
     } else if (baris.jenis === "item") {
-      ukur.font = `700 27px ${FONT}`;
+      const ukuranItem = Math.round(27 * (baris.skala ?? 1));
+      ukur.font = `700 ${ukuranItem}px ${FONT}`;
       for (const teks of bungkus(ukur, baris.teks, lebarIsi)) {
         barisGambar.push({
-          tinggi: 38,
+          tinggi: ukuranItem + 11,
           gambar: (ctx, y) => {
-            ctx.font = `700 27px ${FONT}`;
+            ctx.font = `700 ${ukuranItem}px ${FONT}`;
             ctx.fillStyle = "#1c2b26";
             ctx.textAlign = "left";
-            ctx.fillText(teks, PADDING, y + 28);
+            ctx.fillText(teks, PADDING, y + ukuranItem + 1);
           },
         });
       }
     } else {
-      const ukuran = baris.besar ? 36 : 27;
+      const ukuran = Math.round((baris.besar ? 36 : 27) * (baris.skala ?? 1));
       const berat = baris.tebal ? 800 : 500;
       barisGambar.push({
         tinggi: ukuran + 14,

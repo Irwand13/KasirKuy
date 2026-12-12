@@ -202,10 +202,15 @@ class MesinSinkron {
         "store_name",
         "store_address",
         "store_phone",
+        "receipt_header_1",
+        "receipt_header_2",
+        "receipt_font_header",
+        "receipt_font_items",
+        "receipt_font_total",
         "receipt_footer_1",
         "receipt_footer_2",
       ]) {
-        if (mentah[kunci]) p[kunci] = mentah[kunci];
+        if (mentah[kunci] !== undefined) p[kunci] = mentah[kunci];
       }
       if (Number(mentah.receipt_columns))
         p.receipt_columns = Number(mentah.receipt_columns);

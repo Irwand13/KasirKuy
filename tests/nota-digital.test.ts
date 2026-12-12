@@ -55,3 +55,21 @@ describe("nota digital", () => {
     expect(teks).toContain("Terimakasih Atas Kunjungan Anda");
   });
 });
+
+describe("header nota digital", () => {
+  it("header baris 1-2 tampil sesudah nama toko", () => {
+    const settings = {
+      ...DEFAULT_SETTINGS,
+      receipt_header_1: "Bersama Membangun Kehidupan",
+      receipt_header_2: "Grosir Beras dan Sembako",
+    };
+    const teks = barisNotaDigital(settings, data)
+      .map((b) => ("teks" in b ? b.teks : ""))
+      .filter(Boolean);
+    expect(teks.slice(0, 3)).toEqual([
+      "ELSEA GROSIR",
+      "Bersama Membangun Kehidupan",
+      "Grosir Beras dan Sembako",
+    ]);
+  });
+});

@@ -1,5 +1,9 @@
 import { formatAngka, formatTanggalJam } from "./format";
-import type { StoreSettings, Transaction } from "./types";
+import type {
+  StoreSettings,
+  Transaction,
+  UkuranHurufNota,
+} from "./types";
 
 // Format struk teks monospace untuk printer dot matrix Epson TM-U220B:
 // kertas roll 76mm, area cetak ±63mm, Font A = 40 kolom karakter.
@@ -63,6 +67,21 @@ export function receiptDataDariTransaksi(tx: Transaction): ReceiptData {
 export interface ReceiptLine {
   text: string;
   bold?: boolean;
+  size?: UkuranHurufNota;
+}
+
+// Kolom efektif per ukuran huruf di TM-U220B kertas 76mm:
+// normal = Font B 40 kolom (bawaan lama), besar = Font A 33 kolom,
+// sangat besar = Font A dobel lebar+tinggi 16 kolom. Baris selalu
+// diformat ulang selebar kolom efektifnya supaya tidak meluber.
+export function kolomUntukUkuran(
+  ukuran: UkuranHurufNota,
+  kolomNormal: number,
+): number {
+  if (ukuran === "besar") return Math.max(20, Math.round((kolomNormal * 33) / 40));
+  if (ukuran === "sangat_besar")
+    return Math.max(12, Math.floor(kolomUntukUkuran("besar", kolomNormal) / 2));
+  return kolomNormal;
 }
 
 // Potong teks jadi baris-baris selebar kolom, utamakan batas kata.
@@ -124,10 +143,10 @@ export function rowLines(
   return wrapped;
 }
 
-// Tata letak murni pad spasi dalam kolom penuh. Justification
-// (ESC a), GS !, ESC ! dobel tinggi, dan dobel lebar terbukti
-// menggeser baris lain di TM-U220B hasil cetak 2026-12-07, jadi
-// tidak dipakai. Kop dan INVOICE ukuran normal tebal.
+// Tata letak murni pad spasi dalam kolom efektif tiap ukuran huruf.
+// Justification (ESC a) tidak dipakai; tata letak cukup pad spasi.
+// Ukuran besar/sangat besar diformat ulang dengan kolom lebih sedikit
+// (lihat kolomUntukUkuran) supaya baris tidak menggeser baris lain.
 export function buildReceiptLines(
   settings: StoreSettings,
   data: ReceiptData,
@@ -137,85 +156,70 @@ export function buildReceiptLines(
   const push = (text: string, opts?: Partial<ReceiptLine>) =>
     lines.push({ text, ...opts });
   const separator = () => push("-".repeat(columns));
+  const kolom = (ukuran: UkuranHurufNota) => kolomUntukUkuran(ukuran, columns);
+  const tengah = (
+    teks: string,
+    ukuran: UkuranHurufNota,
+    bold = false,
+  ) => {
+    for (const line of wrapText(teks, kolom(ukuran))) {
+      push(centerLine(line, kolom(ukuran)), { bold, size: ukuran });
+    }
+  };
+  const pasangan = (
+    label: string,
+    nilai: string,
+    ukuran: UkuranHurufNota,
+    bold = false,
+  ) => {
+    for (const line of rowLines(label, nilai, kolom(ukuran))) {
+      push(line, { bold, size: ukuran });
+    }
+  };
 
-  // Kop: nama toko tebal ukuran normal center pad spasi,
-  // alamat/telepon normal.
-  for (const line of wrapText(settings.store_name, columns)) {
-    push(centerLine(line, columns), { bold: true });
+  // Kop: nama toko, header bebas, alamat, telepon, INVOICE.
+  tengah(settings.store_name, settings.receipt_font_header, true);
+  for (const header of [settings.receipt_header_1, settings.receipt_header_2]) {
+    if (header) tengah(header, settings.receipt_font_header);
   }
-  for (const line of wrapText(settings.store_address, columns)) {
-    push(centerLine(line, columns));
-  }
-  if (settings.store_phone) {
-    push(centerLine(settings.store_phone, columns));
-  }
-  push(centerLine("INVOICE", columns), { bold: true });
-  for (const line of rowLines(data.invoiceNo, data.customerName, columns)) {
-    push(line);
-  }
-  for (const line of rowLines(
-    data.cashierName,
-    formatTanggalJam(data.dateIso),
-    columns,
-  )) {
-    push(line);
-  }
+  if (settings.store_address) tengah(settings.store_address, settings.receipt_font_header);
+  if (settings.store_phone) tengah(settings.store_phone, settings.receipt_font_header);
+  tengah("INVOICE", settings.receipt_font_header, true);
+  pasangan(data.invoiceNo, data.customerName, "normal");
+  pasangan(data.cashierName, formatTanggalJam(data.dateIso), "normal");
   separator();
 
+  const ukuranItem = settings.receipt_font_items;
   for (const item of data.items) {
-    for (const line of wrapText(item.name, columns)) push(line);
-    const detail = `  ${formatAngka(item.priceSold)} x ${formatAngka(item.qty)}`;
-    for (const line of rowLines(
-      detail,
-      formatAngka(item.priceSold * item.qty),
-      columns,
-    )) {
-      push(line);
+    for (const line of wrapText(item.name, kolom(ukuranItem))) {
+      push(line, { size: ukuranItem });
     }
+    const detail = `  ${formatAngka(item.priceSold)} x ${formatAngka(item.qty)}`;
+    pasangan(detail, formatAngka(item.priceSold * item.qty), ukuranItem);
     if (item.discount > 0) {
       const label =
         item.discountPerUnit && item.qty > 1
           ? `  Diskon ${formatAngka(item.discountPerUnit)}/pcs:`
           : "  Diskon:";
-      for (const line of rowLines(
-        label,
-        `(${formatAngka(item.discount)})`,
-        columns,
-      )) {
-        push(line);
-      }
+      pasangan(label, `(${formatAngka(item.discount)})`, ukuranItem);
     }
   }
   separator();
 
+  const ukuranTotal = settings.receipt_font_total;
   const totQty = data.items.reduce((sum, i) => sum + i.qty, 0);
-  for (const line of rowLines("Sub Total :", formatAngka(data.subtotal), columns)) {
-    push(line);
-  }
-  for (const line of rowLines("Tot Qty :", formatAngka(totQty), columns)) {
-    push(line);
-  }
+  pasangan("Sub Total :", formatAngka(data.subtotal), ukuranTotal);
+  pasangan("Tot Qty :", formatAngka(totQty), ukuranTotal);
   if (data.discountTotal > 0) {
-    for (const line of rowLines("Diskon :", formatAngka(data.discountTotal), columns)) {
-      push(line);
-    }
+    pasangan("Diskon :", formatAngka(data.discountTotal), ukuranTotal);
   }
-  for (const line of rowLines("TOTAL :", formatAngka(data.total), columns)) {
-    push(line, { bold: true });
-  }
-  for (const line of rowLines("BAYAR :", formatAngka(data.paid), columns)) {
-    push(line);
-  }
-  for (const line of rowLines("KEMBALI :", formatAngka(data.change), columns)) {
-    push(line);
-  }
+  pasangan("TOTAL :", formatAngka(data.total), ukuranTotal, true);
+  pasangan("BAYAR :", formatAngka(data.paid), ukuranTotal);
+  pasangan("KEMBALI :", formatAngka(data.change), ukuranTotal);
   separator();
 
   for (const footer of [settings.receipt_footer_1, settings.receipt_footer_2]) {
-    if (!footer) continue;
-    for (const line of wrapText(footer, columns)) {
-      push(centerLine(line, columns));
-    }
+    if (footer) tengah(footer, "normal");
   }
   return lines;
 }

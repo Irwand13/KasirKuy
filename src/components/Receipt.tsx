@@ -1,4 +1,8 @@
-import { buildReceiptLines, type ReceiptData } from "@/lib/receipt";
+import {
+  buildReceiptLines,
+  kolomUntukUkuran,
+  type ReceiptData,
+} from "@/lib/receipt";
 import type { StoreSettings } from "@/lib/types";
 
 export type { ReceiptData };
@@ -33,6 +37,10 @@ export default function Receipt({
           style={{
             whiteSpace: "pre",
             fontWeight: line.bold ? 700 : 400,
+            // Huruf membesar mengikuti kolom efektif barisnya,
+            // sama seperti hasil cetak printer.
+            fontSize: `calc(var(--receipt-content, 63mm) / ${kolomUntukUkuran(line.size ?? "normal", settings.receipt_columns)} / 0.6)`,
+            lineHeight: line.size === "sangat_besar" ? 1.25 : undefined,
           }}
         >
           {line.text === "" ? " " : line.text}

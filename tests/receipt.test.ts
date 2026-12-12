@@ -182,3 +182,37 @@ describe("helper teks", () => {
     expect(hasil[hasil.length - 1].endsWith("SEKALI")).toBe(true);
   });
 });
+
+describe("header dan ukuran huruf nota", () => {
+  it("header baris 1-2 tampil di bawah nama toko", () => {
+    const settings = {
+      ...DEFAULT_SETTINGS,
+      receipt_header_1: "Bersama Membangun Kehidupan",
+      receipt_header_2: "Grosir Beras dan Sembako",
+    };
+    const teks = buildReceiptLines(settings, data).map((l) => l.text.trim());
+    expect(teks[0]).toBe("ELSEA GROSIR");
+    expect(teks[1]).toBe("Bersama Membangun Kehidupan");
+    expect(teks[2]).toBe("Grosir Beras dan Sembako");
+  });
+
+  it("ukuran besar/sangat besar memformat ulang kolom efektif", () => {
+    const settings = {
+      ...DEFAULT_SETTINGS,
+      receipt_font_header: "sangat_besar" as const,
+      receipt_font_items: "besar" as const,
+      receipt_font_total: "besar" as const,
+    };
+    const lines = buildReceiptLines(settings, data);
+    const kop = lines[0];
+    expect(kop.size).toBe("sangat_besar");
+    expect(kop.text.length).toBeLessThanOrEqual(16);
+    const item = lines.find((l) => l.text.includes("WAROK BIRU 5KG"));
+    expect(item?.size).toBe("besar");
+    expect(item?.text.length).toBeLessThanOrEqual(33);
+    const total = lines.find((l) => l.text.startsWith("TOTAL"));
+    expect(total?.size).toBe("besar");
+    expect(total?.text).toHaveLength(33);
+    expect(total?.text.endsWith("53.658.000")).toBe(true);
+  });
+});

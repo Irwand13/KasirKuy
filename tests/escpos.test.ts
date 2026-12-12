@@ -110,3 +110,25 @@ describe("byte ESC/POS TM-U220B", () => {
     expect(gabungan).toContain("25KG - EDISI x PANEN");
   });
 });
+
+describe("ukuran huruf ESC/POS", () => {
+  it("semua normal: tanpa perintah ukuran, byte lama persis", () => {
+    const raw = Buffer.from(buildEscPosBytes(DEFAULT_SETTINGS, data)).toString("latin1");
+    expect(raw).not.toContain("\x1bM");
+    expect(raw).not.toContain("\x1d!");
+  });
+
+  it("besar/sangat besar: ESC M + GS ! terbit dan dikembalikan normal", () => {
+    const settings = {
+      ...DEFAULT_SETTINGS,
+      receipt_header_1: "Bersama Membangun Kehidupan",
+      receipt_font_header: "sangat_besar" as const,
+      receipt_font_total: "besar" as const,
+    };
+    const raw = Buffer.from(buildEscPosBytes(settings, data)).toString("latin1");
+    expect(raw).toContain("\x1bM\x00");
+    expect(raw).toContain("\x1d!\x11");
+    expect(raw).toContain("\x1bM\x01");
+    expect(raw).toContain("Bersama");
+  });
+});

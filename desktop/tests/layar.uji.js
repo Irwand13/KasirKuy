@@ -104,7 +104,7 @@ test("zoom keyboard kedua mode, animasi keranjang, daftar produk offline", () =>
   assert.match(css, /prefers-reduced-motion/);
 
   const pkg = JSON.parse(baca("package.json"));
-  assert.equal(pkg.version, "0.3.10");
+  assert.equal(pkg.version, "0.3.12");
   assert.ok(pkg.build.files.includes("zoom.js"));
 });
 

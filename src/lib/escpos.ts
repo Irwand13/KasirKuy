@@ -97,11 +97,13 @@ export function toAscii(text: string): string {
     .replace(/[^\x20-\x7e]/g, "?");
 }
 
-// Bangun byte ESC/POS dari format struk 40 kolom yang sama dengan
-// browser print. Perintahnya hanya ESC @, ESC E (bold), dan ESC d
-// (feed). Justification (ESC a), GS !, ESC ! dobel tinggi, dan
-// dobel lebar terbukti menggeser baris di TM-U220B, jadi tidak
-// dipakai; tata letak cukup pad spasi formatter. Autocutter hanya
+// Bangun byte ESC/POS dari format struk yang sama dengan browser
+// print. Perintahnya ESC @, ESC E (bold), ESC M + GS ! (ukuran
+// huruf per bagian, baris sudah diformat ulang selebar kolom
+// efektifnya di receipt.ts), dan ESC d (feed). Justification
+// (ESC a) tidak dipakai; tata letak cukup pad spasi formatter.
+// Semua ukuran normal = byte lama persis, tanpa perintah ukuran.
+// Autocutter hanya
 // memotong nota antrean cetak (opsi potong); transaksi kasir tetap
 // disobek manual.
 export function buildEscPosBytes(
@@ -118,7 +120,16 @@ export function buildEscPosBytes(
 
   push(0x1b, 0x40); // ESC @ inisialisasi
   let bold = false;
+  let ukuran = "normal";
   for (const line of lines) {
+    const mauUkuran = line.size ?? "normal";
+    if (mauUkuran !== ukuran) {
+      // besar = Font A (ESC M 0); sangat besar = Font A + dobel
+      // lebar dan tinggi (GS ! 0x11); normal = Font B (ESC M 1).
+      push(0x1b, 0x4d, mauUkuran === "normal" ? 1 : 0);
+      push(0x1d, 0x21, mauUkuran === "sangat_besar" ? 0x11 : 0x00);
+      ukuran = mauUkuran;
+    }
     const wantBold = Boolean(line.bold);
     if (wantBold !== bold) {
       push(0x1b, 0x45, wantBold ? 1 : 0); // ESC E bold on/off
@@ -128,6 +139,10 @@ export function buildEscPosBytes(
     push(0x0a); // LF
   }
   if (bold) push(0x1b, 0x45, 0);
+  if (ukuran !== "normal") {
+    push(0x1b, 0x4d, 1);
+    push(0x1d, 0x21, 0x00);
+  }
   if (opsi?.potong) {
     // Nota antrean: umpan lalu autocutter memotong (GS V 66 0),
     // nota berikutnya mulai di kertas baru.
