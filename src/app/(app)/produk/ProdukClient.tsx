@@ -129,6 +129,8 @@ export default function ProdukClient({
   const [stokGood, setStokGood] = useState("0");
   const [retailId, setRetailId] = useState("");
   const [retailQty, setRetailQty] = useState("");
+  const [formJenis, setFormJenis] = useState<"grosir" | "eceran">("grosir");
+  const [asalId, setAsalId] = useState("");
   // Kategori dikelola dari dropdown toolbar (card kategori dihapus).
   const [dropdownKategori, setDropdownKategori] = useState(false);
   const [tambahKategoriOpen, setTambahKategoriOpen] = useState(false);
@@ -275,7 +277,9 @@ export default function ProdukClient({
     }
   }
 
-  function bukaTambah() {
+  function bukaTambah(jenis: "grosir" | "eceran" = "grosir") {
+    setFormJenis(jenis);
+    setAsalId("");
     setEditing(null);
     setNama("");
     setKategoriId("");
@@ -292,6 +296,10 @@ export default function ProdukClient({
   }
 
   function bukaEdit(p: Product) {
+    const kemasan = products.find((x) => x.retail_product_id === p.id);
+    setFormJenis(kemasan ? "eceran" : "grosir");
+    setAsalId(kemasan?.id ?? "");
+    if (kemasan) setRetailQty(String(kemasan.retail_qty_per_unit ?? ""));
     setEditing(p);
     setNama(p.name);
     setKategoriId(p.category_id ?? "");
@@ -318,6 +326,65 @@ export default function ProdukClient({
     if (!nama.trim()) {
       setGalatForm({ nama: "Nama produk wajib diisi." });
       namaRef.current?.focus();
+      return;
+    }
+    if (formJenis === "eceran") {
+      const kemasan = products.find((p) => p.id === asalId);
+      const isi = parseRupiahInput(retailQty);
+      if (!kemasan) {
+        setGalatForm({ retailId: "Pilih produk grosir asalnya dulu." });
+        return;
+      }
+      if (isi <= 0) {
+        setGalatForm({ retailQty: "Isi per kemasan harus lebih dari 0." });
+        retailQtyRef.current?.focus();
+        return;
+      }
+      if (kemasan.retail_product_id && kemasan.retail_product_id !== editing?.id) {
+        setGalatForm({ retailId: `${kemasan.name} sudah terhubung ke produk eceran lain.` });
+        return;
+      }
+      setGalatForm({});
+      setBusy(true);
+      try {
+        setError(null); setInfo(null);
+        const supabase = createClient();
+        const hargaBeliEceran = Math.round((kemasan.cost_price ?? 0) / isi);
+        const payloadEcer = {
+          name: nama.trim(),
+          category_id: kategoriId || kemasan.category_id,
+          merk: merk.trim() || kemasan.merk,
+          barcode: barcode.trim() || null,
+          price: harga,
+          cost_price: hargaBeliEceran,
+          retail_product_id: null,
+          retail_qty_per_unit: null,
+        };
+        let eceranId = editing?.id;
+        if (editing) {
+          const { error: err } = await supabase.from("products").update(payloadEcer).eq("id", editing.id);
+          if (err) throw err;
+        } else {
+          const { data, error: err } = await supabase.from("products").insert({
+            ...payloadEcer,
+            stock_good: parseRupiahInput(stokGood),
+            stock_bad: parseRupiahInput(stokBad),
+            is_active: true,
+          }).select("id").single();
+          if (err) throw err;
+          eceranId = data.id;
+        }
+        const { error: errKemasan } = await supabase.from("products")
+          .update({ retail_product_id: eceranId, retail_qty_per_unit: isi })
+          .eq("id", kemasan.id);
+        if (errKemasan) throw errKemasan;
+        tutupForm();
+        setTabProduk("eceran");
+        setInfo(editing ? "Produk eceran diperbarui, harga beli mengikuti grosirnya." : "Produk eceran ditambahkan, harga beli mengikuti grosirnya.");
+        await muatUlang();
+      } catch (err) {
+        setError(pesanError(err));
+      } finally { setBusy(false); setAksi(null); }
       return;
     }
     const isiEceran = parseRupiahInput(retailQty);
@@ -378,6 +445,12 @@ export default function ProdukClient({
     if (err) {
       setError(err.message);
       return;
+    }
+    if (retailId && isiEceran > 0) {
+      const supabase2 = createClient();
+      await supabase2.from("products")
+        .update({ cost_price: Math.round(hargaBeli / isiEceran) })
+        .eq("id", retailId);
     }
     tutupForm();
     setInfo(editing ? "Produk diperbarui." : "Produk ditambahkan.");
@@ -839,7 +912,7 @@ export default function ProdukClient({
         <form onSubmit={simpan} className="sheet mb-4 px-4 py-4">
           <div className="section-head">
             <h2>
-              {editing ? `Edit Produk: ${editing.name}` : "Tambah Produk"}
+              {editing ? `Edit ${formJenis === "eceran" ? "Eceran" : "Produk"}: ${editing.name}` : formJenis === "eceran" ? "Tambah Produk Eceran" : "Tambah Produk Grosir"}
             </h2>
             {editing && (
               <span className="text-xs text-ink-soft">
@@ -908,12 +981,18 @@ export default function ProdukClient({
                 onChange={(e) => setHarga(parseRupiahInput(e.target.value))}
               />
             </Field>
-            <Field label="Harga Beli (Rp)">
+            <Field label={formJenis === "eceran" ? "Harga Beli Eceran (otomatis)" : "Harga Beli (Rp)"}>
               <input
                 className="input text-right"
                 inputMode="numeric"
-                value={hargaBeli === 0 ? "" : formatAngka(hargaBeli)}
+                value={(() => {
+                  const tampilBeli = formJenis === "eceran"
+                    ? Math.round(((products.find((p) => p.id === asalId)?.cost_price ?? 0)) / Math.max(1, parseRupiahInput(retailQty)))
+                    : hargaBeli;
+                  return tampilBeli === 0 ? "" : formatAngka(tampilBeli);
+                })()}
                 placeholder="0"
+                readOnly={formJenis === "eceran"}
                 onChange={(e) =>
                   setHargaBeli(parseRupiahInput(e.target.value))
                 }
@@ -927,6 +1006,28 @@ export default function ProdukClient({
                 </p>
               )}
             </Field>
+            {formJenis === "eceran" && (
+              <Field label="Produk grosir asal (per dus)">
+                <select
+                  ref={retailIdRef}
+                  className="input"
+                  value={asalId}
+                  onChange={(e) => { setAsalId(e.target.value); setGalatForm((g) => ({ ...g, retailId: undefined })); }}
+                  aria-invalid={galatForm.retailId ? true : undefined}
+                >
+                  <option value="">— Pilih produk grosir —</option>
+                  {products.filter((p) => p.is_active && !idEceran.has(p.id) && p.id !== editing?.id).map((p) => (
+                    <option key={p.id} value={p.id}>{p.name}</option>
+                  ))}
+                </select>
+                {galatForm.retailId ? (
+                  <p role="alert" className="mt-1 text-xs font-semibold text-danger">{galatForm.retailId}</p>
+                ) : (
+                  <p className="mt-1 text-xs text-ink-soft">Harga beli eceran otomatis dari harga beli grosir dibagi isi per kemasan.</p>
+                )}
+              </Field>
+            )}
+            {formJenis === "grosir" && (
             <Field label="Produk eceran terhubung (opsional)">
               <select
                 ref={retailIdRef}
@@ -965,6 +1066,7 @@ export default function ProdukClient({
                 </p>
               )}
             </Field>
+            )}
             <Field label="Isi per kemasan">
               <input
                 ref={retailQtyRef}
@@ -972,7 +1074,7 @@ export default function ProdukClient({
                 inputMode="numeric"
                 placeholder="40"
                 value={retailQty}
-                disabled={!retailId}
+                disabled={formJenis === "eceran" ? !asalId : !retailId}
                 onChange={(e) => {
                   setRetailQty(e.target.value.replace(/[^\d]/g, ""));
                   setGalatForm((g) => ({ ...g, retailQty: undefined }));
@@ -1336,10 +1438,10 @@ export default function ProdukClient({
           ref={tombolTambahRef}
           type="button"
           className="btn btn-primary"
-          onClick={bukaTambah}
+          onClick={() => bukaTambah(tabProduk === "eceran" ? "eceran" : "grosir")}
           disabled={busy}
         >
-          <span aria-hidden="true" className="font-bold">+</span> Produk
+          <span aria-hidden="true" className="font-bold">+</span> {tabProduk === "eceran" ? "Eceran" : "Produk"}
         </button>
       </div>
 
@@ -1514,7 +1616,7 @@ export default function ProdukClient({
                       <button
                         type="button"
                         className="btn btn-primary mt-3"
-                        onClick={bukaTambah}
+                        onClick={() => bukaTambah()}
                         disabled={busy}
                       >
                         <span aria-hidden="true" className="font-bold">

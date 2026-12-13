@@ -2769,7 +2769,7 @@ export default function KasirClient({
                 autoComplete="off"
               />
               <div className="mt-2 flex gap-2" role="tablist" aria-label="Saringan produk">
-                {([["Semua", false], ["Eceran saja", true]] as const).map(([label, nilai]) => (
+                {([["Semua", false], ["ECER", true]] as const).map(([label, nilai]) => (
                   <button
                     key={label}
                     type="button"
