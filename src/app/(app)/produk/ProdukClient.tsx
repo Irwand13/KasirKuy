@@ -101,6 +101,9 @@ export default function ProdukClient({
   const [categories, setCategories] = useState(initialCategories);
   const [search, setSearch] = useState("");
   const [filterKategori, setFilterKategori] = useState(""); // "" semua, "none" tanpa kategori
+  const [tabProduk, setTabProduk] = useState<"semua" | "grosir" | "eceran">("semua");
+  const [bukaEceran, setBukaEceran] = useState<{ kemasan: Product; eceran: Product } | null>(null);
+  const [bukaQty, setBukaQty] = useState("1");
   const [error, setError] = useState<string | null>(initialError);
   const [info, setInfo] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -149,9 +152,15 @@ export default function ProdukClient({
 
   const { urutan, klik: klikKolom } = useUrutan<KolomProduk>();
 
+  const idEceran = useMemo(
+    () => new Set(products.map((p) => p.retail_product_id).filter(Boolean)),
+    [products],
+  );
   const tampil = useMemo(() => {
     const q = search.trim().toLowerCase();
     const tersaring = products.filter((p) => {
+      if (tabProduk === "eceran" && !idEceran.has(p.id)) return false;
+      if (tabProduk === "grosir" && idEceran.has(p.id)) return false;
       if (q && !p.name.toLowerCase().includes(q)) return false;
       if (filterKategori === "none") return p.category_id === null;
       if (filterKategori) return p.category_id === filterKategori;
@@ -181,7 +190,27 @@ export default function ProdukClient({
           return p.is_active ? "Aktif" : "Nonaktif";
       }
     });
-  }, [products, search, filterKategori, urutan]);
+  }, [products, search, filterKategori, urutan, tabProduk, idEceran]);
+
+  async function simpanBukaEceran() {
+    if (!bukaEceran) return;
+    const qty = Number(bukaQty.replace(/\D/g, ""));
+    if (!qty || qty <= 0) { setError("Jumlah kemasan yang dibuka harus lebih dari 0."); return; }
+    setBusy(true); setError(null); setInfo(null);
+    try {
+      const supabase = createClient();
+      const { error: err } = await supabase.rpc("buka_eceran", {
+        p_product_id: bukaEceran.kemasan.id,
+        p_qty: qty,
+      });
+      if (err) throw err;
+      setInfo(`Buka eceran tercatat: ${formatAngka(qty)} ${bukaEceran.kemasan.name} menjadi ${formatAngka(qty * (bukaEceran.kemasan.retail_qty_per_unit ?? 0))} ${bukaEceran.eceran.name}.`);
+      setBukaEceran(null); setBukaQty("1");
+      await muatUlang();
+    } catch (err) {
+      setError(pesanError(err));
+    } finally { setBusy(false); }
+  }
 
   const labelFilterKategori =
     filterKategori === ""
@@ -1013,6 +1042,47 @@ export default function ProdukClient({
         </form>
       )}
 
+      <div className="mb-3 flex gap-2" role="tablist" aria-label="Tab produk">
+        {([["semua", "Semua"], ["grosir", "Grosir"], ["eceran", "Eceran"]] as const).map(([nilai, label]) => (
+          <button
+            key={nilai}
+            type="button"
+            role="tab"
+            aria-selected={tabProduk === nilai}
+            className={tabProduk === nilai ? "btn btn-primary" : "btn"}
+            onClick={() => setTabProduk(nilai)}
+          >
+            {label}
+            <span className="text-xs opacity-80">
+              {formatAngka(nilai === "semua" ? products.length : nilai === "eceran" ? idEceran.size : products.length - idEceran.size)}
+            </span>
+          </button>
+        ))}
+      </div>
+      {tabProduk === "eceran" && (
+        <p className="mb-3 text-sm text-ink-soft">
+          Produk renteng/pcs hasil buka kemasan besar. Stoknya bertambah lewat tombol Buka Eceran, bukan kulakan langsung.
+        </p>
+      )}
+      {bukaEceran && (
+        <div className="sheet mb-3 flex flex-wrap items-end gap-3 p-4" role="dialog" aria-label="Buka eceran">
+          <div className="min-w-56 flex-1">
+            <p className="font-bold">Buka {bukaEceran.kemasan.name}</p>
+            <p className="text-sm text-ink-soft">
+              1 kemasan = {formatAngka(bukaEceran.kemasan.retail_qty_per_unit ?? 0)} × {bukaEceran.eceran.name} · stok kemasan {formatAngka(bukaEceran.kemasan.stock_good)} · stok eceran {formatAngka(bukaEceran.eceran.stock_good)}
+            </p>
+          </div>
+          <label className="text-sm font-semibold">
+            Kemasan dibuka
+            <input className="input mt-1 w-28" inputMode="numeric" value={bukaQty} onChange={(e) => setBukaQty(e.target.value.replace(/\D/g, ""))} />
+          </label>
+          <button type="button" className="btn btn-primary" disabled={busy} onClick={() => void simpanBukaEceran()}>
+            {busy ? <><Spinner /> Menyimpan…</> : "Buka Eceran"}
+          </button>
+          <button type="button" className="btn" disabled={busy} onClick={() => setBukaEceran(null)}>Batal</button>
+        </div>
+      )}
+
       {/* Toolbar pola GitHub: cari lebar, dropdown filter Kategori
           (sekalian tempat mengelola kategori), tombol hijau tambah. */}
       <div className="mb-3 flex flex-wrap gap-2">
@@ -1315,6 +1385,14 @@ export default function ProdukClient({
                         ?.name ?? "produk eceran"}
                     </span>
                   )}
+                  {tabProduk === "eceran" && (() => {
+                    const kemasan = products.find((x) => x.retail_product_id === p.id);
+                    return kemasan ? (
+                      <span className="block text-xs font-semibold text-accent-dark">
+                        dari {kemasan.name} · 1 kemasan = {formatAngka(kemasan.retail_qty_per_unit ?? 0)} · stok kemasan {formatAngka(kemasan.stock_good)}
+                      </span>
+                    ) : null;
+                  })()}
                 </td>
                 <td className="whitespace-nowrap">
                   {p.categories?.name ?? "—"}
@@ -1382,6 +1460,19 @@ export default function ProdukClient({
                 </td>
                 <td className="num whitespace-nowrap">
                   <div className="flex justify-end gap-2">
+                    {tabProduk === "eceran" && (() => {
+                      const kemasan = products.find((x) => x.retail_product_id === p.id);
+                      return kemasan ? (
+                        <button
+                          type="button"
+                          className="btn btn-primary btn-kecil"
+                          onClick={() => { setBukaEceran({ kemasan, eceran: p }); setBukaQty("1"); }}
+                          disabled={busy}
+                        >
+                          Buka Eceran
+                        </button>
+                      ) : null;
+                    })()}
                     <button
                       type="button"
                       className="btn btn-kecil"

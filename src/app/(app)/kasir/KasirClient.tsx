@@ -83,7 +83,7 @@ interface Notice {
 // Hanya untuk jalur cadangan saat cache katalog belum tersedia
 // (mis. kunjungan pertama dan penyegaran gagal).
 const PRODUCT_COLUMNS =
-  "id, name, merk, price, stock_good, categories(name)";
+  "id, name, merk, price, stock_good, retail_product_id, categories(name)";
 
 interface BarisProdukServer {
   id: string;
@@ -91,10 +91,15 @@ interface BarisProdukServer {
   merk: string | null;
   price: number;
   stock_good: number;
+  retail_product_id: string | null;
   categories: { name: string } | null;
 }
 
-function keKatalogProduk(row: BarisProdukServer): KatalogProduk {
+function keKatalogProduk(
+  row: BarisProdukServer,
+  _i?: number,
+  semua?: BarisProdukServer[],
+): KatalogProduk {
   return {
     id: row.id,
     name: row.name,
@@ -103,6 +108,7 @@ function keKatalogProduk(row: BarisProdukServer): KatalogProduk {
     price: Number(row.price) || 0,
     stock_good: Number(row.stock_good) || 0,
     stock_held: 0,
+    eceran: (semua ?? []).some((x) => x.retail_product_id === row.id),
   };
 }
 
@@ -182,6 +188,7 @@ export default function KasirClient({
   // Panel daftar semua produk per kategori (jelajah tanpa mengetik).
   const [panelKatalog, setPanelKatalog] = useState(false);
   const [katalogQuery, setKatalogQuery] = useState("");
+  const [katalogEceran, setKatalogEceran] = useState(false);
 
   // Modal bayar
   const [method, setMethod] = useState<PaymentMethod>("tunai");
@@ -561,10 +568,11 @@ export default function KasirClient({
     const q = katalogQuery.trim().toLowerCase();
     const cocok = (katalog?.products ?? []).filter(
       (prod) =>
-        !q ||
+        (!katalogEceran || prod.eceran) &&
+        (!q ||
         prod.name.toLowerCase().includes(q) ||
         (prod.merk ?? "").toLowerCase().includes(q) ||
-        (prod.category ?? "").toLowerCase().includes(q),
+        (prod.category ?? "").toLowerCase().includes(q)),
     );
     const grup = new Map<string, KatalogProduk[]>();
     for (const prod of cocok) {
@@ -585,7 +593,7 @@ export default function KasirClient({
           a.name.localeCompare(b.name, "id", { sensitivity: "base" }),
         ),
       }));
-  }, [katalog, katalogQuery]);
+  }, [katalog, katalogQuery, katalogEceran]);
 
   const qtyDiKeranjang = useMemo(() => {
     const peta = new Map<string, number>();
@@ -2760,6 +2768,20 @@ export default function KasirClient({
                 onChange={(e) => setKatalogQuery(e.target.value)}
                 autoComplete="off"
               />
+              <div className="mt-2 flex gap-2" role="tablist" aria-label="Saringan produk">
+                {([["Semua", false], ["Eceran saja", true]] as const).map(([label, nilai]) => (
+                  <button
+                    key={label}
+                    type="button"
+                    role="tab"
+                    aria-selected={katalogEceran === nilai}
+                    className={katalogEceran === nilai ? "btn btn-primary btn-kecil" : "btn btn-kecil"}
+                    onClick={() => setKatalogEceran(nilai)}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
             </div>
             <div className="min-h-0 flex-1 overflow-y-auto px-4 py-2">
               {!katalog ? (

@@ -23,6 +23,8 @@ export interface KatalogProduk {
   // Tersedia untuk transaksi baru = stock_good - stock_held.
   stock_good: number;
   stock_held: number;
+  // Hasil buka kemasan besar (renteng/pcs), untuk saringan Eceran.
+  eceran: boolean;
 }
 
 export interface KatalogPelanggan {
@@ -76,6 +78,7 @@ export function parseKatalog(raw: string | null): Katalog | null {
         price: angka(p.price),
         stock_good: angka(p.stock_good),
         stock_held: angka(p.stock_held),
+        eceran: p.eceran === true,
       });
     }
     const customers: KatalogPelanggan[] = [];
@@ -169,7 +172,7 @@ export async function segarkanKatalog(
   const [produkRes, pelangganRes, tahanan] = await Promise.all([
     supabase
       .from("products")
-      .select("id, name, merk, price, stock_good, categories(name)")
+      .select("id, name, merk, price, stock_good, retail_product_id, categories(name)")
       .eq("is_active", true)
       .order("name")
       .limit(2000),
@@ -190,9 +193,10 @@ export async function segarkanKatalog(
       merk: string | null;
       price: number;
       stock_good: number;
+      retail_product_id: string | null;
       categories: { name: string } | null;
     }[]
-  ).map((p) => ({
+  ).map((p, _i, semua) => ({
     id: p.id,
     name: p.name,
     merk: p.merk,
@@ -200,6 +204,7 @@ export async function segarkanKatalog(
     price: angka(p.price),
     stock_good: angka(p.stock_good),
     stock_held: tahanan[p.id] ?? 0,
+    eceran: semua.some((x) => x.retail_product_id === p.id),
   }));
   const customers: KatalogPelanggan[] = (
     (pelangganRes.data ?? []) as unknown as {
