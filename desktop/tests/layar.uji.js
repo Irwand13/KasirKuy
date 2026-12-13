@@ -109,9 +109,9 @@ test("zoom keyboard kedua mode, animasi keranjang, daftar produk offline", () =>
 });
 
 // Tambahan Irwand 9 Des 2026 malam: default login + awal terang.
-test("offline: email bawaan akun toko, layar mulai terang, sandi kosong", () => {
+test("offline: email pertama kosong, layar mulai terang, sandi kosong", () => {
   const html = baca("layar", "kasir.html");
-  assert.match(html, /id="login-email"[^>]*value="admin@elsea\.com"/);
+  assert.doesNotMatch(html, /id="login-email"[^>]*value=/);
   assert.doesNotMatch(html, /id="login-sandi"[^>]*value=/);
 
   const js = baca("layar", "kasir.js");

@@ -233,8 +233,8 @@ function gambar() {
   // atau login ulang saat token mati supaya antrean terkirim.
   // Kasiran tetap jalan dengan identitas terakhir selagi itu.
   el("panel-login").hidden = masuk && !keadaan.perluLoginUlang;
-  // Email terisi bawaan akun toko; email sesi/terakhir yang
-  // berhasil login didahulukan. Ketikan kasir tidak ditimpa,
+  // Email mulai kosong; email sesi/terakhir yang berhasil login
+  // boleh terisi lagi. Ketikan kasir tidak ditimpa,
   // kata sandi tidak pernah diisi.
   const kolomEmail = el("login-email");
   if (kolomEmail.dataset.diubah !== "1") {
@@ -246,7 +246,7 @@ function gambar() {
         terakhir = "";
       }
     }
-    kolomEmail.value = terakhir.trim() || "admin@elsea.com";
+    kolomEmail.value = terakhir.trim();
   }
   // Antrean tetap kelihatan walau sesi mati, supaya kasir tahu
   // transaksinya menunggu login, bukan hilang/gagal.

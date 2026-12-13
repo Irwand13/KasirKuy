@@ -7,7 +7,6 @@ import Ikon, { LogoKasirKuy } from "@/components/Ikon";
 import Spinner from "@/components/Spinner";
 import { createClient, supabaseConfigured } from "@/lib/supabase/client";
 import {
-  EMAIL_LOGIN_BAWAAN,
   KUNCI_EMAIL_TERAKHIR,
   pilihEmailLogin,
 } from "@/lib/login-default";
@@ -50,15 +49,15 @@ function PadiMotif({ className }: { className?: string }) {
 
 export default function LoginPage() {
   const router = useRouter();
-  // Email terisi bawaan akun toko; email terakhir yang berhasil
-  // login di perangkat ini didahulukan. Kata sandi selalu kosong.
-  const [email, setEmail] = useState(EMAIL_LOGIN_BAWAAN);
+  // Email mulai kosong; email terakhir yang berhasil login di
+  // perangkat ini boleh terisi lagi. Kata sandi selalu kosong.
+  const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   useEffect(() => {
     try {
       setEmail(pilihEmailLogin(localStorage.getItem(KUNCI_EMAIL_TERAKHIR)));
     } catch {
-      // Penyimpanan diblokir: bawaan akun toko tetap terisi.
+      // Penyimpanan diblokir: email tetap kosong.
     }
   }, []);
   const [lihatSandi, setLihatSandi] = useState(false);
