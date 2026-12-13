@@ -162,6 +162,7 @@ export async function printReceiptUsb(
   settings: StoreSettings,
   data: ReceiptData,
   paired?: UsbPrinterDevice | null,
+  opsi?: { potong?: boolean; kopSudahTercetak?: boolean },
 ): Promise<UsbPrinterDevice> {
   if (!isWebUsbAvailable()) {
     throw new Error(
@@ -175,7 +176,7 @@ export async function printReceiptUsb(
     );
   }
 
-  const bytes = buildEscPosBytes(settings, data);
+  const bytes = buildEscPosBytes(settings, data, opsi);
   let claimedInterface: number | null = null;
   try {
     await device.open();

@@ -136,11 +136,23 @@ function siarkanKeadaan() {
 
 // Cetak nota antrean lewat cetak menyatu internal, bukan port 8917.
 async function cetakNotaAntrean(tx) {
+  const pengaturan = mesin.data.pengaturan;
   const byte = logika.buatByteEscPos(
-    mesin.data.pengaturan,
+    pengaturan,
     logika.dataNotaDariAntrean(tx),
+    {
+      potong: true,
+      kopSudahTercetak:
+        mesin.data.kopSudahTercetak === logika.sidikKop(pengaturan),
+    },
   );
-  await cetakRaw(Buffer.from(byte));
+  try {
+    await cetakRaw(Buffer.from(byte));
+    mesin.data.kopSudahTercetak = logika.sidikKop(pengaturan);
+  } catch (err) {
+    mesin.data.kopSudahTercetak = null;
+    throw err;
+  }
 }
 
 function siapkanMesinOffline() {

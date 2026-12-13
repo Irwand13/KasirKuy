@@ -18,7 +18,7 @@ import {
   type HasilCetakStruk,
   type PrintMode,
 } from "@/lib/cetak-struk";
-import type { ReceiptData } from "@/lib/receipt";
+import { sidikKop, type ReceiptData } from "@/lib/receipt";
 import type { StoreSettings } from "@/lib/types";
 
 export type { PrintMode };
@@ -72,6 +72,24 @@ export function usePrintMode() {
     }
   }, []);
 
+  // Semua cetak fisik di laptop ini (langsung maupun titipan antrean)
+  // memakai penanda kop yang sama: sesudah footer + 1 baris kosong,
+  // header nota berikutnya langsung tercetak; transaksi berikutnya
+  // tinggal lanjut dari nomor invoice sampai footer + header lagi.
+  const opsiKop = (settings: StoreSettings) => ({
+    potong: true,
+    kopSudahTercetak:
+      window.localStorage.getItem("kasirkuy:kop-sudah-tercetak") ===
+      sidikKop(settings),
+  });
+  const tandaiKop = (settings: StoreSettings) =>
+    window.localStorage.setItem(
+      "kasirkuy:kop-sudah-tercetak",
+      sidikKop(settings),
+    );
+  const hapusTandaKop = () =>
+    window.localStorage.removeItem("kasirkuy:kop-sudah-tercetak");
+
   // Kembalikan pesan error bila gagal; null bila tercetak.
   const printUsb = useCallback(
     async (
@@ -83,11 +101,14 @@ export function usePrintMode() {
           settings,
           data,
           deviceRef.current,
+          opsiKop(settings),
         );
+        tandaiKop(settings);
         deviceRef.current = device;
         setDeviceName(device.productName ?? "Epson TM-U220B");
         return null;
       } catch (err) {
+        hapusTandaKop();
         return err instanceof Error
           ? err.message
           : "Gagal mencetak via USB.";
@@ -153,10 +174,12 @@ export function usePrintMode() {
       data: ReceiptData,
     ): Promise<string | null> => {
       try {
-        await printReceiptBridge(settings, data);
+        await printReceiptBridge(settings, data, opsiKop(settings));
+        tandaiKop(settings);
         setBridgeStatus("hidup");
         return null;
       } catch (err) {
+        hapusTandaKop();
         setBridgeStatus("mati");
         return err instanceof Error
           ? err.message
