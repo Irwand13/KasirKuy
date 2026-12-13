@@ -73,7 +73,7 @@ export function usePrintMode() {
   }, []);
 
   // Semua cetak fisik di laptop ini (langsung maupun titipan antrean)
-  // memakai penanda kop yang sama: sesudah footer + 1 baris kosong,
+  // memakai penanda kop yang sama: sesudah footer + 3 baris kosong,
   // header nota berikutnya langsung tercetak; transaksi berikutnya
   // tinggal lanjut dari nomor invoice sampai footer + header lagi.
   const opsiKop = (settings: StoreSettings) => ({
